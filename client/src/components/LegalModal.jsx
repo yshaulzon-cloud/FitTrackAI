@@ -11,7 +11,7 @@ import { useLang } from '../context/LanguageContext';
 
 const PRIVACY_HE = {
   title: 'מדיניות פרטיות',
-  updated: 'עודכן: נובמבר 2026',
+  updated: 'עודכן: דצמבר 2026',
   tldr: [
     'אוספים נתוני פרופיל ופעילות (תזונה, אימונים, שינה)',
     'לא מוכרים את המידע, אין פרסומות ואין בינה מלאכותית. שירותי תשתית מקבלים רק את הנחוץ להפעלה',
@@ -27,7 +27,7 @@ const PRIVACY_HE = {
         'פרטי חשבון: כתובת אימייל וסיסמה (מוצפנת בעזרת bcrypt).',
         'פרופיל אישי: שם, גיל, מין, גובה, משקל, אחוזי שומן (אופציונלי), עיר (אופציונלי), אזור זמן, רמת ניסיון.',
         'מטרות וכושר: מטרת אימון ומספר אימונים בשבוע.',
-        'תיעוד פעילות: ארוחות שרשמת, אימונים שביצעת, רישומי שינה ומדידות גוף.',
+        'תיעוד פעילות: ארוחות שרשמת, אימונים שביצעת, רישומי שינה, מדידות גוף ושקילות עם תאריך (נשמרות כשאתה מעדכן משקל שהשתנה).',
         'מטא-נתוני שימוש בסיסיים: תאריכי כניסה, פעולות שביצעת באפליקציה.',
       ],
     },
@@ -37,7 +37,7 @@ const PRIVACY_HE = {
       list: [
         'לחשב יעדי קלוריות, מאקרו ותחזית משקל מותאמים אליך.',
         'לבנות תוכנית אימון ותפריט יומי מומלץ.',
-        'להציג לך גרפים והתקדמות לאורך זמן.',
+        'להציג לך גרפים והתקדמות לאורך זמן, כולל השינוי במשקל בסיכום של כל בלוק אימונים.',
         'לאפשר לך להתחבר ולשמור על המידע מאובטח.',
       ],
     },
@@ -105,7 +105,7 @@ const PRIVACY_HE = {
 
 const PRIVACY_EN = {
   title: 'Privacy Policy',
-  updated: 'Last updated: November 2026',
+  updated: 'Last updated: December 2026',
   tldr: [
     'We collect profile and activity data (nutrition, workouts, sleep)',
     'We don’t sell your data; no ads and no AI. Infrastructure providers get only what is needed to run the app',
@@ -119,7 +119,7 @@ const PRIVACY_EN = {
         'Account: email and password (bcrypt-hashed).',
         'Profile: name, age, gender, height, weight, body-fat % (optional), city (optional), time zone, experience level.',
         'Goals: training goal and weekly workout count.',
-        'Activity logs: meals you record, workouts, sleep entries, and body measurements.',
+        'Activity logs: meals you record, workouts, sleep entries, body measurements, and dated weigh-ins (saved when you update your weight to a new value).',
         'Basic usage metadata: sign-in timestamps and in-app actions.',
       ],
     },
@@ -129,7 +129,7 @@ const PRIVACY_EN = {
       list: [
         'Calculate calorie targets, macros, and weight forecasts personalized to you.',
         'Generate a workout plan and a recommended daily menu.',
-        'Show your progress over time.',
+        'Show your progress over time, including your weight change in each training-block summary.',
         'Authenticate you and keep your data secure.',
       ],
     },

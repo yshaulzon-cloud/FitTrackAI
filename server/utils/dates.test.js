@@ -44,6 +44,31 @@ test('startOfUserDayOffset steps whole calendar days across a clock change', () 
   assert.deepStrictEqual(days, ['23/10/2026, 00:00:00', '24/10/2026, 00:00:00', '25/10/2026, 00:00:00', '26/10/2026, 00:00:00']);
 });
 
+// The callers pass a local MIDNIGHT as `ref` ("tomorrow" from today, a week from this Sunday). Before the
+// fix, midnight + 24h across a 25-hour day was 23:00 of the same day: on Israel's Sun 25 Oct 2026 "tomorrow"
+// was "today" (an empty day range in nutrition/sleep), and New York's week streak moved by a day.
+test('startOfUserDayOffset from a local midnight: ±1 and ±7 days are exact calendar days, every day of 2026', () => {
+  const bad = [];
+  const ymd = (tz, d) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  for (const tz of ['Asia/Jerusalem', 'Europe/London', 'America/New_York', 'Australia/Lord_Howe', 'Pacific/Auckland', 'UTC']) {
+    for (let day = 0; day < 365; day++) {
+      const mid = startOfUserDay(tz, new Date(Date.UTC(2026, 0, 1 + day, 12)));
+      for (const n of [1, -1, 7, -7]) {
+        const got = startOfUserDayOffset(tz, n, mid);
+        const [y, m, d] = ymd(tz, mid).split('-').map(Number);
+        const want = new Date(Date.UTC(y, m - 1, d + n, 12));
+        if (ymd(tz, got) !== ymd('UTC', want) || local(tz, got).slice(-8) !== '00:00:00') bad.push(`${tz} ${ymd(tz, mid)} ${n > 0 ? '+' : ''}${n} → ${local(tz, got)}`);
+      }
+    }
+  }
+  assert.deepStrictEqual(bad, []);
+});
+
+test('Israel, Sun 25 Oct 2026 (25-hour day): tomorrow is Monday, not Sunday again', () => {
+  const today = startOfUserDay('Asia/Jerusalem', new Date('2026-10-25T10:00:00Z'));
+  assert.strictEqual(local('Asia/Jerusalem', startOfUserDayOffset('Asia/Jerusalem', 1, today)), '26/10/2026, 00:00:00');
+});
+
 test('a bad or missing timezone falls back to Asia/Jerusalem instead of throwing', () => {
   const a = startOfUserDay(undefined, new Date('2026-07-12T10:00:00Z'));
   const b = startOfUserDay('Not/AZone', new Date('2026-07-12T10:00:00Z'));

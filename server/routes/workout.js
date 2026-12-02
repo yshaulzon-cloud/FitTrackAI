@@ -8,8 +8,16 @@ const { calculateExerciseCalories, calculateCycleStatus } = require('../utils/ca
 const { awardXP, updateStreak, revokeXP, recalcStreak, reconcileStreakForToday } = require('../utils/progression');
 const { startOfUserDay, startOfUserDayOffset } = require('../utils/dates');
 const { withUserLock } = require('../utils/userLock');
+const { buildPerformances } = require('../utils/performance');
+const { buildTrainingProgress } = require('../utils/trainingProgress');
+const programService = require('../utils/programService');
 
 const router = express.Router();
+
+// GET /workout/progress windows (weeks). Anything else → the default.
+const PROGRESS_WEEKS = [12, 26, 52];
+const PROGRESS_DEFAULT_WEEKS = 12;
+const PROGRESS_MAX_WORKOUTS = 1500; // ~5 years at 6 a week; the projection keeps each doc small
 
 // POST /workout/complete
 router.post(
@@ -25,6 +33,9 @@ router.post(
     body('exercises.*.reps').optional().isString().trim().isLength({ max: 30 }),
     body('exercises.*.muscleGroup').optional().isString().trim().isLength({ max: 50 }),
     body('exercises.*.mode').optional().isIn(['reps', 'time']),
+    // "Too hard" (task 4). A placeholder for the exercise the user swapped for
+    // its easier variant comes as sets 0, setLog [], tooHard true.
+    body('exercises.*.tooHard').optional().isBoolean().toBoolean(),
     body('exercises.*.setLog').optional().isArray({ max: 30 }),
     body('exercises.*.setLog.*.reps').optional({ nullable: true }).isInt({ min: 0, max: 1000 }),
     body('exercises.*.setLog.*.weight').optional({ nullable: true }).isFloat({ min: 0, max: 1000 }),
@@ -115,6 +126,26 @@ router.post(
         if (prev) prevVolume = prev.totalVolume;
       }
 
+      // Training program (task 6): the server, not the client, stamps the
+      // workout with the phase / block of its local week. A brand-new user's
+      // block 1 starts on the Sunday of this week. If the program engine
+      // fails, the workout is still saved (as 'build', no block).
+      const now = new Date();
+      let ctx = null;
+      let stamp = { phase: 'build', blockIndex: null };
+      try {
+        ctx = await programService.getProgramContext(req.user, { now });
+        if (!ctx.program.startedAt) {
+          ctx = await programService.applyProgramPatch(req.user, ctx, {
+            startedAt: programService.localWeekStart(tz, now),
+          });
+        }
+        stamp = programService.stampForWorkout(ctx.status);
+      } catch (err) {
+        console.error('Training program (complete) error:', err && err.message);
+        ctx = null;
+      }
+
       const workout = await Workout.create({
         userId: req.userId,
         dayName,
@@ -123,15 +154,37 @@ router.post(
         durationMinutes: duration,
         caloriesBurned,
         totalVolume,
+        phase: stamp.phase,
+        blockIndex: stamp.blockIndex,
       });
 
       // Award XP for workout completion
       const xpResult = await awardXP(req.userId, 'workout');
       const streakResult = await updateStreak(req.userId, tz);
 
+      // The program as it stands after this workout (additive field).
+      let program = null;
+      if (ctx) {
+        try {
+          let after = programService.refreshContext(ctx, {
+            profile: req.user.profile,
+            workouts: [workout.toObject(), ...ctx.workouts],
+          });
+          // Already inside this user's lock: build missing reviews without re-locking.
+          try {
+            after = await programService.ensureReviews(req.user, after, { locked: true });
+          } catch (err) {
+            console.error('Block review (complete) error:', err && err.message);
+          }
+          program = programService.programPayload(after.status, after.program, req.user.profile);
+        } catch (err) {
+          console.error('Training program (complete) payload error:', err && err.message);
+        }
+      }
+
       return {
         status: 201,
-        body: { ...workout.toObject(), xp: xpResult, streak: streakResult, prs, prevVolume },
+        body: { ...workout.toObject(), xp: xpResult, streak: streakResult, prs, prevVolume, program },
       };
     });
 
@@ -159,48 +212,67 @@ router.post(
       return res.status(400).json({ message: errors.array()[0].msg });
     }
     try {
-      const wanted = new Set(req.body.names);
+      // phase / reps / tooHard are what the client needs to compare only
+      // sessions in the same rep range, skip deload weeks and see "too hard"
+      // flags (tasks 1, 4); the shaping itself is pure (utils/performance.js).
       const history = await Workout.find(
         { userId: req.userId },
-        { date: 1, 'exercises.name': 1, 'exercises.setLog': 1, 'exercises.mode': 1 }
+        {
+          date: 1,
+          phase: 1,
+          'exercises.name': 1,
+          'exercises.setLog': 1,
+          'exercises.mode': 1,
+          'exercises.reps': 1,
+          'exercises.tooHard': 1,
+        }
       ).sort({ date: -1 }).limit(100).lean();
 
-      const performances = {};
-      for (const w of history) {
-        for (const ex of w.exercises || []) {
-          if (!wanted.has(ex.name)) continue;
-          const doneSets = (ex.setLog || []).filter(s => s.done);
-          if (doneSets.length === 0) continue;
-          if (!performances[ex.name]) {
-            performances[ex.name] = {
-              date: w.date,
-              sets: doneSets.map(s => ({ reps: s.reps, weight: s.weight, durationSec: s.durationSec })),
-              bestWeight: 0,
-              recent: [],
-            };
-          }
-          // Up to the 3 latest sessions of this exercise (newest first): the
-          // client's progression suggestion looks at the last two or three.
-          if (performances[ex.name].recent.length < 3) {
-            performances[ex.name].recent.push({
-              date: w.date,
-              sets: doneSets.map(s => ({ reps: s.reps, weight: s.weight })),
-            });
-          }
-          for (const s of doneSets) {
-            if (s.weight > 0 && s.weight > performances[ex.name].bestWeight) {
-              performances[ex.name].bestWeight = s.weight;
-            }
-          }
-        }
-      }
-      res.json({ performances });
+      res.json({ performances: buildPerformances(history, req.body.names) });
     } catch (error) {
       console.error('Workout performance error:', error);
       res.status(500).json({ message: 'Error loading performance', messageHe: 'שגיאה בטעינת ביצועים' });
     }
   }
 );
+
+// GET /workout/progress?weeks=12|26|52 — the Journey tab's strength, muscle
+// volume and adherence cards (task 11), computed by utils/trainingProgress.js.
+// Read only: the program document is passed when it exists, never created here.
+router.get('/progress', auth, async (req, res) => {
+  try {
+    const asked = parseInt(req.query.weeks, 10);
+    const weeks = PROGRESS_WEEKS.includes(asked) ? asked : PROGRESS_DEFAULT_WEEKS;
+    const now = new Date();
+    const profile = req.user.profile || {};
+    const tz = profile.timezone;
+    // All of the user's history (not just the window): the milestones ("first weight
+    // increase", "6 months"...) are dated when they really happened. The series,
+    // volume and adherence trim themselves to the window.
+    const [workouts, program] = await Promise.all([
+      Workout.find(
+        { userId: req.userId },
+        {
+          date: 1,
+          phase: 1,
+          blockIndex: 1,
+          'exercises.name': 1,
+          'exercises.sets': 1,
+          'exercises.reps': 1,
+          'exercises.mode': 1,
+          'exercises.muscleGroup': 1,
+          'exercises.tooHard': 1,
+          'exercises.setLog': 1,
+        }
+      ).sort({ date: -1 }).limit(PROGRESS_MAX_WORKOUTS).lean(),
+      programService.findProgram(req.userId),
+    ]);
+    res.json(buildTrainingProgress({ workouts, profile: { ...profile }, weeks, now, tz, program }));
+  } catch (error) {
+    console.error('Workout progress error:', error);
+    res.status(500).json({ message: 'Error loading progress', messageHe: 'שגיאה בטעינת ההתקדמות' });
+  }
+});
 
 // DELETE /workout/:id
 router.delete('/:id', auth, async (req, res) => {

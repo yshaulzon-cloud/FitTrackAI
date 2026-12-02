@@ -117,6 +117,26 @@ export function easierVariant(name, { location } = {}) {
   return easier;
 }
 
+// The harder version (task 3): the INVERSE of the `easier` map, computed from it
+// so there is no second manual field to keep in sync. Every exercise whose
+// `easier` is this one is a candidate; the same filters as above apply (home:
+// no gym kit, and the user must own the kit).
+// Several entries can point at the same easier one (Decline, Pike and Diamond
+// Push Ups all → Push Ups; Push Ups and Wide Push Ups → Incline). The choice is
+// deterministic: same movement pattern AND muscle first, then same muscle, then
+// the lowest difficulty, then library order. So Push Ups → Decline Push Ups (a
+// chest push, not the shoulder-focused Pike), Incline Push Ups → Push Ups.
+export function harderVariant(name, { location, userEquipment } = {}) {
+  const ex = findExercise(name);
+  if (!ex) return null;
+  const similarity = (e) => (e.muscle === ex.muscle ? 1 : 0) + (e.muscle === ex.muscle && e.pattern === ex.pattern ? 1 : 0);
+  const candidates = EXERCISES
+    .map((e, order) => ({ e, order }))
+    .filter(({ e }) => e.easier === ex.id && (location !== 'home' || homeOk(e)) && equipmentOk(e, userEquipment))
+    .sort((a, b) => similarity(b.e) - similarity(a.e) || a.e.difficulty - b.e.difficulty || a.order - b.order);
+  return candidates.length ? candidates[0].e : null;
+}
+
 // Up to `limit` alternatives for `current`, best first.
 //   must: same muscle group, not already in the session, kit available, and not
 //         the exercise itself. At home (`location: 'home'`) also: no machine or

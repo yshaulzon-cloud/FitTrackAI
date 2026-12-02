@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
 import WorkoutSession, { readActiveSession, clearActiveSession } from './WorkoutSession';
 import { getExerciseCue } from '../lib/exerciseCues';
-import { summarizeWorkout, exerciseDetail, wasPerformed, compareWithPrevious } from '../lib/workoutHistory.mjs';
+import { summarizeWorkout, exerciseDetail, wasPerformed, compareWithPrevious, isPlaceholder } from '../lib/workoutHistory.mjs';
 import ExerciseSwapSheet from './ExerciseSwapSheet';
 import { easierVariant, equipmentOk, normalizeUserEquipment } from '../lib/exerciseLibrary.mjs';
 import { toHomeExercises } from '../lib/homeExercises.mjs';
@@ -10,7 +10,9 @@ import useSleepAdvice from '../lib/useSleepAdvice';
 import SleepAdviceCard from './SleepAdviceCard';
 import GoalReachedSheet from './GoalReachedSheet';
 import { cycleStatus } from '../lib/workoutCycle.mjs';
-import { isAdaptEnabled } from '../lib/workoutAdapt.mjs';
+import { isAdaptEnabled, sessionsFor, recommend, isPerHand, tooHardAtFor } from '../lib/workoutAdapt.mjs';
+import BlockReviewCard from './BlockReviewCard';
+import '../styles/program-plan.css';
 
 // Muscle group translations
 const muscleGroupMap = {
@@ -108,15 +110,54 @@ function getExercisesForDuration(exercises, minutes) {
 
 const DURATION_OPTIONS = [30, 45, 60, 75, 90];
 
+// Heaviest set of a session (tie → more reps). Same rule as topSet() in
+// server/utils/strength.js.
+function topOf(sets) {
+  let top = null;
+  for (const s of sets || []) {
+    if (!s) continue;
+    const w = s.weight || 0;
+    if (!top || w > (top.weight || 0) || (w === (top.weight || 0) && (s.reps || 0) > (top.reps || 0))) top = s;
+  }
+  return top;
+}
+
+// Timed holds / cardio (same detection as timeTargetFor in WorkoutSession).
+function isTimedExercise(ex) {
+  return /דק|שנ|min|sec/i.test(String(ex?.reps || '')) || /פלאנק|plank|zone 2|hiit|הליכה/i.test(ex?.name || '');
+}
+
+// Contract C11 helpers, guarded: a missing or throwing helper (older lib) must
+// never break the plan screen, it only hides the extra information.
+function safe(fn, fallback) {
+  try { return fn(); } catch { return fallback; }
+}
+
+// Per user + week: "not now" on the plateau light-week offer (local only).
+const deloadOfferKey = (userId, weekStart) => `areto:deloadOffer:dismissed:${userId || 'anon'}:${String(weekStart || '').slice(0, 10)}`;
+function readFlag(key) {
+  try { return globalThis.localStorage?.getItem(key) === '1'; } catch { return false; }
+}
+function writeFlag(key) {
+  try { globalThis.localStorage?.setItem(key, '1'); } catch { /* private mode: dismiss for this view only */ }
+}
+
 // Same palette the live session uses, so a muscle keeps one colour across screens.
 const MUSCLE_DOT = {
   'חזה': '#F5698C', 'גב': '#4D9FFF', 'כתפיים': '#FFB648', 'זרועות': '#8F8AF7',
   'רגליים': '#2FE3C2', 'תאומים': '#4D9FFF', 'ליבה': '#FFB648', 'אירובי': '#2FE3C2', 'כללי': '#7C8798',
 };
 
-export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHistory, showXP, progressionData, dailyStreak = 0, userName, userId, onGoHome, onOpenGoalSettings }) {
+export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHistory, showXP, progressionData, dailyStreak = 0, userName, userId, onGoHome, onOpenGoalSettings, program, onUpdateBody }) {
   const { t, lang } = useLang();
   const isHe = lang === 'he';
+  // Long-term program (contract C10, computed on the server). undefined on an
+  // old server or before the profile loads: then nothing program-related shows.
+  const prog = program && typeof program === 'object' ? program : null;
+  const progPhase = prog?.started ? (prog.phase || 'build') : 'build';
+  const [programBusy, setProgramBusy] = useState(null); // 'postpone' | 'start' | 'dismiss' | null
+  const [programError, setProgramError] = useState('');
+  const [deloadOfferHidden, setDeloadOfferHidden] = useState(false);
   // "You've reached your workout goal" sheet: null | { saveFailed }
   const [goalSheet, setGoalSheet] = useState(null);
   const [dayDurations, setDayDurations] = useState({});
@@ -338,16 +379,195 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       topPr = { name: isHe ? ex.name : getEnglishName(ex.name), weight: p.bestWeight };
     }
   }
-  // Per-exercise "last time" chip shown at the end of each row.
+  // Per-exercise "last time" (task 5): the top set of the latest BUILD session
+  // in the SAME rep range as today's plan (sessionsFor, C11), never the
+  // all-time best (that stays only in topPr above). Without `recent` (very old
+  // server) it falls back to the latest session in any range.
+  // → null | { first: true } | { text } (already labelled)
   function lastPerf(ex) {
     const p = perfMap[ex.name];
     if (!p) return null;
-    if (p.bestWeight > 0) return { value: `${p.bestWeight} ${isHe ? 'ק״ג' : 'kg'}`, label: isHe ? 'פעם קודמת' : 'last time' };
-    const s = p.sets?.[0];
-    if (s?.reps) return { value: `${s.reps}`, label: isHe ? 'חזרות' : 'reps' };
-    if (s?.durationSec) return { value: `${Math.round(s.durationSec)}${isHe ? ' שנ׳' : 's'}`, label: isHe ? 'זמן' : 'time' };
-    return { value: isHe ? 'משקל גוף' : 'BW', label: '' };
+    const lastLabel = isHe ? 'פעם קודמת' : 'last time';
+    let sets;
+    if (Array.isArray(p.recent)) {
+      const groups = safe(() => sessionsFor(p.recent, ex.reps), null);
+      const same = groups?.same || [];
+      if (same.length === 0) {
+        // Done before, but never in this range (or only in light weeks).
+        return groups ? { first: true } : null;
+      }
+      sets = same[0].sets || [];
+    } else {
+      sets = p.sets || [];
+    }
+    const top = topOf(sets);
+    if (!top) return null;
+    if (top.weight > 0) {
+      const hand = safe(() => isPerHand(ex.name), false) ? (isHe ? ' לכל יד' : ' per hand') : '';
+      return { text: `${lastLabel} ${top.weight}${isHe ? ' ק״ג' : ' kg'}${hand}` };
+    }
+    if (top.reps > 0) return { text: `${lastLabel} ${top.reps} ${isHe ? 'חזרות' : 'reps'}` };
+    if (top.durationSec > 0) return { text: `${lastLabel} ${Math.round(top.durationSec)}${isHe ? ' שנ׳' : 's'}` };
+    return null;
   }
+
+  // "Today: 42.5 kg ↑" (task 5, R1): only when recommend() (C11) says it is
+  // time to add weight. A suggestion only: nothing changes until the user
+  // confirms it in the live session. Never in a light (deload) or return week.
+  const adaptOn = safe(() => isAdaptEnabled(), true);
+  const plateauNames = new Set((prog?.plateau?.exercises || []).map((e) => e?.name).filter(Boolean));
+  function todayIncrease(ex) {
+    if (!adaptOn || progPhase !== 'build' || isTimedExercise(ex)) return null;
+    const p = perfMap[ex.name];
+    if (!p || !Array.isArray(p.recent) || p.recent.length === 0) return null;
+    const rec = safe(() => recommend({
+      recent: p.recent,
+      targetReps: ex.reps,
+      tooHardAt: safe(() => tooHardAtFor(ex.name, { userId }), null),
+      name: ex.name,
+      mode: 'reps',
+      location: homeMode ? 'home' : 'gym',
+      userEquipment: profile?.equipment || null,
+      phase: progPhase,
+      plateau: plateauNames.has(ex.name),
+      setCount: ex.sets || null,
+    }), null);
+    if (!rec || rec.action !== 'increase' || !(rec.weight > 0)) return null;
+    const hand = (rec.perHand ?? safe(() => isPerHand(ex.name), false)) ? (isHe ? ' לכל יד' : ' per hand') : '';
+    return isHe ? `היום: ${rec.weight} ק״ג${hand} ↑` : `Today: ${rec.weight} kg${hand} ↑`;
+  }
+
+  // ── Program actions (C10). Each reloads the profile so the plan and the
+  // program come back from the server (the client never recomputes them).
+  async function programAction(kind, path, body) {
+    if (programBusy) return;
+    setProgramBusy(kind);
+    setProgramError('');
+    try {
+      await api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+      if (onComplete) await onComplete();
+    } catch (err) {
+      // C10 sends { message: 'cannotPostpone' | 'noDeloadSuggested' }; api() puts it in err.message
+      // (or a Hebrew messageHe, if the server adds one), err.code when the server sets `code`.
+      const code = [err?.code, err?.message].find((c) => c === 'cannotPostpone' || c === 'noDeloadSuggested') || '';
+      // The summary card and the upgrade sheet show their own error.
+      if (kind === 'postpone' || kind === 'start') setProgramError(code === 'cannotPostpone'
+        ? (isHe ? 'את השבוע הקל אפשר לדחות פעם אחת בכל בלוק.' : 'The light week can be postponed once per block.')
+        : code === 'noDeloadSuggested'
+          ? (isHe ? 'כרגע אין הצעה לשבוע קל.' : 'There is no light-week offer right now.')
+          : (isHe ? 'השמירה נכשלה. אפשר לנסות שוב.' : "Couldn't save. Try again."));
+      throw err;
+    } finally {
+      setProgramBusy(null);
+    }
+  }
+  // Postponing an accepted early (plateau) light week brings the week back to
+  // build, where the server keeps suggesting it while the plateau lasts: the
+  // user just said "not this week", so hide that offer for the rest of the week.
+  const postponeDeload = () => programAction('postpone', '/user/program/deload', { action: 'postpone' })
+    .then(() => { if (prog?.deload?.early) hideDeloadOffer(); })
+    .catch(() => {});
+  const startDeload = () => programAction('start', '/user/program/deload', { action: 'start' }).catch(() => {});
+  // These three throw on failure so the card / sheet can show their own error.
+  const dismissReview = () => programAction('dismiss', `/user/program/review/${encodeURIComponent(prog?.review?.blockIndex)}/dismiss`);
+  const acceptUpgrade = () => programAction('upgrade', '/user/program/upgrade', { accept: true });
+  const laterUpgrade = () => programAction('upgrade', '/user/program/upgrade', { accept: false });
+
+  const offerKey = deloadOfferKey(userId, prog?.weekStart);
+  const showDeloadOffer = !!(prog?.started && progPhase === 'build' && prog?.deload?.suggested
+    && !deloadOfferHidden && !readFlag(offerKey));
+  function hideDeloadOffer() {
+    writeFlag(offerKey);
+    setDeloadOfferHidden(true);
+  }
+
+  // Local date in the user's timezone (a bad tz string must not break the tab).
+  function fmtProgramDate(iso) {
+    if (!iso) return '';
+    const opts = { weekday: 'long', day: 'numeric', month: 'numeric' };
+    const loc = isHe ? 'he-IL' : 'en-US';
+    try { return new Date(iso).toLocaleDateString(loc, { ...opts, timeZone: profile?.timezone || undefined }); }
+    catch { return safe(() => new Date(iso).toLocaleDateString(loc, opts), ''); }
+  }
+
+  // Chip + this week's note (task 7). Shown on the ready screen only.
+  const programEl = prog && (
+    <div>
+      {!prog.started ? (
+        <div className="pp-line">
+          {prog.startsAt
+            ? (isHe ? `התוכנית ארוכת הטווח שלך מתחילה ב${fmtProgramDate(prog.startsAt)}. עד אז מתאמנים כרגיל.` : `Your long-term program starts on ${fmtProgramDate(prog.startsAt)}. Until then, train as usual.`)
+            : (isHe ? 'התוכנית ארוכת הטווח שלך מתחילה עם האימון הראשון.' : 'Your long-term program starts with your first workout.')}
+        </div>
+      ) : (
+        <div className="pp-chip-row">
+          <span className={'pp-chip' + (progPhase === 'deload' ? ' pp-chip--light' : '')}>
+            {progPhase === 'return'
+              ? (isHe ? `בלוק ${prog.blockIndex} · שבוע חזרה` : `Block ${prog.blockIndex} · Return week`)
+              : (isHe ? `בלוק ${prog.blockIndex} · שבוע ${prog.weekInBlock} מתוך ${prog.blockLength}` : `Block ${prog.blockIndex} · Week ${prog.weekInBlock} of ${prog.blockLength}`)}
+          </span>
+          {/* In a deload week the banner below says "light week"; no second label here. */}
+        </div>
+      )}
+
+      {prog.started && progPhase === 'deload' && (
+        <div className="pp-note pp-note--deload" role="status">
+          <span className="pp-note-title">{isHe ? 'שבוע קל' : 'Light week'}</span>
+          {isHe
+            ? 'פחות סטים ומשקל קצת נמוך יותר. ככה הגוף מתאושש וחוזר חזק (R5).'
+            : 'Fewer sets and a little less weight. This is how the body recovers and comes back strong (R5).'}
+          {prog.deload?.canPostpone && (
+            <div className="pp-note-actions">
+              <button type="button" className="pp-btn" disabled={!!programBusy} onClick={postponeDeload}>
+                {programBusy === 'postpone' ? '…' : (isHe ? 'לדחות בשבוע' : 'Postpone a week')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {prog.started && progPhase === 'return' && (
+        <div className="pp-note pp-note--return" role="status">
+          <span className="pp-note-title">{isHe ? 'חוזרים אחרי הפסקה' : 'Back after a break'}</span>
+          {isHe
+            ? 'השבוע המשקלים המוצעים נמוכים בכ-10%, עם אותו מספר סטים. ככה חוזרים בבטחה לקצב.'
+            : 'This week the suggested weights are about 10% lighter, with the same number of sets. A safe way back into the rhythm.'}
+        </div>
+      )}
+
+      {showDeloadOffer && (
+        <div className="pp-note pp-note--deload">
+          <span className="pp-note-title">{isHe ? 'אולי הגיע הזמן לשבוע קל' : 'Maybe time for a light week'}</span>
+          {prog.plateau?.reason === 'tooHard'
+            ? (isHe ? 'כמה תרגילים הרגישו קשים מדי לאחרונה. שבוע עם פחות סטים ומשקל קצת נמוך יותר עוזר לגוף להתאושש.' : 'A few exercises felt too hard lately. A week with fewer sets and a little less weight helps the body recover.')
+            : (isHe ? 'בכמה תרגילים מרכזיים אין שיפור כבר כמה אימונים. שבוע עם פחות סטים ומשקל קצת נמוך יותר עוזר לגוף להתאושש.' : 'A few main lifts have not improved for several workouts. A week with fewer sets and a little less weight helps the body recover.')}
+          <div className="pp-note-actions">
+            <button type="button" className="pp-btn pp-btn--violet" disabled={!!programBusy} onClick={startDeload}>
+              {programBusy === 'start' ? '…' : (isHe ? 'להתחיל שבוע קל' : 'Start a light week')}
+            </button>
+            <button type="button" className="pp-btn pp-btn--ghost" disabled={!!programBusy} onClick={hideDeloadOffer}>
+              {isHe ? 'לא עכשיו' : 'Not now'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {programError && <div role="alert" className="pp-error">{programError}</div>}
+    </div>
+  );
+
+  // Block summary (task 10) + the level-upgrade offer inside it (task 9).
+  const reviewEl = prog?.review && (
+    <BlockReviewCard
+      review={prog.review}
+      upgrade={prog.upgrade}
+      isHe={isHe}
+      onDismiss={dismissReview}
+      onUpgradeAccept={acceptUpgrade}
+      onUpgradeLater={laterUpgrade}
+      onUpdateBody={onUpdateBody}
+    />
+  );
   // Which plan days are already ticked off in the current 7-day cycle —
   // drives the done/today/upcoming state of the weekly-plan rows.
   const doneDayNames = new Set(
@@ -406,6 +626,8 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
           userName={userName}
           restore={session.restore}
           userEquipment={profile?.equipment}
+          program={program}
+          userId={userId}
           onPermanentSwap={session.location === 'gym' ? persistPlanSwap : undefined}
           onLimitReached={showSaveRefused}
           onFinish={(result, opts) => {
@@ -487,6 +709,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       {/* ── DONE state — already trained today ─────────────────────────── */}
       {showDone && (
         <div>
+          {reviewEl}
           <div style={{ textAlign: 'center', padding: '20px 0 18px' }}>
             <div style={{ width: 72, height: 72, margin: '0 auto 14px', borderRadius: 99, background: 'var(--accent-glow, rgba(47,227,194,.12))', border: '2px solid rgba(47,227,194,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, color: 'var(--accent)', fontWeight: 900 }}>✓</div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-1)', marginBottom: 4 }}>
@@ -545,6 +768,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       {/* ── WEEK state — every workout in the cycle is done ─────────────── */}
       {showWeek && (
         <div>
+          {reviewEl}
           <div style={{ textAlign: 'center', padding: '16px 0 14px' }}>
             <svg width="120" height="120" viewBox="0 0 120 120" style={{ display: 'block', margin: '0 auto 12px' }}>
               <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(127,127,127,.18)" strokeWidth="9" />
@@ -613,6 +837,10 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
             </div>
           </div>
 
+          {programEl}
+
+          {reviewEl}
+
           <SleepAdviceCard advice={sleepAdv.advice} choice={sleepAdv.choice} onChoose={sleepAdv.choose} adaptOff={!isAdaptEnabled()} />
 
           {/* Next workout card — accent-tinted surface, so the title stays
@@ -670,8 +898,8 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
             {showExercises && (
               <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {adjExercises0.map((ex, i) => {
-                  const perf = perfMap[ex.name];
-                  const last = perf?.sets?.[0];
+                  const last = lastPerf(ex);
+                  const todayUp = todayIncrease(ex);
                   return (
                     <button key={i} type="button" onClick={() => setSelectedExercise(ex)}
                       style={{
@@ -685,9 +913,17 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                         </span>
                         <span style={{ display: 'block', fontSize: 12, color: '#7C8798', marginTop: 2 }}>
                           {ex.sets}×{ex.reps}
-                          {last?.weight ? ` · ${isHe ? 'פעם קודמת' : 'last time'} ${last.weight}${isHe ? ' ק״ג' : ' kg'}` : ''}
+                          {last?.text ? ` · ${last.text}` : ''}
+                          {last?.first && <span className="pp-first">{` · ${isHe ? 'פעם ראשונה בטווח הזה' : 'first time in this range'}`}</span>}
+                          {ex.programNote === 'extraSet' && (
+                            <span className="pp-badge">{isHe ? '+1 סט השבוע' : '+1 set this week'}</span>
+                          )}
+                          {ex.programNote === 'deload' && ex.baseSets > 0 && ex.baseSets !== ex.sets && (
+                            <span className="pp-badge pp-badge--deload" dir="ltr">{ex.baseSets}→{ex.sets} {isHe ? 'סטים' : 'sets'}</span>
+                          )}
                         </span>
                       </span>
+                      {todayUp && <span className="pp-today">{todayUp}</span>}
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5E6B7E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                         <path d={isHe ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} />
                       </svg>
@@ -939,7 +1175,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
               <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{getDayName(todayWorkout.dayName, lang)}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              {(todayWorkout.exercises || []).map((ex, i) => {
+              {(todayWorkout.exercises || []).filter((ex) => !isPlaceholder(ex)).map((ex, i) => {
                 const setLog = ex.setLog || [];
                 const done = setLog.filter(s => s.done);
                 if (setLog.length > 0 && done.length === 0) return null; // fully-skipped exercise

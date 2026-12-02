@@ -9,8 +9,21 @@ export function doneSets(ex) {
   return [];
 }
 
-// A fully skipped exercise (it has a setLog but nothing was ticked) is hidden.
+// A "too hard" placeholder (contract C3): saved for the ORIGINAL exercise when
+// the user switched to an easier variant, with sets 0 and no done sets. It only
+// carries the flag for the next suggestion, so lists must not show it.
+// (A flagged exercise the user still performed has done sets and is kept.)
+export function isPlaceholder(ex) {
+  if (!ex || ex.tooHard !== true) return false;
+  const log = Array.isArray(ex.setLog) ? ex.setLog : [];
+  if (log.some((s) => s.done)) return false;
+  return log.length > 0 || !(ex.sets > 0);
+}
+
+// A fully skipped exercise (it has a setLog but nothing was ticked) is hidden,
+// and so is a "too hard" placeholder.
 export function wasPerformed(ex) {
+  if (isPlaceholder(ex)) return false;
   const log = Array.isArray(ex?.setLog) ? ex.setLog : [];
   return log.length === 0 ? (ex?.sets || 0) > 0 : log.some((s) => s.done);
 }
@@ -51,12 +64,13 @@ export function summarizeWorkout(w) {
 // Weighted lifts compare the heaviest set; bodyweight sets compare total reps;
 // timed holds compare total seconds.
 export function compareWithPrevious(workouts, index, exerciseName) {
-  const current = (workouts[index]?.exercises || []).find((e) => e.name === exerciseName);
+  // Placeholders carry the original exercise's name: skip them on both sides.
+  const current = (workouts[index]?.exercises || []).find((e) => e.name === exerciseName && wasPerformed(e));
   if (!current) return null;
   const now = exerciseDetail(current);
   if (now.kind === 'legacy') return null;
   for (let i = index + 1; i < workouts.length; i++) {
-    const prevEx = (workouts[i].exercises || []).find((e) => e.name === exerciseName);
+    const prevEx = (workouts[i].exercises || []).find((e) => e.name === exerciseName && wasPerformed(e));
     if (!prevEx) continue;
     const before = exerciseDetail(prevEx);
     if (before.kind === 'legacy' || before.kind !== now.kind) return null;

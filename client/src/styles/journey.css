@@ -1,0 +1,278 @@
+/* Journey tab: long-term program cards (components/Progress.jsx, Task 11).
+   Builds on .chart-card / .range-tabs from index.css and only uses its tokens,
+   so dark and light themes both work. Logical properties throughout (RTL). */
+
+.jr-section { display: block; }
+
+.jr-card { overflow: hidden; }
+
+/* Narrow phones: a little less side padding than .chart-card's 24px. */
+@media (max-width: 420px) {
+  .jr-card { padding: 16px; }
+}
+
+.jr-chip {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-glow);
+  border-radius: var(--r-full);
+  padding: 4px 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.jr-line {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+
+.jr-note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-3);
+}
+.jr-note--small { font-size: 11.5px; margin-top: 12px; }
+
+.jr-subtitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-3);
+  letter-spacing: 0.02em;
+  margin-bottom: 6px;
+}
+
+/* ─── Stage roadmap ─────────────────────────────────────── */
+.jr-stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.jr-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+.jr-stage__bar {
+  display: block;
+  height: 4px;
+  border-radius: var(--r-full);
+  background: var(--track);
+  margin-bottom: 4px;
+}
+.jr-stage__name {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.jr-stage__desc {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+.jr-stage--done .jr-stage__bar { background: var(--accent); opacity: 0.45; }
+.jr-stage--current {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+}
+.jr-stage--current .jr-stage__bar { background: var(--accent); }
+.jr-stage--current .jr-stage__name { color: var(--text-1); }
+
+/* ─── Milestones ────────────────────────────────────────── */
+.jr-milestones {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+.jr-milestones__list { list-style: none; margin: 0; padding: 0; }
+.jr-milestone {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.jr-milestone__icon {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--r-full);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  background: var(--accent-glow);
+}
+.jr-milestone__name { color: var(--text-1); min-width: 0; }
+.jr-milestone__date { color: var(--text-3); font-size: 12px; white-space: nowrap; }
+
+/* ─── Strength card ─────────────────────────────────────── */
+.jr-pct {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.jr-pct--up { color: var(--accent); }
+
+.range-tabs.jr-weeks { margin: 0 0 12px; }
+.range-tabs.jr-weeks .range-tabs__btn { min-height: 36px; font-size: 12px; }
+
+.jr-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.jr-chips::-webkit-scrollbar { display: none; }
+.jr-chips__btn {
+  flex-shrink: 0;
+  min-height: 34px;
+  padding: 6px 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.jr-chips__btn--active {
+  border-color: var(--accent);
+  background: var(--accent-glow);
+  color: var(--text-1);
+}
+
+.jr-ex-name {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.jr-svg { width: 100%; height: 150px; display: block; overflow: visible; }
+.jr-svg__grid { stroke: var(--border-subtle); stroke-width: 1; }
+.jr-svg__base { stroke: var(--border); stroke-width: 1; }
+.jr-svg__axis { fill: var(--text-3); font-family: var(--font-body); font-size: 10px; }
+.jr-svg__line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.jr-dot__hit { cursor: pointer; }
+.jr-dot--build { fill: var(--accent); stroke: var(--surface); stroke-width: 1.5; }
+.jr-dot--light { fill: var(--surface); stroke: var(--accent); stroke-width: 1.8; opacity: 0.6; }
+.jr-dot--reps  { fill: none; stroke: var(--text-3); stroke-width: 1.5; }
+.jr-dot--sel.jr-dot--build { stroke: var(--text-1); stroke-width: 2; }
+.jr-dot--sel.jr-dot--light { opacity: 1; stroke-width: 2.2; }
+.jr-dot--sel.jr-dot--reps  { stroke: var(--text-1); }
+
+.jr-detail {
+  min-height: 18px;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.jr-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.jr-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.jr-legend__dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--r-full);
+  box-sizing: border-box;
+}
+.jr-legend__dot--build { background: var(--accent); }
+.jr-legend__dot--light { border: 1.8px solid var(--accent); opacity: 0.6; }
+.jr-legend__dot--reps  { border: 1.5px solid var(--text-3); border-radius: 1px; transform: rotate(45deg); width: 7px; height: 7px; }
+
+/* ─── Weekly sets per muscle ────────────────────────────── */
+.jr-vol { display: flex; flex-direction: column; gap: 10px; }
+.jr-vol__row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 10px;
+}
+.jr-vol__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jr-vol__track {
+  position: relative;
+  height: 10px;
+  border-radius: var(--r-full);
+  background: var(--track);
+}
+.jr-vol__bar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: var(--r-full);
+  background: var(--accent);
+  opacity: 0.85;
+  min-width: 4px;
+}
+.jr-vol__ref {
+  position: absolute;
+  inset-block: -4px;
+  width: 0;
+  border-inline-start: 1.5px dashed var(--text-3);
+}
+.jr-vol__val {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end; /* cross axis = inline axis: the inline end in both LTR and RTL */
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.jr-vol__val strong { font-family: var(--font-display); font-size: 15px; color: var(--text-1); }
+.jr-vol__val span { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+
+/* ─── Empty / unavailable ───────────────────────────────── */
+.jr-empty { text-align: center; }
+.jr-empty__title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
+  margin-bottom: 4px;
+}
+.jr-empty__btn { margin-top: 14px; }
+.jr-retry { margin-top: 12px; padding: 10px 16px; border-radius: var(--r-md); }

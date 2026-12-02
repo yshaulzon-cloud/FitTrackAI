@@ -34,8 +34,18 @@ const workoutSchema = new mongoose.Schema(
             done: { type: Boolean, default: false },
           },
         ],
+        // The user marked this exercise "too hard" in the session (task 4). When
+        // they switched to the easier variant, the client also saves a placeholder
+        // for the original exercise: sets 0, setLog [], tooHard true. Placeholders
+        // carry only the flag; volume, PRs, charts and history lists skip them.
+        tooHard: { type: Boolean, default: false },
       },
     ],
+    // Training-program stamp, set by the server in /workout/complete (never by
+    // the client): the phase of the local week the workout fell in and the block
+    // it belongs to. Old records have neither and read as 'build' / null.
+    phase: { type: String, enum: ['build', 'deload', 'return'], default: 'build' },
+    blockIndex: { type: Number, default: null },
     // Total volume load (sum of weight×reps over completed sets) — lets the
     // history/summary screens show progression without re-crunching setLogs.
     totalVolume: { type: Number, default: 0 },

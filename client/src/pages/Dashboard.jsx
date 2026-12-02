@@ -79,6 +79,9 @@ export default function Dashboard() {
   // A field Settings should open straight to, once ('workoutsPerWeek'). Settings
   // clears it as soon as it has opened, so the avatar keeps landing on its home.
   const [settingsFocus, setSettingsFocus] = useState(null);
+  // "Update weight & measurements" from a block summary: the same place the weekly
+  // body prompt leads (Settings → body), and it counts as having seen that prompt.
+  const openBodyUpdate = () => { dismissBodyPrompt(); setSettingsFocus('body'); setActiveTab('settings'); };
   const [profileData, setProfileData] = useState(null);
   const [todayNutrition, setTodayNutrition] = useState(null);
   const [workoutHistory, setWorkoutHistory] = useState(null);
@@ -287,6 +290,8 @@ export default function Dashboard() {
             dailyStreak={dailyStreak}
             userName={profileData?.name}
             userId={profileData?.id}
+            program={profileData?.program}
+            onUpdateBody={openBodyUpdate}
             onGoHome={() => setActiveTab('overview')}
             onOpenGoalSettings={() => { setSettingsFocus('workoutsPerWeek'); setActiveTab('settings'); }}
           />
@@ -361,6 +366,9 @@ export default function Dashboard() {
                   workoutHistory={workoutHistory}
                   profile={profileData?.profile}
                   api={api}
+                  program={profileData?.program}
+                  onStartWorkout={() => setActiveTab('workout')}
+                  onUpdateBody={openBodyUpdate}
                 />
               </>
             )}
@@ -959,12 +967,13 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   const isHe = lang === 'he';
 
   // ── Navigation ───────────────────────────────────────────
-  const [screen, setScreen] = useState(() => (focus === 'workoutsPerWeek' ? 'body' : 'home'));
+  const [screen, setScreen] = useState(() => (focus === 'workoutsPerWeek' || focus === 'body' ? 'body' : 'home'));
   // Opened from the "goal reached" sheet: bring "workouts per week" into view and
   // highlight it for a moment. The goal itself is the user's to change and save.
   const goalFieldRef = useRef(null);
   const [flashGoal, setFlashGoal] = useState(false);
   useEffect(() => {
+    if (focus === 'body') { if (onFocusDone) onFocusDone(); return; }
     if (focus !== 'workoutsPerWeek') return;
     setFlashGoal(true);
     if (onFocusDone) onFocusDone();

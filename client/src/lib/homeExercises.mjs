@@ -50,9 +50,12 @@ export const homeExerciseMap = {
   'הרמת רגליים (Leg Raise)': { name: 'הרמת רגליים (Leg Raise)' },
 };
 
-// Convert gym exercises to home alternatives
+// Convert gym exercises to home alternatives. Only name/reps change: everything
+// else on the gym exercise (sets, muscleGroup, and the program-week extras
+// baseSets / programNote from the server, contract C7) is kept, so a deload
+// week or an extra set also shows in home mode (task 7).
 export function toHomeExercises(exercises) {
-  return exercises.map(ex => {
+  return (exercises || []).map(ex => {
     const home = homeExerciseMap[ex.name];
     if (!home) return ex;
     const result = { ...ex, name: home.name, reps: home.reps || ex.reps };

@@ -10,12 +10,35 @@
 
 const DEFAULT_TZ = 'Asia/Jerusalem';
 
+// Building an Intl formatter costs up to ~1 ms and a program status needs
+// hundreds of day boundaries, so each zone's two formatters are built once.
+// Capped: the zone is client input, and "asia/JERUSALEM" spellings are all valid.
+const MAX_CACHED_ZONES = 500;
+const formatters = new Map();
+function formattersFor(tz) {
+  let f = formatters.get(tz);
+  if (!f) {
+    f = {
+      ymd: new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }),
+      wall: new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      }),
+    };
+    if (formatters.size >= MAX_CACHED_ZONES) formatters.clear();
+    formatters.set(tz, f);
+  }
+  return f;
+}
+
 // A quick sanity check that a timezone string is usable; falls back to the
 // default rather than throwing on a malformed/absent value.
 function resolveTz(tz) {
   if (!tz || typeof tz !== 'string') return DEFAULT_TZ;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    formattersFor(tz); // throws on an unknown zone
     return tz;
   } catch {
     return DEFAULT_TZ;
@@ -26,14 +49,8 @@ function resolveTz(tz) {
 // expressed as if it were UTC. Positive for zones ahead of UTC (e.g. +3h for
 // Israel summer). Computed at the given instant so DST is handled correctly.
 function tzOffsetMs(tz, instant) {
-  const dtf = new Intl.DateTimeFormat('en-US', {
-    timeZone: tz,
-    hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-  });
   const map = {};
-  for (const p of dtf.formatToParts(instant)) map[p.type] = p.value;
+  for (const p of formattersFor(tz).wall.formatToParts(instant)) map[p.type] = p.value;
   const asUTC = Date.UTC(
     +map.year, +map.month - 1, +map.day,
     +map.hour, +map.minute, +map.second
@@ -47,9 +64,7 @@ function tzOffsetMs(tz, instant) {
 function startOfUserDay(tz, ref = new Date()) {
   tz = resolveTz(tz);
   // 1. Which calendar date is it, in the user's timezone?
-  const ymd = new Intl.DateTimeFormat('en-CA', {
-    timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(ref); // "2026-07-12"
+  const ymd = formattersFor(tz).ymd.format(ref); // "2026-07-12"
   const [y, m, d] = ymd.split('-').map(Number);
   // 2. Treat that date's midnight as if it were UTC, then subtract the zone
   //    offset to get the true UTC instant of local midnight.
@@ -64,11 +79,15 @@ function startOfUserDay(tz, ref = new Date()) {
 }
 
 // Local midnight `days` calendar days away from the day containing `ref`.
-// Shifting by whole 24h blocks then re-normalising is DST-safe: a ±1h DST jump
-// can never move the instant across a full calendar day.
+// The shift starts from LOCAL NOON of that day, not from `ref` itself: shifting a
+// local midnight by whole 24h blocks lands on 23:00 of the day before whenever a
+// 25-hour day (clocks going back) is crossed, e.g. Israel's midnight of Sun 25 Oct
+// 2026 + 24h = 23:00 that same Sunday, so "tomorrow" came out as "today" and the
+// day's range was empty; New York's week maths moved by a day the same way.
+// From noon, a ±1h clock change can never cross a calendar day.
 function startOfUserDayOffset(tz, days, ref = new Date()) {
-  const shifted = new Date(ref.getTime() + days * 86400000);
-  return startOfUserDay(tz, shifted);
+  const noon = startOfUserDay(tz, ref).getTime() + 12 * 3600000;
+  return startOfUserDay(tz, new Date(noon + days * 86400000));
 }
 
 // Number of whole calendar days between two local-midnight instants

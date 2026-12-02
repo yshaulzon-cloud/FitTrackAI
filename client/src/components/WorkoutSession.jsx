@@ -4,11 +4,15 @@ import { getExerciseCue } from '../lib/exerciseCues';
 import { getExerciseVideo, getExerciseVideoSlug } from '../lib/exerciseVideos.mjs';
 import VIDEO_EDGES from '../lib/exerciseVideoEdges.json';
 import ExerciseSwapSheet from './ExerciseSwapSheet';
-import { recommend, explain, isAdaptEnabled, markTooHard, restoreTooHard, tooHardAtFor, easeForSleep } from '../lib/workoutAdapt.mjs';
+import {
+  recommend, explain, isAdaptEnabled, markTooHard, restoreTooHard, tooHardAtFor, clearTooHard, easeForSleep,
+  prefillSets, planNextTime, sessionsFor, sameRange, isPerHand, loadProfile, MAX_SETS,
+} from '../lib/workoutAdapt.mjs';
 import useSleepAdvice from '../lib/useSleepAdvice';
 import SleepAdviceCard from './SleepAdviceCard';
 import { keepOnLeave } from '../lib/sessionKeep.mjs';
-import { easierVariant, equipmentOk, normalizeUserEquipment } from '../lib/exerciseLibrary.mjs';
+import { easierVariant, findExercise, equipmentOk, normalizeUserEquipment } from '../lib/exerciseLibrary.mjs';
+import '../styles/adapt-session.css';
 
 const videoFor = (name) => getExerciseVideo(name, import.meta.env.BASE_URL);
 // Paints the strip beside the square clip with the clip's own edge colours,
@@ -47,6 +51,12 @@ const CONFETTI_COLORS = ['#F5698C', '#4D9FFF', '#FFB648', '#8F8AF7', '#e879f9', 
 function getEnglishName(name) {
   const match = name.match(/\(([^)]+)\)/);
   return match ? match[1] : name;
+}
+// The name in the UI language: Hebrew part (without "(English)") or the English part.
+function exName(name, isHe) {
+  const n = String(name || '');
+  if (!isHe) return getEnglishName(n);
+  return n.replace(/\s*\([^)]*\)\s*$/, '').trim() || n;
 }
 
 // Rest length heuristic: big compound lifts need more recovery.
@@ -109,6 +119,79 @@ function initExercises(planExercises, location) {
   });
 }
 
+// Prefill one exercise from its history (task 1): only the latest build
+// session in the SAME rep range gives weights and reps per set; another range
+// gives only the weight (reps stay the screen default); deload / return weeks
+// get the lowered weights. A weight already on a set is never overwritten.
+function prefillExercise(ex, perf, phase) {
+  if (!perf) return ex;
+  const rows = prefillSets({ perf, targetReps: ex.targetReps, setCount: ex.sets.length, phase, name: ex.name });
+  if (!rows || rows.length === 0) return ex;
+  return {
+    ...ex,
+    sets: ex.sets.map((s, i) => {
+      if (s.done) return s;
+      const r = rows[Math.min(i, rows.length - 1)] || {};
+      if (ex.mode === 'time') return r.durationSec > 0 ? { ...s, durationSec: r.durationSec } : s;
+      return { ...s, weight: s.weight ?? r.weight ?? null, reps: r.reps ?? s.reps };
+    }),
+  };
+}
+
+// How a suggestion looks (task 5): 'up' = time to go up (prominent),
+// 'calm' = lighter / easier (decrease, too hard, missed, plateau, deload,
+// return, short sleep), 'hold' = everything else (same weight, one more, building).
+const CALM_CODES = ['tooHard', 'missedTwice', 'missedOnce', 'plateau', 'deload', 'return', 'sleepEase'];
+export function suggestionTone(rec) {
+  if (!rec) return null;
+  const code = rec.reason?.code;
+  if (CALM_CODES.includes(code) || ['decrease', 'deload', 'return'].includes(rec.action)) return 'calm';
+  if (['increase', 'addSet', 'harder'].includes(rec.action)) return 'up';
+  return 'hold';
+}
+
+// "42.5 ק״ג לכל יד × 8", "13 חזרות", "65 שנ׳", "4 סטים × 12"
+function recLabel(rec, isHe) {
+  const hand = rec.perHand ? (isHe ? ' לכל יד' : ' per hand') : '';
+  if (rec.durationSec > 0 && !(rec.weight > 0)) return isHe ? `${rec.durationSec} שנ׳` : `${rec.durationSec}s`;
+  if (rec.action === 'addSet' && rec.sets) return isHe ? `${rec.sets} סטים × ${rec.reps}` : `${rec.sets} sets × ${rec.reps}`;
+  if (rec.weight > 0) return `${rec.weight} ${isHe ? 'ק״ג' : 'kg'}${hand} × ${rec.reps}`;
+  return rec.reps != null ? `${rec.reps} ${isHe ? 'חזרות' : 'reps'}` : '';
+}
+
+// Placeholder entries for exercises swapped for their easier variant (C3): the
+// "too hard" flag travels with the saved workout. A flagged exercise that was
+// still performed in this session gets tooHard: true on its own entry instead.
+export function buildExercisePayload(exs) {
+  const entries = exs.map((ex) => ({
+    name: ex.name,
+    muscleGroup: ex.muscleGroup,
+    mode: ex.mode,
+    sets: ex.sets.filter((s) => s.done).length,
+    reps: ex.targetReps,
+    setLog: ex.sets.map((s) => ({
+      reps: s.reps ?? null,
+      weight: s.weight ?? null,
+      durationSec: s.durationSec ?? null,
+      done: !!s.done,
+    })),
+  }));
+  const flagged = [];
+  for (const ex of exs) {
+    for (const f of ex.tooHardFor || []) {
+      if (!f?.name || flagged.includes(f.name)) continue;
+      flagged.push(f.name);
+      const own = entries.find((e) => e.name === f.name);
+      if (own) { own.tooHard = true; continue; }
+      entries.push({
+        name: f.name, muscleGroup: f.muscleGroup || 'כללי', mode: f.mode === 'time' ? 'time' : 'reps',
+        sets: 0, reps: f.targetReps || '', setLog: [], tooHard: true,
+      });
+    }
+  }
+  return { entries, flagged };
+}
+
 export function readActiveSession() {
   try {
     const raw = JSON.parse(localStorage.getItem(ACTIVE_SESSION_KEY) || 'null');
@@ -126,7 +209,7 @@ export function clearActiveSession() {
   try { localStorage.removeItem(ACTIVE_SESSION_KEY); } catch { /* ignore */ }
 }
 
-export default function WorkoutSession({ planExercises, dayName, location, api, onFinish, onDiscard, restore, userName, userEquipment, onPermanentSwap, onLimitReached }) {
+export default function WorkoutSession({ planExercises, dayName, location, api, onFinish, onDiscard, restore, userName, userEquipment, onPermanentSwap, onLimitReached, program, userId }) {
   const { lang } = useLang();
   const isHe = lang === 'he';
 
@@ -146,7 +229,15 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   const [lastPerf, setLastPerf] = useState({});
   const [swapOpen, setSwapOpen] = useState(false);
   const [swapUndo, setSwapUndo] = useState(null); // { idx, prev, to, permanent } — shown for a few seconds
+  const [swapFeatured, setSwapFeatured] = useState(null); // harder variant shown first in the swap sheet
+  // "לא היום": exercise names whose suggestion is hidden for this workout (kept in the snapshot)
+  const [dismissed, setDismissed] = useState(() => (Array.isArray(restore?.dismissed) ? restore.dismissed : []));
+  const [howOpen, setHowOpen] = useState(false); // "איך זה עובד?" sheet
+  const [nextTime, setNextTime] = useState([]); // finish screen "בפעם הבאה" items
   const [xpAnimated, setXpAnimated] = useState(0);
+  // Program state comes from the server (C10); an old server sends none → a normal build week.
+  const phase = program?.phase || 'build';
+  const flagOpts = { userId };
   // Today's sleep log → an approve/skip suggestion; approved = lighter weight suggestions.
   const sleepAdv = useSleepAdvice(api, true);
   const perfApplied = useRef(!!restore);
@@ -174,10 +265,10 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     if (summary) return; // finished — storage already cleared
     try {
       localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify({
-        exercises: exs, curIdx, startedAt, dayName, location,
+        exercises: exs, curIdx, startedAt, dayName, location, dismissed,
       }));
     } catch { /* storage unavailable */ }
-  }, [exs, curIdx, startedAt, dayName, location, summary]);
+  }, [exs, curIdx, startedAt, dayName, location, dismissed, summary]);
 
   // ── Elapsed clock — stops when summary (finish screen) is shown ──
   useEffect(() => {
@@ -245,21 +336,15 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           body: JSON.stringify({ names }),
         });
         const perf = res.performances || {};
-        setLastPerf(perf);
+        // A name without history is stored as null: "fetched, nothing there"
+        // (the first-time hint) vs. missing: "not loaded yet" (no hint).
+        const known = {};
+        for (const n of names) known[n] = perf[n] || null;
+        setLastPerf((prev) => ({ ...prev, ...perf, ...known }));
+        // A restored session keeps what the user already had on screen.
         if (!perfApplied.current) {
           perfApplied.current = true;
-          setExs(prev => prev.map(ex => {
-            const p = perf[ex.name];
-            if (!p || ex.mode === 'time') return ex;
-            return {
-              ...ex,
-              sets: ex.sets.map((s, i) => ({
-                ...s,
-                weight: s.weight ?? p.sets[Math.min(i, p.sets.length - 1)]?.weight ?? null,
-                reps: p.sets[Math.min(i, p.sets.length - 1)]?.reps ?? s.reps,
-              })),
-            };
-          }));
+          setExs(prev => prev.map(ex => prefillExercise(ex, perf[ex.name], phase)));
         }
       } catch { /* non-critical */ }
     })();
@@ -317,18 +402,16 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   async function loadPerfFor(name, idx) {
     try {
       const res = await api('/workout/performance', { method: 'POST', body: JSON.stringify({ names: [name] }) });
-      const p = res.performances?.[name];
-      if (!p) return;
+      const p = res.performances?.[name] || null;
       setLastPerf((prev) => ({ ...prev, [name]: p }));
-      setExs((prev) => prev.map((ex, i) => (i !== idx || ex.name !== name || ex.mode === 'time' ? ex : {
-        ...ex,
-        sets: ex.sets.map((st, si) => ({
-          ...st,
-          weight: st.weight ?? p.sets[Math.min(si, p.sets.length - 1)]?.weight ?? null,
-          reps: p.sets[Math.min(si, p.sets.length - 1)]?.reps ?? st.reps,
-        })),
-      })));
+      if (!p) return;
+      setExs((prev) => prev.map((ex, i) => (i !== idx || ex.name !== name ? ex : prefillExercise(ex, p, phase))));
     } catch { /* non-critical */ }
+  }
+
+  function openSwap(featured = null) {
+    setSwapFeatured(featured);
+    setSwapOpen(true);
   }
 
   function doSwap(alt, { permanent = false } = {}) {
@@ -338,14 +421,23 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     const timed = alt.pattern === 'core-hold';
     const reps = timed ? '45-60 שניות' : (prevEx.mode === 'time' ? '12-15' : prevEx.targetReps);
     const fresh = initExercises([{ name: alt.name, sets: prevEx.sets.length, reps, muscleGroup: alt.muscle }], location)[0];
-    setExs((prev) => prev.map((e, i) => (i === idx ? fresh : e)));
-    setWorkTimer(null);
     // Choosing the easier version is the "too hard" signal for the exercise it
-    // replaced; keep the old flag so Undo can put it back.
-    const flag = alt.isEasier ? { name: prevEx.name, was: tooHardAtFor(prevEx.name) } : null;
-    if (alt.isEasier) markTooHard(prevEx.name);
+    // replaced (task 4): it goes into the saved workout as a placeholder entry
+    // (C3), carried along by later swaps of this slot. Undo puts `prevEx` back
+    // whole, so the record disappears with it.
+    const carried = Array.isArray(prevEx.tooHardFor) ? prevEx.tooHardFor : [];
+    const tooHardFor = alt.isEasier
+      ? [...carried.filter((f) => f.name !== prevEx.name), { name: prevEx.name, muscleGroup: prevEx.muscleGroup, targetReps: prevEx.targetReps, mode: prevEx.mode }]
+      : carried;
+    const next = tooHardFor.length ? { ...fresh, tooHardFor } : fresh;
+    setExs((prev) => prev.map((e, i) => (i === idx ? next : e)));
+    setWorkTimer(null);
+    // Keep the old local flag so Undo can put it back.
+    const flag = alt.isEasier ? { name: prevEx.name, was: tooHardAtFor(prevEx.name, flagOpts) } : null;
+    if (alt.isEasier) markTooHard(prevEx.name, flagOpts);
     setSwapUndo({ idx, prev: prevEx, to: alt.name, permanent, flag });
     setSwapOpen(false);
+    setSwapFeatured(null);
     if (permanent && onPermanentSwap) onPermanentSwap(prevEx.name, alt);
     loadPerfFor(alt.name, idx);
   }
@@ -353,7 +445,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   function undoSwap() {
     if (!swapUndo) return;
     const { idx, prev, to, permanent, flag } = swapUndo;
-    if (flag) restoreTooHard(flag.name, flag.was);
+    if (flag) restoreTooHard(flag.name, flag.was, flagOpts);
     setExs((cur0) => cur0.map((e, i) => (i === idx ? prev : e)));
     setSwapUndo(null);
     if (permanent && onPermanentSwap) onPermanentSwap(to, { name: prev.name, muscle: prev.muscleGroup });
@@ -387,13 +479,32 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     });
   }
 
-  // Smart weight suggestion: last time's weight + progressive overload step.
+  // Smart suggestion → the sets not done yet (weight, reps, hold time). An
+  // "add a set" suggestion (D7) also adds sets up to rec.sets. Only on a tap.
   function applySuggestion(rec) {
     if (!rec) return;
-    setExs(prev => prev.map((e, i) => i !== curIdx ? e : {
-      ...e,
-      sets: e.sets.map(s => (s.done ? s : { ...s, weight: rec.weight > 0 ? rec.weight : s.weight, reps: rec.reps })),
+    setExs(prev => prev.map((e, i) => {
+      if (i !== curIdx) return e;
+      let sets = e.sets;
+      const want = Math.min(MAX_SETS, Number(rec.sets) || 0);
+      if (e.mode === 'reps' && want > sets.length) {
+        const last = sets[sets.length - 1];
+        sets = [...sets, ...Array.from({ length: want - sets.length }, () => ({ ...last, done: false }))];
+      }
+      return {
+        ...e,
+        sets: sets.map(s => (s.done ? s : {
+          ...s,
+          weight: rec.weight > 0 ? rec.weight : s.weight,
+          reps: rec.reps ?? s.reps,
+          durationSec: rec.durationSec > 0 ? rec.durationSec : s.durationSec,
+        })),
+      };
     }));
+  }
+
+  function dismissSuggestion(name) {
+    setDismissed((d) => (d.includes(name) ? d : [...d, name]));
   }
 
   // Swipe left/right to move between exercises.
@@ -440,30 +551,29 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     setSaving(true);
     setError('');
     try {
+      const { entries, flagged } = buildExercisePayload(exs);
       const payload = {
         dayName,
         location,
         // The server accepts 1–480; a session left open longer would be rejected forever.
         durationMinutes: Math.min(480, Math.max(1, Math.round(elapsed / 60))),
-        exercises: exs.map(ex => ({
-          name: ex.name,
-          muscleGroup: ex.muscleGroup,
-          mode: ex.mode,
-          sets: ex.sets.filter(s => s.done).length,
-          reps: ex.targetReps,
-          setLog: ex.sets.map(s => ({
-            reps: s.reps ?? null,
-            weight: s.weight ?? null,
-            durationSec: s.durationSec ?? null,
-            done: !!s.done,
-          })),
-        })),
+        exercises: entries,
       };
       const result = await api('/workout/complete', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
       clearActiveSession();
+      // The "too hard" flags now live in the saved workout (task 4).
+      if (flagged.length) clearTooHard(flagged, flagOpts);
+      // "בפעם הבאה" (task 5): judged against the program phase of THIS workout
+      // (the one we trained in), never the server's post-save state.
+      try {
+        setNextTime(isAdaptEnabled() ? planNextTime({
+          exercises: exs.map((ex) => ({ name: ex.name, targetReps: ex.targetReps, mode: ex.mode, sets: ex.sets })),
+          performances: lastPerf, phase, location, userEquipment: normalizeUserEquipment(userEquipment),
+        }) : []);
+      } catch { setNextTime([]); }
       navigator.vibrate?.([100, 60, 100, 60, 200]);
       setSummary(result);
       const xpTarget = result.xp?.xpGained || 0;
@@ -582,6 +692,31 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           </div>
         )}
 
+        {nextTime.length > 0 && (
+          <div className="ad-next">
+            <div className="ad-next__title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 19V5M6 11l6-6 6 6" />
+              </svg>
+              {isHe ? 'בפעם הבאה' : 'Next time'}
+            </div>
+            {nextTime.map((it) => {
+              const nm = isHe ? exName(it.name, true) : getEnglishName(it.name);
+              let what;
+              if (it.kind === 'harder') what = isHe ? `נסה ${exName(it.harder?.name, true)}` : `try ${getEnglishName(it.harder?.name || '')}`;
+              else if (it.kind === 'oneMore') what = isHe ? 'עוד אימון אחד כזה ועולים במשקל' : 'one more session like this and the weight goes up';
+              else what = recLabel({ ...it, action: it.sets ? 'addSet' : 'increase' }, isHe);
+              if (it.kind === 'oneMore' && !(it.weight > 0)) what = isHe ? 'עוד אימון אחד כזה ועולים שלב' : 'one more session like this and you move up a step';
+              return (
+                <div className={`ad-next__row ad-next__row--${it.kind}`} key={it.name}>
+                  <span className="ad-next__name">{nm}</span>
+                  <span className="ad-next__what">{what}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {doneExercises.length > 0 && (
           <div className="ws-done__summary">
             {doneExercises.map((ex, i) => {
@@ -617,14 +752,43 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   // ─────────────────────────── Active session ───────────────────────────
   if (!cur) return null;
   const primaryName = isHe ? cur.name : getEnglishName(cur.name);
-  const perf = lastPerf[cur.name];
+  const perf = lastPerf[cur.name] || null;
+  // undefined = history not loaded yet (no first-time hint while loading)
+  const perfKnown = Object.prototype.hasOwnProperty.call(lastPerf, cur.name);
+  // D5 plateau for this exercise (and range, when the server says which) — from the server's program.
+  const onPlateau = (program?.plateau?.exercises || []).some((p) => p && p.name === cur.name
+    && (!p.targetReps || !cur.targetReps || sameRange(p.targetReps, cur.targetReps)));
   // Progression suggestion from the user's own history (can be switched off in Settings).
-  const baseRec = (isAdaptEnabled() && perf && cur.mode === 'reps')
-    ? recommend({ recent: perf.recent || [{ date: perf.date, sets: perf.sets }], targetReps: cur.targetReps, tooHardAt: tooHardAtFor(cur.name) })
-    : null;
+  let baseRec = null;
+  if (isAdaptEnabled() && perfKnown) {
+    try {
+      baseRec = recommend({
+        recent: perf?.recent || (perf ? [{ date: perf.date, sets: perf.sets }] : []),
+        targetReps: cur.targetReps,
+        tooHardAt: tooHardAtFor(cur.name, flagOpts),
+        name: cur.name,
+        mode: cur.mode,
+        location,
+        userEquipment: normalizeUserEquipment(userEquipment),
+        phase,
+        plateau: onPlateau,
+        setCount: cur.sets.length,
+      });
+    } catch { baseRec = null; }
+  }
   // A short night the user approved: the suggestion is one weight step lighter
   // (still just a suggestion — nothing is applied until it is tapped).
-  const adaptRec = sleepAdv.easeOn ? easeForSleep(baseRec) : baseRec;
+  const adaptRec0 = sleepAdv.easeOn ? easeForSleep(baseRec, cur.name) : baseRec;
+  // "לא היום" hides it for the rest of this workout.
+  const adaptRec = adaptRec0 && !dismissed.includes(cur.name) ? adaptRec0 : null;
+  const tone = suggestionTone(adaptRec);
+  // "פעם קודמת" (task 5): the latest build session in TODAY's range; an old
+  // server without `recent` falls back to the latest session of any range.
+  const lastSets = perf
+    ? (Array.isArray(perf.recent) ? (sessionsFor(perf.recent, cur.targetReps).same[0]?.sets || null) : perf.sets)
+    : null;
+  const perHand = isPerHand(cur.name);
+  const handTxt = isHe ? 'לכל יד' : 'per hand';
   const curSetIdx = cur.sets.findIndex(s => !s.done);
   const allDone = exs.every(e => e.sets.every(s => s.done));
   const restSecs = restSecondsFor(cur);
@@ -635,7 +799,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     if (cur.mode === 'time') return fmtClock(s.durationSec || 60);
     const reps = s.reps ?? suggestReps(cur.targetReps);
     return s.weight
-      ? `${reps} × ${s.weight} ${isHe ? 'ק״ג' : 'kg'}`
+      ? `${reps} × ${s.weight} ${isHe ? 'ק״ג' : 'kg'}${perHand ? ` ${handTxt}` : ''}`
       : `${reps} ${isHe ? 'חזרות' : 'reps'}`;
   };
 
@@ -749,7 +913,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                     {isHe ? 'גרסה קלה יותר' : 'Easier version'}
                   </button>
                 )}
-                <button type="button" className="ws-live__swapbtn" onClick={() => setSwapOpen(true)}>
+                <button type="button" className="ws-live__swapbtn" onClick={() => openSwap(null)}>
                   {isHe ? 'החלף תרגיל' : 'Swap exercise'}
                 </button>
               </div>
@@ -757,28 +921,40 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           })()}
 
           {/* What you did last time, and the nudge past it */}
-          {perf && cur.mode === 'reps' && (
-            <div className="ws-live__last">
-              <span>
-                {isHe ? 'פעם קודמת: ' : 'Last time: '}
-                <strong>
-                  {perf.sets.length}×{perf.sets[0]?.reps || '—'}
-                  {perf.sets[0]?.weight ? ` @ ${perf.sets[0].weight} ${isHe ? 'ק״ג' : 'kg'}` : ''}
-                </strong>
-              </span>
-              {adaptRec && (
-                <button type="button" className="ws-live__suggest" onClick={() => applySuggestion(adaptRec)}>
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: '-2px', marginInlineEnd: 3 }}>
-                    <path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" />
-                  </svg>
-                  {adaptRec.weight > 0
-                    ? `${adaptRec.weight} ${isHe ? 'ק״ג' : 'kg'} × ${adaptRec.reps}`
-                    : `${adaptRec.reps} ${isHe ? 'חזרות' : 'reps'}`}
-                </button>
-              )}
-            </div>
+          {lastSets && lastSets.length > 0 && (() => {
+            const kg = isHe ? 'ק״ג' : 'kg';
+            let text;
+            if (cur.mode === 'time') {
+              const sec = Math.max(0, ...lastSets.map((s) => Number(s.durationSec) || 0));
+              text = `${lastSets.length}×${sec > 0 ? fmtClock(sec) : '—'}`;
+            } else {
+              // the working (heaviest) set, its reps
+              const top = lastSets.reduce((m, s) => ((Number(s.weight) || 0) > (Number(m?.weight) || 0) ? s : m), lastSets[0]);
+              text = `${lastSets.length}×${top?.reps || '—'}${top?.weight ? ` @ ${top.weight} ${kg}${perHand ? ` ${handTxt}` : ''}` : ''}`;
+            }
+            return (
+              <div className="ws-live__last">
+                <span>{isHe ? 'פעם קודמת: ' : 'Last time: '}<strong>{text}</strong></span>
+              </div>
+            );
+          })()}
+
+          {adaptRec && (
+            <AdaptSuggestion
+              rec={adaptRec}
+              tone={tone}
+              isHe={isHe}
+              mode={cur.mode}
+              weighted={location === 'gym' && loadProfile(cur.name).equipment !== 'none'}
+              canSwap={!cur.sets.some((st) => st.done)}
+              harderEx={adaptRec.harder?.name && !exs.some((e) => e.name === adaptRec.harder.name)
+                ? findExercise(adaptRec.harder.name) : null}
+              onApply={() => applySuggestion(adaptRec)}
+              onDismiss={() => dismissSuggestion(cur.name)}
+              onSwap={(featured) => openSwap(featured)}
+              onHow={() => setHowOpen(true)}
+            />
           )}
-          {adaptRec && <div className="ws-live__why">{explain(adaptRec, isHe)}</div>}
 
           {cur.mode === 'reps' && (
             <div className="ws-live__setops">
@@ -966,11 +1142,14 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           equipment={userEquipment}
           location={location}
           allowPermanent={!!onPermanentSwap}
+          featured={swapFeatured}
           isHe={isHe}
           onPick={(alt, opts) => doSwap(alt, opts)}
-          onClose={() => setSwapOpen(false)}
+          onClose={() => { setSwapOpen(false); setSwapFeatured(null); }}
         />
       )}
+
+      {howOpen && <HowItWorksSheet isHe={isHe} onClose={() => setHowOpen(false)} />}
       {/* Never over the rest timer / transition sheet (the undo bar sits above them in z-order). */}
       {swapUndo && !rest && !transition && (
         <div className="ws-undo" role="status">
@@ -992,6 +1171,129 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
         </button>
       </div>
     </div>
+  );
+}
+
+// "בחר משקל…" for a loaded exercise (the lib's firstEver sentence); a
+// bodyweight move or a home session (no weight column) gets the reps version.
+function firstHint(rec, isHe, weighted, mode) {
+  const max = rec.reason?.max ?? null;
+  if (mode === 'time' || weighted) {
+    return explain({ ...rec, reason: { code: 'firstEver', max, ...(mode === 'time' ? { kind: 'time' } : {}) } }, isHe);
+  }
+  if (max == null) return isHe ? 'עבוד בקצב שבו יישארו לך 2–3 חזרות בבטן. מהאימון הבא נציע לבד.' : "Work at a pace that leaves 2–3 reps in the tank. From the next workout we'll suggest it for you.";
+  return isHe
+    ? `נסה להגיע ל-${max} חזרות כשעוד יישארו לך 2–3 בבטן. מהאימון הבא נציע לבד.`
+    : `Aim for ${max} reps with 2–3 still left in the tank. From the next workout we'll suggest it for you.`;
+}
+
+// The live suggestion (tasks 2, 3, 5). Three looks by `tone`: 'up' (time to go
+// up, prominent), 'hold' (neutral), 'calm' (lighter / easier, not alarming).
+// Nothing changes until the user taps the tag.
+function AdaptSuggestion({ rec, tone, isHe, mode, weighted, canSwap, harderEx, onApply, onDismiss, onSwap, onHow }) {
+  const code = rec.reason?.code;
+  const howLink = (
+    <button type="button" className="ad-link" onClick={onHow}>{isHe ? 'איך זה עובד?' : 'How does this work?'}</button>
+  );
+
+  // First time ever: guidance only, no button.
+  if (rec.action === 'first') {
+    return (
+      <div className="ad-sug ad-sug--first">
+        <p className="ad-sug__why">{firstHint(rec, isHe, weighted, mode)}</p>
+        <div className="ad-sug__links">{howLink}</div>
+      </div>
+    );
+  }
+
+  const isHarder = rec.action === 'harder';
+  const label = recLabel(rec, isHe);
+  let why;
+  if (rec.firstInRange && rec.action === 'hold') why = firstHint(rec, isHe, weighted, mode);
+  else if (isHarder && harderEx && canSwap) why = explain(rec, isHe).split('. ')[0]; // the button says the rest
+  else why = explain(rec, isHe);
+  const swapLink = canSwap && (code === 'plateau' || code === 'atMax');
+
+  return (
+    <div className={`ad-sug ad-sug--${tone}`}>
+      {rec.firstInRange && (
+        <span className="ad-sug__note">{isHe ? 'פעם ראשונה בטווח הזה' : 'First time in this range'}</span>
+      )}
+      {isHarder ? (
+        harderEx && canSwap ? (
+          <button type="button" className="ad-tag ad-tag--up" onClick={() => onSwap(harderEx)}>
+            <UpIcon />
+            <span>{isHe ? `נסה גרסה קשה יותר: ${exName(harderEx.name, true)}` : `Try a harder version: ${getEnglishName(harderEx.name)}`}</span>
+          </button>
+        ) : null
+      ) : label ? (
+        <button type="button" className={`ad-tag ad-tag--${tone}`} onClick={onApply}
+                aria-label={isHe ? `החל הצעה: ${label}` : `Apply suggestion: ${label}`}>
+          {tone === 'up' ? <UpIcon /> : tone === 'calm' ? <EaseIcon /> : <SparkIcon />}
+          <span>{tone === 'up' ? (isHe ? `זמן לעלות: ${label}` : `Time to go up: ${label}`) : label}</span>
+        </button>
+      ) : null}
+      {why && <p className="ad-sug__why">{why}</p>}
+      <div className="ad-sug__links">
+        {swapLink && (
+          <button type="button" className="ad-link" onClick={() => onSwap(null)}>
+            {isHe ? 'החלף לגרסה דומה' : 'Swap to a similar one'}
+          </button>
+        )}
+        {howLink}
+        <button type="button" className="ad-link ad-link--quiet" onClick={onDismiss}>{isHe ? 'לא היום' : 'Not today'}</button>
+      </div>
+    </div>
+  );
+}
+
+// "איך זה עובד?" — two plain lines, no promises (R1, R5).
+function HowItWorksSheet({ isHe, onClose }) {
+  return (
+    <>
+      <div className="sw-scrim" onClick={onClose} />
+      <div className="sw-sheet ad-how" role="dialog" aria-modal="true" aria-label={isHe ? 'איך זה עובד?' : 'How does this work?'}>
+        <div className="sw-sheet__grab" aria-hidden="true" />
+        <div className="sw-sheet__title">{isHe ? 'איך זה עובד?' : 'How does this work?'}</div>
+        <ul className="ad-how__list">
+          <li>
+            <span className="ad-how__code">R1</span>
+            <span>{isHe
+              ? 'כשבשני אימונים ברצף הגעת לראש טווח החזרות בכל הסטים, נציע להוסיף קצת משקל, בערך 2.5–5%.'
+              : 'When you reach the top of the rep range on every set in two workouts in a row, we suggest a little more weight, about 2.5–5%.'}</span>
+          </li>
+          <li>
+            <span className="ad-how__code">R5</span>
+            <span>{isHe
+              ? 'כל כמה שבועות יש שבוע קל יותר, כדי שהגוף יתאושש.'
+              : 'Every few weeks there is a lighter week, so your body can recover.'}</span>
+          </li>
+        </ul>
+        <button type="button" className="sw-close" onClick={onClose}>{isHe ? 'הבנתי' : 'Got it'}</button>
+      </div>
+    </>
+  );
+}
+
+function UpIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 19V5M6 11l6-6 6 6" />
+    </svg>
+  );
+}
+function SparkIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" />
+    </svg>
+  );
+}
+function EaseIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 9c3 0 4 6 7 6s4-6 7-6" />
+    </svg>
   );
 }
 

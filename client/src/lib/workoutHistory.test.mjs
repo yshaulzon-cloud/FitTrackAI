@@ -1,7 +1,11 @@
 // Run with:  node --test src/lib/workoutHistory.test.mjs   (from client/)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { doneSets, wasPerformed, exerciseDetail, summarizeWorkout, compareWithPrevious } from './workoutHistory.mjs';
+import { doneSets, wasPerformed, exerciseDetail, summarizeWorkout, compareWithPrevious, isPlaceholder } from './workoutHistory.mjs';
+
+// "Too hard" placeholder (contract C3): the original exercise, saved with sets 0
+// and an empty setLog after the user switched to the easier variant.
+const placeholder = (name) => ({ name, muscleGroup: 'חזה', mode: 'reps', sets: 0, reps: '8-12', setLog: [], tooHard: true });
 
 const set = (reps, weight, done = true) => ({ reps, weight, done, durationSec: null });
 const ex = (name, setLog, extra = {}) => ({ name, mode: 'reps', setLog, ...extra });
@@ -54,4 +58,29 @@ test('compareWithPrevious: bodyweight compares total reps, timed compares second
 test('compareWithPrevious: legacy records and missing exercises give null', () => {
   assert.equal(compareWithPrevious([{ exercises: [{ name: 'old', sets: 3, reps: '10' }] }, { exercises: [ex('old', [set(8, 20)])] }], 0, 'old'), null);
   assert.equal(compareWithPrevious([{ exercises: [] }], 0, 'x'), null);
+});
+
+test('placeholders ("too hard" originals) are hidden from the history lists', () => {
+  assert.equal(isPlaceholder(placeholder('bench')), true);
+  assert.equal(wasPerformed(placeholder('bench')), false);
+  // flagged but still performed: a normal entry, kept
+  const flaggedDone = ex('bench', [set(8, 40)], { tooHard: true });
+  assert.equal(isPlaceholder(flaggedDone), false);
+  assert.equal(wasPerformed(flaggedDone), true);
+  // flagged with an unticked setLog: nothing was done → hidden
+  assert.equal(wasPerformed(ex('bench', [set(8, 40, false)], { tooHard: true })), false);
+  // old records without the flag are unchanged
+  assert.equal(isPlaceholder({ name: 'old', sets: 3, reps: '10' }), false);
+  const w = { totalVolume: 800, durationMinutes: 40, exercises: [placeholder('bench'), ex('incline pushups', [set(12, null), set(12, null)])] };
+  assert.deepEqual(summarizeWorkout(w), { exerciseCount: 1, setCount: 2, volume: 800, minutes: 40 });
+});
+
+test('compareWithPrevious skips placeholders and looks further back', () => {
+  const ws = [
+    { exercises: [ex('bench', [set(8, 45)])] },
+    { exercises: [placeholder('bench'), ex('incline pushups', [set(12, null)])] }, // switched to the easier variant
+    { exercises: [ex('bench', [set(8, 40)])] },
+  ];
+  assert.deepEqual(compareWithPrevious(ws, 0, 'bench'), { direction: 'up', delta: 5, unit: 'kg' });
+  assert.equal(compareWithPrevious(ws, 1, 'bench'), null); // the placeholder itself is never compared
 });

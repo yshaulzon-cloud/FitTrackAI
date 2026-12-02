@@ -173,7 +173,9 @@ test('easeForSleep: one weight step off, never below zero, never twice, never on
   assert.equal(easeForSleep(hold(100)).weight, 95);    // 5 kg step
   assert.equal(easeForSleep(hold(1)).weight, 0);       // floor at 0
   // a progression bump becomes "stay where you were"
-  const bump = recommend({ recent: [{ date: 'd', sets: [{ reps: 12, weight: 40 }, { reps: 12, weight: 40 }] }], targetReps: '8-12' });
+  // (task 2, R1 — intentional change: an increase now needs TWO same-range sessions at the top)
+  const top = (date) => ({ date, targetReps: '8-12', sets: [{ reps: 12, weight: 40 }, { reps: 12, weight: 40 }] });
+  const bump = recommend({ recent: [top('2026-11-04'), top('2026-11-01')], targetReps: '8-12' });
   assert.equal(bump.weight, 42.5);
   assert.equal(easeForSleep(bump).weight, 40);
   // already lowered (too hard / missed twice) → not lowered again

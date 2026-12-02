@@ -9,8 +9,13 @@ const Nutrition = require('../models/Nutrition');
 const Workout = require('../models/Workout');
 const Sleep = require('../models/Sleep');
 const Progression = require('../models/Progression');
+const TrainingProgram = require('../models/TrainingProgram');
+const WeighIn = require('../models/WeighIn');
+const { shouldRecordWeighIn, recordWeighIn } = require('../utils/weighIns');
+const { withUserLock } = require('../utils/userLock');
+const programService = require('../utils/programService');
 const { EQUIPMENT, LEGACY_VALUES, normalizeEquipment, parseEquipmentUpdate } = require('../utils/equipment');
-const { applyPlanSwaps, recordSwap, MAX_SWAPS } = require('../utils/planSwaps');
+const { recordSwap, MAX_SWAPS } = require('../utils/planSwaps');
 const { computeTargets, describeTargetChange } = require('../utils/targetChange');
 const { dailyTargetsForUser, getDailyTargets } = require('../utils/targets');
 const {
@@ -34,14 +39,45 @@ function nutritionPayload(t, weeklyWeightTarget) {
   };
 }
 
-// The generated plan with the user's permanent exercise swaps applied.
-function planFor(profile) {
-  return applyPlanSwaps(generateWorkoutPlan(profile), profile?.planSwaps);
+// The weekly plan and the training program come together from programService:
+// workoutPlan = applyProgramWeek(applyPlanSwaps(generateWorkoutPlan(profile at
+// the block's effective level), planSwaps), status, profile), and `program` is
+// the PROGRAM object (contract C10). If the program engine fails, the plan falls
+// back to the plain generated plan + swaps and program is null.
+
+// The body of PUT /user/profile (also returned by POST /user/program/upgrade
+// when the user accepts). `before` = { targets, weight, goalChanged, experienceChanged }.
+async function profileUpdateBody(user, before, { locked = false } = {}) {
+  const t = await dailyTargetsForUser(user);
+  const { program, workoutPlan } = await programService.programBundle(user, { locked });
+  const weeklyWeightTarget = calculateWeeklyWeightTarget(
+    user.profile.weight, user.profile.goal, user.profile.experience
+  );
+  const bmiAnalysis = generateBMIAnalysis(user.profile);
+  // Weight moved by 1 kg or more, or the goal / experience level changed, and
+  // the target really changed: the client shows "target updated from X to Y"
+  // and rebuilds the menu. (An experience change moves the protein target.)
+  const targetChange = describeTargetChange({
+    before: before.targets,
+    after: computeTargets(user.profile),
+    weightBefore: before.weight,
+    weightAfter: user.profile.weight,
+    goalChanged: before.goalChanged || before.experienceChanged,
+  });
+  return {
+    profile: user.profile,
+    nutrition: nutritionPayload(t, weeklyWeightTarget),
+    workoutPlan,
+    bmiAnalysis,
+    targetChange,
+    program,
+  };
 }
 
 const router = express.Router();
 
 const MEASUREMENT_TYPES = ['waist', 'chest', 'arm', 'thigh', 'hip', 'neck', 'forearm', 'calf'];
+const EXPERIENCE_LEVELS = ['beginner', 'intermediate', 'advanced'];
 
 // Unauthenticated — used by the pre-signup onboarding flow's "Plan Reveal"
 // screen, so a generous but bounded limit.
@@ -69,7 +105,9 @@ router.get('/profile', auth, async (req, res) => {
 
     if (user.onboardingComplete && user.profile) {
       const t = await dailyTargetsForUser(user);
-      const workoutPlan = planFor(user.profile);
+      // Also creates the program document on first use and the review of a
+      // block that has just ended (idempotent).
+      const { program, workoutPlan } = await programService.programBundle(user);
       const weeklyWeightTarget = calculateWeeklyWeightTarget(
         user.profile.weight,
         user.profile.goal,
@@ -80,6 +118,7 @@ router.get('/profile', auth, async (req, res) => {
       response.nutrition = nutritionPayload(t, weeklyWeightTarget);
       response.workoutPlan = workoutPlan;
       response.bmiAnalysis = bmiAnalysis;
+      response.program = program;
     }
 
     res.json(response);
@@ -147,8 +186,11 @@ router.post(
         { new: true }
       );
 
+      // The first dated weigh-in (models/WeighIn.js): the block review's body-weight line.
+      await recordWeighIn(WeighIn, { userId: user._id, weight: user.profile.weight, tz: user.profile.timezone, source: 'onboarding' });
+
       const t = getDailyTargets({ profile: user.profile }); // a brand-new profile: nothing logged yet
-      const workoutPlan = planFor(user.profile);
+      const { program, workoutPlan } = await programService.programBundle(user);
       const weeklyWeightTarget = calculateWeeklyWeightTarget(weight, goal, experience);
 
       const bmiAnalysis = generateBMIAnalysis(user.profile);
@@ -157,6 +199,7 @@ router.post(
         nutrition: nutritionPayload(t, weeklyWeightTarget),
         workoutPlan,
         bmiAnalysis,
+        program,
       });
     } catch (error) {
       console.error('Onboarding error:', error);
@@ -212,6 +255,7 @@ router.put(
     body('weight').optional().isFloat({ min: 30, max: 300 }).withMessage('משקל לא תקין'),
     body('height').optional().isFloat({ min: 100, max: 250 }).withMessage('גובה לא תקין'),
     body('goal').optional().isIn(['bulk', 'cut', 'recomp', 'maintain']).withMessage('מטרה לא תקינה'),
+    body('experience').optional().isIn(EXPERIENCE_LEVELS).withMessage('רמת ניסיון לא תקינה'),
     body('workoutsPerWeek').optional().isInt({ min: 1, max: 7 }).withMessage('מספר אימונים לא תקין'),
     body('gender').optional().isIn(['male', 'female']).withMessage('מין לא תקין'),
     body('name').optional().isString().trim().isLength({ min: 1, max: 50 }).withMessage('שם לא תקין'),
@@ -228,7 +272,7 @@ router.put(
         return res.status(400).json({ message: errors.array()[0].msg });
       }
 
-      const { weight, height, goal, workoutsPerWeek, gender, name, age, bodyFatPercentage, timezone, equipment } = req.body;
+      const { weight, height, goal, experience, workoutsPerWeek, gender, name, age, bodyFatPercentage, timezone, equipment } = req.body;
       // Settings → Equipment: replaces the whole list; an empty one is refused.
       let equipmentUpdate;
       if (equipment !== undefined) {
@@ -239,13 +283,21 @@ router.put(
 
       // Detect a goal direction change so we can reset the journey baseline.
       const goalChanged = goal !== undefined && goal !== user.profile.goal;
+      // The experience level moves the protein target and the weekly weight
+      // rate, so it is announced like a goal change (task 9).
+      const experienceChanged = experience !== undefined && experience !== user.profile.experience;
       // Targets before the change, to tell the user what moved (see below).
-      const targetsBefore = computeTargets(user.profile);
-      const weightBefore = user.profile.weight;
+      const before = {
+        targets: computeTargets(user.profile),
+        weight: user.profile.weight,
+        goalChanged,
+        experienceChanged,
+      };
 
       if (weight !== undefined) user.profile.weight = weight;
       if (height !== undefined) user.profile.height = height;
       if (goal !== undefined) user.profile.goal = goal;
+      if (experience !== undefined) user.profile.experience = experience;
       if (gender !== undefined) user.profile.gender = gender;
       if (workoutsPerWeek !== undefined) user.profile.workoutsPerWeek = workoutsPerWeek;
       if (age !== undefined) user.profile.age = age;
@@ -255,6 +307,12 @@ router.put(
       if (name !== undefined) user.name = name;
 
       await user.save();
+
+      // A dated weigh-in only when the weight really changed: the body screen
+      // re-sends the old weight when only the goal or height was edited.
+      if (weight !== undefined && shouldRecordWeighIn(before.weight, user.profile.weight)) {
+        await recordWeighIn(WeighIn, { userId: user._id, weight: user.profile.weight, tz: user.profile.timezone });
+      }
 
       // When the user picks a new goal, the journey "start line" must reset
       // to their current weight — otherwise the BMICard chart keeps drawing
@@ -266,29 +324,7 @@ router.put(
         ).catch(() => {});
       }
 
-      const t = await dailyTargetsForUser(user);
-      const workoutPlan = planFor(user.profile);
-      const weeklyWeightTarget = calculateWeeklyWeightTarget(
-        user.profile.weight, user.profile.goal, user.profile.experience
-      );
-
-      const bmiAnalysis = generateBMIAnalysis(user.profile);
-      // Weight moved by 1 kg or more, or the goal changed, and the target really
-      // changed: the client shows "target updated from X to Y" and rebuilds the menu.
-      const targetChange = describeTargetChange({
-        before: targetsBefore,
-        after: computeTargets(user.profile),
-        weightBefore,
-        weightAfter: user.profile.weight,
-        goalChanged,
-      });
-      res.json({
-        profile: user.profile,
-        nutrition: nutritionPayload(t, weeklyWeightTarget),
-        workoutPlan,
-        bmiAnalysis,
-        targetChange,
-      });
+      res.json(await profileUpdateBody(user, before));
     } catch (error) {
       console.error('Profile update error:', error);
       res.status(500).json({ message: 'שגיאה בעדכון הפרופיל' });
@@ -419,13 +455,15 @@ router.get('/export', auth, exportLimiter, async (req, res) => {
     const userId = req.userId;
     const own = { userId };
     const strip = '-__v -userId';
-    const [user, measurements, nutrition, workouts, sleep, progression] = await Promise.all([
+    const [user, measurements, nutrition, workouts, sleep, progression, trainingProgram, weighIns] = await Promise.all([
       User.findById(userId).select('email name profile onboardingComplete createdAt updatedAt').lean(),
       Measurement.find(own).select(strip).sort({ date: 1 }).lean(),
       Nutrition.find(own).select(strip).sort({ createdAt: 1 }).lean(),
       Workout.find(own).select(strip).sort({ createdAt: 1 }).lean(),
       Sleep.find(own).select(strip).sort({ createdAt: 1 }).lean(),
       Progression.findOne(own).select(strip).lean(),
+      TrainingProgram.findOne(own).select(strip).lean(),
+      WeighIn.find(own).select(strip).sort({ day: 1 }).lean(),
     ]);
     if (!user) return res.status(404).json({ message: 'המשתמש לא נמצא' });
     res.json({
@@ -444,6 +482,8 @@ router.get('/export', auth, exportLimiter, async (req, res) => {
       workouts,
       sleep,
       progression: progression || null,
+      trainingProgram: trainingProgram || null,
+      weighIns,
     });
   } catch (error) {
     console.error('Export error:', error.message);
@@ -457,13 +497,17 @@ router.get('/export', auth, exportLimiter, async (req, res) => {
 router.post('/reset-data', auth, async (req, res) => {
   try {
     const userId = req.userId;
-    const [n, w, s, p, m] = await Promise.all([
+    // Under the user's lock so a workout being saved right now can't recreate
+    // the program document half-way through the wipe.
+    const [n, w, s, p, m, tp, wi] = await withUserLock(userId, () => Promise.all([
       Nutrition.deleteMany({ userId }),
       Workout.deleteMany({ userId }),
       Sleep.deleteMany({ userId }),
       Progression.deleteMany({ userId }),
       Measurement.deleteMany({ userId }),
-    ]);
+      TrainingProgram.deleteMany({ userId }),
+      WeighIn.deleteMany({ userId }),
+    ]));
     res.json({
       ok: true,
       deleted: {
@@ -472,6 +516,8 @@ router.post('/reset-data', auth, async (req, res) => {
         sleep: s.deletedCount,
         progression: p.deletedCount,
         measurements: m.deletedCount,
+        trainingProgram: tp.deletedCount,
+        weighIns: wi.deletedCount,
       },
     });
   } catch (error) {
@@ -502,6 +548,8 @@ router.delete(
         Sleep.deleteMany({ userId }),
         Progression.deleteMany({ userId }),
         Measurement.deleteMany({ userId }),
+        TrainingProgram.deleteMany({ userId }),
+        WeighIn.deleteMany({ userId }),
         User.deleteOne({ _id: userId }),
       ]);
       res.json({ ok: true });
@@ -584,10 +632,134 @@ router.put(
       if (next.length > MAX_SWAPS) return res.status(400).json({ message: 'Too many swaps' });
       user.profile.planSwaps = next;
       await user.save();
-      res.json({ workoutPlan: planFor(user.profile), planSwaps: next });
+      const { program, workoutPlan } = await programService.programBundle(user);
+      res.json({ workoutPlan, planSwaps: next, program });
     } catch (error) {
       console.error('Plan swap error:', error);
       res.status(500).json({ message: 'Error saving the swap' });
+    }
+  }
+);
+
+// ────────────────────────────────────────────────────────────
+// Training program (tasks 6–10). The state is computed on the server
+// (utils/trainingProgram.js); these routes only record the user's answers.
+// Every read-modify-write of the program document runs under the user's lock.
+// ────────────────────────────────────────────────────────────
+
+function requireProfile(req, res) {
+  if (!req.user.onboardingComplete || !req.user.profile) {
+    res.status(400).json({ message: 'onboardingRequired' });
+    return false;
+  }
+  return true;
+}
+
+// POST /user/program/deload  { action: 'postpone' | 'start' }
+//   postpone: the planned deload moves one week later (once per block).
+//   start:    accept a suggested (plateau / early) deload for this week.
+// → { program, workoutPlan } | 400 { message: 'cannotPostpone' | 'noDeloadSuggested' }
+router.post(
+  '/program/deload',
+  auth,
+  [body('action').isIn(['postpone', 'start']).withMessage('invalidAction')],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return res.status(400).json({ message: errors.array()[0].msg });
+      if (!requireProfile(req, res)) return;
+      const user = req.user;
+      const out = await withUserLock(req.userId, async () => {
+        let ctx = await programService.getProgramContext(user);
+        const result = programService.deloadDecision(ctx, req.body.action);
+        if (!result || !result.ok) {
+          const code = (result && result.code)
+            || (req.body.action === 'postpone' ? 'cannotPostpone' : 'noDeloadSuggested');
+          return { status: 400, body: { message: code, code } };
+        }
+        ctx = await programService.applyProgramPatch(user, ctx, result.patch);
+        const { program, workoutPlan } = programService.bundleFromContext(user, ctx);
+        return { status: 200, body: { program, workoutPlan } };
+      });
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Program deload error:', error);
+      res.status(500).json({ message: 'Error saving the deload choice', messageHe: 'שגיאה בשמירת הבחירה' });
+    }
+  }
+);
+
+// POST /user/program/upgrade  { accept: boolean }
+//   accept: profile.experience moves up (targets recomputed like PUT /user/profile;
+//           the plan follows from the next block) → the PUT /user/profile body + program.
+//   later:  the offer comes back after two blocks → { program }.
+// → 400 { message: 'noUpgradeOffer' } when no offer is showing right now.
+router.post(
+  '/program/upgrade',
+  auth,
+  [body('accept').isBoolean({ strict: true }).withMessage('invalidAccept')],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return res.status(400).json({ message: errors.array()[0].msg });
+      if (!requireProfile(req, res)) return;
+      const user = req.user;
+      const accept = req.body.accept === true;
+      const out = await withUserLock(req.userId, async () => {
+        let ctx = await programService.getProgramContext(user);
+        const decision = programService.upgradeDecision(ctx, accept);
+        // Only an offer that is showing can be answered (C5 respondUpgrade → ok false).
+        if (!ctx.status || !ctx.status.upgrade || !ctx.status.upgrade.show || decision.ok === false) {
+          return { status: 400, body: { message: 'noUpgradeOffer', code: 'noUpgradeOffer' } };
+        }
+        ctx = await programService.applyProgramPatch(user, ctx, decision.patch);
+        if (!accept) {
+          return { status: 200, body: { program: programService.programPayload(ctx.status, ctx.program, user.profile) } };
+        }
+        const before = {
+          targets: computeTargets(user.profile),
+          weight: user.profile.weight,
+          goalChanged: false,
+          experienceChanged: false,
+        };
+        const level = decision.experience;
+        if (EXPERIENCE_LEVELS.includes(level) && level !== user.profile.experience) {
+          user.profile.experience = level;
+          before.experienceChanged = true;
+          await user.save();
+        }
+        return { status: 200, body: await profileUpdateBody(user, before, { locked: true }) };
+      });
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Program upgrade error:', error);
+      res.status(500).json({ message: 'Error saving the upgrade choice', messageHe: 'שגיאה בשמירת הבחירה' });
+    }
+  }
+);
+
+// POST /user/program/review/:blockIndex/dismiss — hide the block summary card
+// (Journey still shows it as program.lastReview). → { program } | 404
+router.post(
+  '/program/review/:blockIndex/dismiss',
+  auth,
+  [param('blockIndex').isInt({ min: 1, max: 1000 }).toInt()],
+  async (req, res) => {
+    try {
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) return res.status(400).json({ message: 'invalidBlockIndex' });
+      if (!requireProfile(req, res)) return;
+      const user = req.user;
+      const out = await withUserLock(req.userId, async () => {
+        const ctx = await programService.getProgramContext(user);
+        const next = await programService.dismissReview(user, ctx, req.params.blockIndex);
+        if (!next) return { status: 404, body: { message: 'reviewNotFound', code: 'reviewNotFound' } };
+        return { status: 200, body: { program: programService.programPayload(next.status, next.program, user.profile) } };
+      });
+      res.status(out.status).json(out.body);
+    } catch (error) {
+      console.error('Program review dismiss error:', error);
+      res.status(500).json({ message: 'Error dismissing the review', messageHe: 'שגיאה בסגירת הסיכום' });
     }
   }
 );

@@ -70,7 +70,7 @@
     <header>
       <div>
         <h1 id="title">מדיניות פרטיות</h1>
-        <div class="updated" id="updated">עודכן: יוני 2026</div>
+        <div class="updated" id="updated">עודכן: דצמבר 2026</div>
       </div>
       <div class="lang-toggle">
         <button id="btn-he" class="active" onclick="setLang('he')">עברית</button>
@@ -84,7 +84,7 @@
   <script>
     const DATA = {
       he: {
-        dir: 'rtl', title: 'מדיניות פרטיות', updated: 'עודכן: נובמבר 2026',
+        dir: 'rtl', title: 'מדיניות פרטיות', updated: 'עודכן: דצמבר 2026',
         tldrLabel: 'בקצרה',
         tldr: [
           'אוספים נתוני פרופיל ופעילות (תזונה, אימונים, שינה)',
@@ -93,9 +93,9 @@
         ],
         sections: [
           { h: '1. איזה מידע אנחנו אוספים', p: ['כדי שהאפליקציה תוכל לבנות לך תוכנית אישית, אנחנו אוספים את הפרטים הבאים:'],
-            list: ['פרטי חשבון: כתובת אימייל וסיסמה (מוצפנת בעזרת bcrypt).','פרופיל אישי: שם, גיל, מין, גובה, משקל, אחוזי שומן (אופציונלי), עיר (אופציונלי), אזור זמן, רמת ניסיון.','מטרות וכושר: מטרת אימון ומספר אימונים בשבוע.','תיעוד פעילות: ארוחות שרשמת, אימונים שביצעת, רישומי שינה ומדידות גוף.','מטא-נתוני שימוש בסיסיים: תאריכי כניסה ופעולות שביצעת באפליקציה.'] },
+            list: ['פרטי חשבון: כתובת אימייל וסיסמה (מוצפנת בעזרת bcrypt).','פרופיל אישי: שם, גיל, מין, גובה, משקל, אחוזי שומן (אופציונלי), עיר (אופציונלי), אזור זמן, רמת ניסיון.','מטרות וכושר: מטרת אימון ומספר אימונים בשבוע.','תיעוד פעילות: ארוחות שרשמת, אימונים שביצעת, רישומי שינה, מדידות גוף ושקילות עם תאריך (נשמרות כשאתה מעדכן משקל שהשתנה).','מטא-נתוני שימוש בסיסיים: תאריכי כניסה ופעולות שביצעת באפליקציה.'] },
           { h: '2. למה אנחנו משתמשים במידע', p: ['המידע משמש אך ורק כדי:'],
-            list: ['לחשב יעדי קלוריות, מאקרו ותחזית משקל מותאמים אליך.','לבנות תוכנית אימון ותפריט יומי מומלץ.','להציג לך גרפים והתקדמות לאורך זמן.','לאפשר לך להתחבר ולשמור על המידע מאובטח.'] },
+            list: ['לחשב יעדי קלוריות, מאקרו ותחזית משקל מותאמים אליך.','לבנות תוכנית אימון ותפריט יומי מומלץ.','להציג לך גרפים והתקדמות לאורך זמן, כולל השינוי במשקל בסיכום של כל בלוק אימונים.','לאפשר לך להתחבר ולשמור על המידע מאובטח.'] },
           { h: '3. הערכת ארוחות', p: ['הזנת ארוחות מתבצעת מול מאגר מזון מקומי שמותקן בשרת. כל מאכל שאתה מזין מחושב לפי הערכים השמורים במאגר. לא נשלחות שאילתות לשירות AI חיצוני להערכת ערכי תזונה.'] },
           { h: '4. שמירה ואבטחה', p: ['המידע שלך מאוחסן ב-MongoDB Atlas עם תקשורת מוצפנת. הסיסמה לא נשמרת בטקסט גלוי — רק hash. גישה לשרת מוגבלת באמצעות JWT.'] },
           { h: '5. שיתוף עם צד שלישי', p: ['אנחנו לא מוכרים את המידע שלך, ואין באפליקציה פרסומות, אנליטיקה או דיווח קריסות של צד שלישי. שירותים חיצוניים שאיתם יש לנו אינטראקציה הם:'],
@@ -110,7 +110,7 @@
         footer: 'Areto · תזונה. אימונים. תוצאות.',
       },
       en: {
-        dir: 'ltr', title: 'Privacy Policy', updated: 'Last updated: November 2026',
+        dir: 'ltr', title: 'Privacy Policy', updated: 'Last updated: December 2026',
         tldrLabel: 'TL;DR',
         tldr: [
           'We collect profile and activity data (nutrition, workouts, sleep)',
@@ -119,9 +119,9 @@
         ],
         sections: [
           { h: '1. What we collect', p: ['To build a personalized plan, we collect:'],
-            list: ['Account: email and password (bcrypt-hashed).','Profile: name, age, gender, height, weight, body-fat % (optional), city (optional), time zone, experience level.','Goals: training goal and weekly workout count.','Activity logs: meals you record, workouts, sleep entries, and body measurements.','Basic usage metadata: sign-in timestamps and in-app actions.'] },
+            list: ['Account: email and password (bcrypt-hashed).','Profile: name, age, gender, height, weight, body-fat % (optional), city (optional), time zone, experience level.','Goals: training goal and weekly workout count.','Activity logs: meals you record, workouts, sleep entries, body measurements, and dated weigh-ins (saved when you update your weight to a new value).','Basic usage metadata: sign-in timestamps and in-app actions.'] },
           { h: '2. How we use it', p: ['Your data is used only to:'],
-            list: ['Calculate calorie targets, macros, and weight forecasts personalized to you.','Generate a workout plan and a recommended daily menu.','Show your progress over time.','Authenticate you and keep your data secure.'] },
+            list: ['Calculate calorie targets, macros, and weight forecasts personalized to you.','Generate a workout plan and a recommended daily menu.','Show your progress over time, including your weight change in each training-block summary.','Authenticate you and keep your data secure.'] },
           { h: '3. Meal estimation', p: ['Meal logging is performed against a local food database stored on the server. Every meal you enter is matched and computed using the values held in that database. No queries are sent to an external AI service for nutrition estimation.'] },
           { h: '4. Storage and security', p: ['Data is stored in MongoDB Atlas over encrypted connections. Passwords are never stored in plaintext — only hashed. Server access is gated by JWT.'] },
           { h: '5. Third-party services', p: ['We do not sell your data, and the app has no third-party ads, analytics or crash reporting. The external services we interact with are:'],

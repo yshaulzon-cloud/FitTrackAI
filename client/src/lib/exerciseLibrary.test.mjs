@@ -177,3 +177,32 @@ test('easierVariant at home skips an easier version that needs gym kit', () => {
   assert.equal(easierVariant('מתח בסיוע גומייה (Assisted Pull Ups)', { location: 'home' }), null);
   assert.equal(easierVariant('מתח (Pull Ups)', { location: 'home' }).id, 'assisted-pull-ups');
 });
+
+// ── harderVariant (task 3): the inverse of `easier`, filtered like easierVariant ──
+import { harderVariant } from './exerciseLibrary.mjs';
+
+test('harderVariant is the inverse of easier, chosen deterministically', () => {
+  // Decline, Pike and Diamond all → Push Ups: the same-muscle, same-pattern one wins
+  assert.equal(harderVariant('שכיבות סמיכה (Push Ups)').id, 'decline-push-ups');
+  // Push Ups and Wide Push Ups both → Incline: equal similarity and difficulty → library order
+  assert.equal(harderVariant('שכיבות סמיכה בשיפוע (Incline Push Ups)').id, 'push-ups');
+  assert.equal(harderVariant('פלאנק על הברכיים (Knee Plank)').id, 'plank');
+  assert.equal(harderVariant('פלאנק (Plank)'), null);
+  assert.equal(harderVariant('לא קיים'), null);
+  // every answer really lists the asked exercise as its easier version
+  for (const e of EXERCISES) {
+    const h = harderVariant(e.name);
+    if (h) assert.equal(h.easier, e.id, `${e.id} → ${h.id}`);
+  }
+});
+
+test('harderVariant at home never offers a machine or barbell exercise; kit must be owned', () => {
+  for (const e of EXERCISES) {
+    const h = harderVariant(e.name, { location: 'home' });
+    assert.ok(!h || homeOk(h), `${e.id} → ${h?.id} needs gym kit`);
+  }
+  // Lat Pulldown → Assisted Pull Ups needs a bar AND a band
+  assert.equal(harderVariant('משיכת פולי עליון (Lat Pulldown)', { userEquipment: ['machines'] }), null);
+  assert.equal(harderVariant('משיכת פולי עליון (Lat Pulldown)', { userEquipment: ['pullup_bar', 'bands'] }).id, 'assisted-pull-ups');
+  assert.equal(harderVariant('משיכת פולי עליון (Lat Pulldown)').id, 'assisted-pull-ups');
+});

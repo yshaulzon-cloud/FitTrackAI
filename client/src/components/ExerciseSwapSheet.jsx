@@ -9,9 +9,16 @@ import { getExerciseVideo } from '../lib/exerciseVideos.mjs';
 //
 // onPick(alternative, { permanent }) — `permanent` is only ever true when
 // allowPermanent is set and the user ticked "also in my weekly plan".
-export default function ExerciseSwapSheet({ exerciseName, inSession = [], equipment, location, allowPermanent = false, isHe, onPick, onClose }) {
+//
+// `featured` (optional, live session): an exercise to list first with a
+// "Harder" badge — the harder variant suggested by the progression engine
+// (task 3). It goes through the same pick path as any other alternative.
+export default function ExerciseSwapSheet({ exerciseName, inSession = [], equipment, location, allowPermanent = false, featured = null, isHe, onPick, onClose }) {
   const [permanent, setPermanent] = useState(false);
-  const alternatives = getAlternatives(exerciseName, { userEquipment: normalizeUserEquipment(equipment), inSession, location });
+  const listed = getAlternatives(exerciseName, { userEquipment: normalizeUserEquipment(equipment), inSession, location });
+  const alternatives = featured?.id
+    ? [{ ...featured, isEasier: false, isHarder: true }, ...listed.filter((a) => a.id !== featured.id)]
+    : listed;
   const current = findExercise(exerciseName);
   const base = import.meta.env.BASE_URL;
   const label = (n) => (isHe ? n.replace(/\s*\(.*\)\s*$/, '') : (n.match(/\(([^)]+)\)/) || [, n])[1]);
@@ -53,6 +60,7 @@ export default function ExerciseSwapSheet({ exerciseName, inSession = [], equipm
                       </span>
                     </span>
                     {alt.isEasier && <span className="sw-item__badge">{isHe ? 'קל יותר' : 'Easier'}</span>}
+                    {alt.isHarder && <span className="sw-item__badge">{isHe ? 'קשה יותר' : 'Harder'}</span>}
                   </button>
                 </li>
               );

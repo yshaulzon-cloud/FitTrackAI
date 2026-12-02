@@ -2,6 +2,13 @@ import { useMemo, useState, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
 import { historyTargetFor, adherencePct, hasTargets } from '../lib/dayTarget.mjs';
 import { sleepWeek } from '../lib/sleepWeek.mjs';
+import BlockReviewCard from './BlockReviewCard';
+import {
+  WEEKS_OPTIONS, VOLUME_REFERENCE_SETS, EPLEY_MAX_REPS, normalizeWeeks, pickTopExercises, pctChange,
+  buildStrengthChart, latestPoint, buildVolumeRows, progressHasData, STAGES, stageIndex,
+  milestoneText, validMilestones, shortDate, longDate, fmtKg, exerciseLabel, chipLabel, muscleLabel,
+} from '../lib/journeyCharts.mjs';
+import '../styles/journey.css';
 
 // Same small line-icon set as BMICard.jsx/ProgressionPanel.jsx — used for the
 // personal-records list, which used to render flame/dumbbell/clock emoji.
@@ -129,7 +136,363 @@ function SleepWeekChart({ entries, target, isHe }) {
   );
 }
 
-export default function Progress({ nutrition, todayNutrition, workoutHistory, profile, api }) {
+// ═══ Journey: long-term program cards (Task 11) ═══════════════
+// Data: PROGRAM (profile response, computed on the server; never recomputed here)
+// and PROGRESS (GET /workout/progress?weeks=12|26|52). Layout maths lives in
+// lib/journeyCharts.mjs. Wording reports what happened; it never predicts results.
+
+const kgU = (isHe) => (isHe ? 'ק״ג' : 'kg');
+
+const STAGE_TEXT = {
+  foundation: { he: ['יסודות', 'טכניקה, משקלי פתיחה, התמדה'], en: ['Foundation', 'Technique, starting weights, consistency'] },
+  build:      { he: ['בנייה', 'בלוקים 2–4: הנפח עולה בהדרגה'], en: ['Build', 'Blocks 2–4: volume rises gradually'] },
+  progress:   { he: ['התקדמות', 'מבלוק 5 או אחרי שדרוג רמה'], en: ['Progress', 'From block 5 or after a level upgrade'] },
+};
+
+// "התוכנית שלך": stage roadmap, block / week, next light week (R5), milestones.
+function PlanRoadmapCard({ program, milestones, experience, isHe }) {
+  const cur = program ? stageIndex(program.stage) : -1;
+  const started = !!program?.started;
+  const date = (iso) => longDate(iso, isHe);
+
+  let deloadLine = null;
+  if (program && started) {
+    if (program.phase === 'deload') {
+      deloadLine = isHe ? 'השבוע הזה הוא שבוע קל: פחות סטים כדי להתאושש (R5).' : 'This is a light week: fewer sets to recover (R5).';
+    } else if (program.deload?.suggested) {
+      deloadLine = isHe ? 'הוצע שבוע קל. אפשר להתחיל אותו בלשונית האימון.' : 'A light week was suggested. You can start it in the Workout tab.';
+    } else if (program.nextDeloadWeekStart) {
+      deloadLine = isHe
+        ? `שבוע קל הבא: השבוע שמתחיל ב-${date(program.nextDeloadWeekStart)}`
+        : `Next light week: the week of ${date(program.nextDeloadWeekStart)}`;
+    } else if (experience === 'beginner') {
+      deloadLine = isHe ? 'שבוע קל יוצע רק אם תיתקע.' : 'A light week is suggested only if you get stuck.';
+    } else {
+      deloadLine = isHe ? 'אין כרגע שבוע קל מתוכנן.' : 'No light week planned right now.';
+    }
+  }
+
+  const ms = validMilestones(milestones);
+
+  return (
+    <div className="chart-card jr-card">
+      <div className="chart-card__header">
+        <div className="chart-card__title">{isHe ? 'התוכנית שלך' : 'Your plan'}</div>
+        {program && started && program.blockIndex > 0 && (
+          <div className="jr-chip">
+            {isHe
+              ? `בלוק ${program.blockIndex} · שבוע ${program.weekInBlock} מתוך ${program.blockLength}`
+              : `Block ${program.blockIndex} · week ${program.weekInBlock} of ${program.blockLength}`}
+          </div>
+        )}
+      </div>
+
+      <ol className="jr-stages">
+        {STAGES.map((s, i) => {
+          const [name, desc] = STAGE_TEXT[s][isHe ? 'he' : 'en'];
+          const state = cur < 0 ? '' : i === cur ? ' jr-stage--current' : i < cur ? ' jr-stage--done' : '';
+          return (
+            <li key={s} className={`jr-stage${state}`} aria-current={i === cur ? 'step' : undefined}>
+              <span className="jr-stage__bar" />
+              <span className="jr-stage__name">{name}</span>
+              <span className="jr-stage__desc">{desc}</span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {!program && (
+        <p className="jr-note">
+          {isHe ? 'פרטי התוכנית יופיעו כאן כשיהיו זמינים.' : 'Your plan details will show here once they are available.'}
+        </p>
+      )}
+      {program && !started && (
+        <p className="jr-line">
+          {program.startsAt
+            ? (isHe ? `בלוק 1 מתחיל ב-${date(program.startsAt)}.` : `Block 1 starts on ${date(program.startsAt)}.`)
+            : (isHe ? 'התוכנית מתחילה באימון הראשון שלך.' : 'The plan starts with your first workout.')}
+        </p>
+      )}
+      {program && started && program.phase === 'return' && (
+        <p className="jr-line">
+          {isHe ? 'השבוע: שבוע חזרה אחרי הפסקה, עם משקל קצת נמוך יותר.' : 'This week: a return week after a break, with slightly lower weights.'}
+        </p>
+      )}
+      {deloadLine && <p className="jr-line">{deloadLine}</p>}
+
+      {Array.isArray(milestones) && (
+        <div className="jr-milestones">
+          <div className="jr-subtitle">{isHe ? 'אבני דרך' : 'Milestones'}</div>
+          {ms.length === 0 ? (
+            <p className="jr-note">{isHe ? 'אבני דרך יופיעו כאן כשתגיע אליהן.' : 'Milestones will show here as you reach them.'}</p>
+          ) : (
+            <ul className="jr-milestones__list">
+              {ms.map((m, i) => (
+                <li key={`${m.code}-${i}`} className="jr-milestone">
+                  <span className="jr-milestone__icon" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  </span>
+                  <span className="jr-milestone__name">{milestoneText(m.code, isHe)}</span>
+                  <span className="jr-milestone__date">{date(m.date)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// e1RM line. Build points form the line; deload/return points are hollow and
+// dimmed off the line; sets above 12 reps have no e1RM (D4) and sit on the baseline.
+function StrengthChart({ chart, selected, onSelect, isHe }) {
+  const { width: W, height: H, dots, path, yTicks, xLabels, baselineY } = chart;
+  return (
+    <svg className="jr-svg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" direction="ltr"
+         role="img" aria-label={isHe ? 'גרף 1RM משוער לאורך זמן' : 'Estimated 1RM over time'}>
+      {yTicks.map((t) => (
+        <g key={t.v}>
+          <line x1={34} x2={W - 8} y1={t.y} y2={t.y} className="jr-svg__grid" />
+          <text x={30} y={t.y + 3} textAnchor="end" className="jr-svg__axis">{fmtKg(t.v)}</text>
+        </g>
+      ))}
+      <line x1={34} x2={W - 8} y1={baselineY} y2={baselineY} className="jr-svg__base" />
+      <path d={path} className="jr-svg__line" />
+      {dots.map((d) => {
+        const isSel = d.i === selected;
+        const cls = `jr-dot jr-dot--${d.kind}${isSel ? ' jr-dot--sel' : ''}`;
+        return (
+          <g key={d.i} className="jr-dot__hit" onClick={() => onSelect(d.i)}>
+            <circle cx={d.x} cy={d.y} r="13" fill="transparent" />
+            {d.kind === 'reps'
+              ? <path d={`M${d.x} ${d.y - 5}L${d.x + 4} ${d.y}L${d.x} ${d.y + 5}L${d.x - 4} ${d.y}Z`} className={cls} />
+              : <circle cx={d.x} cy={d.y} r={isSel ? 5.5 : 4} className={cls} />}
+          </g>
+        );
+      })}
+      {xLabels.map((l, i) => (
+        <text key={i} x={l.x} y={H - 6} textAnchor={i === 0 ? 'start' : 'end'} className="jr-svg__axis">{shortDate(l.date)}</text>
+      ))}
+    </svg>
+  );
+}
+
+function pointDetail(d, isHe) {
+  if (!d) return '';
+  const kg = kgU(isHe);
+  const when = longDate(d.date, isHe);
+  const tag = d.phase === 'deload' ? (isHe ? ' · שבוע קל' : ' · light week')
+    : d.phase === 'return' ? (isHe ? ' · שבוע חזרה' : ' · return week') : '';
+  if (d.e1rm == null) {
+    return isHe
+      ? `${when} · ${d.topReps} חזרות ב-${fmtKg(d.topWeight)} ${kg} (מעל ${EPLEY_MAX_REPS} חזרות, לא נכנס לקו)${tag}`
+      : `${when} · ${d.topReps} reps at ${fmtKg(d.topWeight)} ${kg} (over ${EPLEY_MAX_REPS} reps, not on the line)${tag}`;
+  }
+  return isHe
+    ? `${when} · ${fmtKg(d.topWeight)} ${kg} × ${d.topReps} · 1RM משוער ${fmtKg(d.e1rm)} ${kg}${tag}`
+    : `${when} · ${fmtKg(d.topWeight)} ${kg} × ${d.topReps} · est. 1RM ${fmtKg(d.e1rm)} ${kg}${tag}`;
+}
+
+// "הכוח שלך": exercise picker (3–5 most frequent), weeks selector, e1RM chart.
+function StrengthCard({ progress, weeks, onWeeks, loading, isHe }) {
+  const top = useMemo(() => pickTopExercises(progress?.exercises, 5), [progress]);
+  const [name, setName] = useState(null);
+  const ex = top.find((e) => e.name === name) || top[0] || null;
+  const chart = useMemo(() => (ex ? buildStrengthChart(ex.points) : null), [ex]);
+  const [sel, setSel] = useState(null);
+  useEffect(() => { setSel(null); }, [ex?.name, weeks]);
+  const pct = ex ? pctChange(ex.points) : null;
+  const selIdx = chart?.ok ? (sel != null && sel < chart.dots.length ? sel : chart.dots.length - 1) : null;
+  const last = ex ? latestPoint(ex.points) : null;
+  const hasLight = !!chart?.dots.some((d) => d.kind === 'light');
+  const hasReps = !!chart?.dots.some((d) => d.kind === 'reps');
+
+  return (
+    <div className="chart-card jr-card">
+      <div className="chart-card__header">
+        <div className="chart-card__title">{isHe ? 'הכוח שלך' : 'Your strength'}</div>
+        {pct != null && (
+          <div className={`jr-pct${pct > 0 ? ' jr-pct--up' : ''}`}>
+            {pct > 0
+              ? (isHe ? `+${pct}% מאז ההתחלה` : `+${pct}% since the start`)
+              : pct === 0
+                ? (isHe ? 'ללא שינוי מאז ההתחלה' : 'No change since the start')
+                : (isHe ? `${pct}% מאז ההתחלה` : `${pct}% since the start`)}
+          </div>
+        )}
+      </div>
+
+      <div className="range-tabs jr-weeks" role="tablist" aria-label={isHe ? 'טווח שבועות' : 'Weeks range'}>
+        {WEEKS_OPTIONS.map((w) => (
+          <button key={w} role="tab" aria-selected={weeks === w}
+                  className={`range-tabs__btn${weeks === w ? ' range-tabs__btn--active' : ''}`}
+                  onClick={() => onWeeks(w)}>
+            {isHe ? `${w} שבועות` : `${w} weeks`}
+          </button>
+        ))}
+      </div>
+
+      {top.length === 0 ? (
+        <p className="jr-note">
+          {loading
+            ? (isHe ? 'טוען…' : 'Loading…')
+            : (isHe
+                ? 'גרף יופיע כאן אחרי שני אימונים עם משקל באותו תרגיל בתקופה הזו.'
+                : 'A chart will show here after two weighted sessions of the same exercise in this period.')}
+        </p>
+      ) : (
+        <>
+          {top.length > 1 && (
+            <div className="jr-chips" role="tablist" aria-label={isHe ? 'בחירת תרגיל' : 'Choose an exercise'}>
+              {top.map((e) => (
+                <button key={e.name} role="tab" aria-selected={e.name === ex.name}
+                        className={`jr-chips__btn${e.name === ex.name ? ' jr-chips__btn--active' : ''}`}
+                        onClick={() => setName(e.name)}>
+                  {chipLabel(e.name, isHe)}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="jr-ex-name">{exerciseLabel(ex.name, isHe)}</div>
+          {chart.ok ? (
+            <>
+              <StrengthChart chart={chart} selected={selIdx} onSelect={setSel} isHe={isHe} />
+              <div className="jr-detail" aria-live="polite">{pointDetail(chart.dots[selIdx], isHe)}</div>
+              <div className="jr-legend">
+                <span><i className="jr-legend__dot jr-legend__dot--build" />{isHe ? '1RM משוער (Epley)' : 'Est. 1RM (Epley)'}</span>
+                {hasLight && <span><i className="jr-legend__dot jr-legend__dot--light" />{isHe ? 'שבוע קל / חזרה' : 'Light / return week'}</span>}
+                {hasReps && <span><i className="jr-legend__dot jr-legend__dot--reps" />{isHe ? `מעל ${EPLEY_MAX_REPS} חזרות` : `Over ${EPLEY_MAX_REPS} reps`}</span>}
+              </div>
+            </>
+          ) : (
+            <p className="jr-note">
+              {isHe
+                ? 'יש כאן עדיין נקודה אחת בלבד לגרף. אחרי עוד אימון רגיל עם התרגיל הזה יופיע קו.'
+                : 'There is only one point for a chart so far. After another regular session of this exercise a line will show.'}
+              {last && <><br />{pointDetail({ ...last, e1rm: last.e1rm ?? null, phase: last.phase || 'build' }, isHe)}</>}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+// "נפח שבועי לשריר": average sets per week (last 4 weeks) + latest week, with the
+// R3 reference (~10) as a dashed line. A reference only, never a judgement.
+function VolumeCard({ progress, isHe }) {
+  const v = useMemo(() => buildVolumeRows(progress?.muscleVolume, { window: 4 }), [progress]);
+  return (
+    <div className="chart-card jr-card">
+      <div className="chart-card__header">
+        <div className="chart-card__title">{isHe ? 'נפח שבועי לשריר' : 'Weekly sets per muscle'}</div>
+        {v.rows.length > 0 && (
+          <div className="chart-card__meta">
+            {isHe ? `ממוצע ${v.weeksUsed} שבועות אחרונים` : `avg of the last ${v.weeksUsed} weeks`}
+          </div>
+        )}
+      </div>
+      {v.rows.length === 0 ? (
+        <p className="jr-note">{isHe ? 'עוד אין סטים רשומים בשבועות האחרונים.' : 'No sets logged in the last weeks yet.'}</p>
+      ) : (
+        <>
+          <div className="jr-vol">
+            {v.rows.map((r) => (
+              <div key={r.group} className="jr-vol__row">
+                <div className="jr-vol__name">{muscleLabel(r.group, isHe)}</div>
+                <div className="jr-vol__track">
+                  <div className="jr-vol__bar" style={{ width: `${r.pct}%` }} />
+                  <div className="jr-vol__ref" style={{ insetInlineStart: `${v.refPct}%` }} />
+                </div>
+                <div className="jr-vol__val">
+                  <strong>{r.avg}</strong>
+                  <span>{isHe ? `אחרון: ${r.latest}` : `last: ${r.latest}`}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="jr-note jr-note--small">
+            {isHe
+              ? `הקו המקווקו: כ-${VOLUME_REFERENCE_SETS} סטים לשריר בשבוע, ייחוס כללי מהמחקר (R3) ולא יעד חובה. כל סט נחשב, ובהתחלה פחות סטים זה בסדר גמור.`
+              : `Dashed line: about ${VOLUME_REFERENCE_SETS} sets per muscle per week, a general research reference (R3), not a requirement. Every set counts, and fewer sets at the start is perfectly fine.`}
+            {v.latestWeekStart && (isHe ? ` "אחרון" = השבוע שמתחיל ב-${shortDate(v.latestWeekStart)}.` : ` "Last" = the week starting ${shortDate(v.latestWeekStart)}.`)}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function JourneySection({ api, program, profile, workoutCount, workoutKey, historyLoaded, onStartWorkout, onUpdateBody, isHe }) {
+  const [weeks, setWeeks] = useState(12);
+  const [progress, setProgress] = useState(null);
+  const [status, setStatus] = useState('loading'); // loading | ok | error
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!api) { setStatus('error'); return undefined; }
+    let alive = true;
+    setStatus('loading');
+    api(`/workout/progress?weeks=${normalizeWeeks(weeks)}`)
+      .then((r) => {
+        if (!alive) return;
+        if (r && typeof r === 'object') { setProgress(r); setStatus('ok'); } else { setProgress(null); setStatus('error'); }
+      })
+      .catch(() => { if (alive) setStatus('error'); }); // old server (404) or a failure: unavailable state
+    return () => { alive = false; };
+  // `api` is a plain function recreated on every AuthProvider render, so it is not a
+  // dependency (it would refetch on unrelated renders); like the fetches below.
+  }, [weeks, workoutKey, retry]); // eslint-disable-line
+
+  const hasData = progressHasData(progress);
+  // No workouts at all (history loaded and empty) and nothing to draw: one empty state.
+  const empty = historyLoaded && workoutCount === 0 && !hasData && status !== 'loading';
+
+  return (
+    <section className="jr-section" aria-label={isHe ? 'התוכנית וההתקדמות' : 'Plan and progress'}>
+      {program?.lastReview && (
+        <BlockReviewCard review={program.lastReview} upgrade={program.upgrade} isHe={isHe} onUpdateBody={onUpdateBody} compact />
+      )}
+
+      <PlanRoadmapCard program={program || null} milestones={status === 'ok' ? (progress?.milestones || []) : null}
+                       experience={profile?.experience} isHe={isHe} />
+
+      {empty ? (
+        <div className="chart-card jr-card jr-empty">
+          <div className="jr-empty__title">{isHe ? 'עדיין אין אימונים להציג' : 'No workouts to show yet'}</div>
+          <p className="jr-note">
+            {isHe
+              ? 'אחרי כמה אימונים יופיעו כאן הכוח שלך בכל תרגיל לאורך זמן והסטים השבועיים לכל שריר.'
+              : 'After a few workouts you will see your strength in each exercise over time and your weekly sets per muscle here.'}
+          </p>
+          {onStartWorkout && (
+            <button type="button" className="btn btn-primary jr-empty__btn" onClick={onStartWorkout}>
+              {isHe ? 'התחל אימון' : 'Start a workout'}
+            </button>
+          )}
+        </div>
+      ) : status === 'error' && !hasData ? (
+        <div className="chart-card jr-card">
+          <div className="chart-card__header">
+            <div className="chart-card__title">{isHe ? 'הכוח והנפח שלך' : 'Your strength and volume'}</div>
+          </div>
+          <p className="jr-note">{isHe ? 'הנתונים לא זמינים כרגע.' : 'This data is not available right now.'}</p>
+          <button type="button" className="btn btn-ghost jr-retry" onClick={() => setRetry((n) => n + 1)}>
+            {isHe ? 'לנסות שוב' : 'Try again'}
+          </button>
+        </div>
+      ) : status === 'loading' && !progress ? null : (
+        <>
+          <StrengthCard progress={progress} weeks={weeks} onWeeks={setWeeks} loading={status === 'loading'} isHe={isHe} />
+          <VolumeCard progress={progress} isHe={isHe} />
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function Progress({ nutrition, todayNutrition, workoutHistory, profile, api, program, onStartWorkout, onUpdateBody }) {
   const { t, lang } = useLang();
   const isHe = lang === 'he';
 
@@ -385,6 +748,19 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
         <h1>{t.progress}</h1>
         <p>{t.trackProgress}</p>
       </div>
+
+      {/* ─── Long-term program: block summary, roadmap, strength, volume (Tasks 10–11) ─ */}
+      <JourneySection
+        api={api}
+        program={program}
+        profile={profile}
+        workoutCount={workouts.length}
+        workoutKey={workouts[0]?._id || workouts[0]?.date || ''}
+        historyLoaded={!!workoutHistory}
+        onStartWorkout={onStartWorkout}
+        onUpdateBody={onUpdateBody}
+        isHe={isHe}
+      />
 
       {/* ─── Range tabs (audit: 7d/30d/90d quick filter) ────── */}
       <div className="range-tabs" role="tablist" aria-label={isHe ? 'טווח זמן' : 'Time range'}>
