@@ -928,9 +928,12 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
               const sec = Math.max(0, ...lastSets.map((s) => Number(s.durationSec) || 0));
               text = `${lastSets.length}×${sec > 0 ? fmtClock(sec) : '—'}`;
             } else {
-              // the working (heaviest) set, its reps
+              // the working (heaviest) set, its reps; sets of different reps are listed one by one
+              // ("6, 6, 5, 5"), so "one more rep than last time" (judged on the weakest set) adds up.
               const top = lastSets.reduce((m, s) => ((Number(s.weight) || 0) > (Number(m?.weight) || 0) ? s : m), lastSets[0]);
-              text = `${lastSets.length}×${top?.reps || '—'}${top?.weight ? ` @ ${top.weight} ${kg}${perHand ? ` ${handTxt}` : ''}` : ''}`;
+              const sameLoad = lastSets.every((s) => (Number(s.weight) || 0) === (Number(top?.weight) || 0) && Number(s.reps) > 0);
+              const mixed = sameLoad && lastSets.some((s) => Number(s.reps) !== Number(top?.reps));
+              text = `${mixed ? lastSets.map((s) => s.reps).join(', ') : `${lastSets.length}×${top?.reps || '—'}`}${top?.weight ? ` @ ${top.weight} ${kg}${perHand ? ` ${handTxt}` : ''}` : ''}`;
             }
             return (
               <div className="ws-live__last">
@@ -1209,7 +1212,8 @@ function AdaptSuggestion({ rec, tone, isHe, mode, weighted, canSwap, harderEx, o
   const isHarder = rec.action === 'harder';
   const label = recLabel(rec, isHe);
   let why;
-  if (rec.firstInRange && rec.action === 'hold') why = firstHint(rec, isHe, weighted, mode);
+  // A short night (sleepEase) keeps its own reason: the lighter weight must be explained.
+  if (rec.firstInRange && rec.action === 'hold' && code !== 'sleepEase') why = firstHint(rec, isHe, weighted, mode);
   else if (isHarder && harderEx && canSwap) why = explain(rec, isHe).split('. ')[0]; // the button says the rest
   else why = explain(rec, isHe);
   const swapLink = canSwap && (code === 'plateau' || code === 'atMax');

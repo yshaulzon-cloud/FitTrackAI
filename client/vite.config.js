@@ -1,5 +1,14 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+
+// The version shown at the bottom of Settings is the Android versionName, so it cannot go stale.
+function appVersion() {
+  const gradle = readFileSync(new URL('./android/app/build.gradle', import.meta.url), 'utf8');
+  const m = gradle.match(/versionName\s+"([^"]+)"/);
+  if (!m) throw new Error('versionName not found in android/app/build.gradle');
+  return m[1];
+}
 
 // Content-Security-Policy for the WEB build only (security round 3, task 14): `npm run build:web`
 // (scripts/build-web.mjs) sets ARETO_WEB_CSP=1. The plain `npm run build`, which also feeds the
@@ -49,6 +58,7 @@ function webCspPlugin(apiUrl) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   return {
+    define: { __APP_VERSION__: JSON.stringify(appVersion()) },
     plugins: [react(), webCspPlugin(process.env.VITE_API_URL || env.VITE_API_URL)],
     server: {
       port: 5173,

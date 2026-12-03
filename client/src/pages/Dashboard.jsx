@@ -1544,7 +1544,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             </>
           )}
 
-          <div className="st2-version">Areto v1.2.0</div>
+          <div className="st2-version">{`Areto v${__APP_VERSION__}`}</div>
         </div>
       )}
 

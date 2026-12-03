@@ -22,8 +22,9 @@
 .ad-sug--first { border-style: dashed; }
 
 .ad-sug__note {
-  display: inline-block;
-  margin-block-end: 6px;
+  display: block;
+  width: fit-content;
+  margin-block-end: 8px;
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;

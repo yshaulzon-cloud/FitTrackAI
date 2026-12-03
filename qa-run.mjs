@@ -322,7 +322,7 @@ await step('F6', 'sleep', 'sleep: log 5 h → the workout tab offers the sleep s
   expect(await visible(page.locator('[role=group]'), 6000), 'no sleep suggestion card on the workout tab');
   await page.locator('[role=group] button').first().click(); await page.waitForTimeout(600); // "אשר"
   await page.getByRole('button', { name: /התחל אימון/ }).first().click(); await page.waitForTimeout(2500);
-  const why = await page.locator('.ws-live__why').first().innerText().catch(() => '');
+  const why = await page.locator('.ad-sug__why').first().innerText().catch(() => '');
   expect(/השינה הקצרה/.test(why), 'after approving, the suggested weight is not marked as lighter because of sleep: "' + why + '"');
   await page.__ctx.close();
 });
