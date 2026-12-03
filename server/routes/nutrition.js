@@ -15,6 +15,7 @@ const { withItems, withItemsForMenu } = require('../utils/mealItems');
 // same per-day numbers (see utils/targets.js).
 const { dailyTargetsForUser, weeklyTargetsForUser, targetSnapshot } = require('../utils/targets');
 
+const { searchFoods } = require('../utils/foodSearch');
 const router = express.Router();
 
 // POST /nutrition/log
@@ -251,7 +252,7 @@ router.get('/history', auth, async (req, res) => {
   }
 });
 
-// GET /nutrition/search?q= — live matches from FOOD_DB for the search-as-you-
+// GET /nutrition/search?q= — live matches from the whole food database (curated foods and the catalog) for the search-as-you-
 // type list. Values are per 100 g exactly as stored. `serving` is the weight of one
 // natural portion (an egg, a pita, a glass of milk) when the portions table knows it,
 // else null — the app starts its quantity picker there (100 g when null) and works
@@ -261,34 +262,12 @@ router.get(
   auth,
   [query('q').isString().trim().isLength({ min: 1, max: 60 })],
   async (req, res) => {
-    const q = (req.query.q || '').toString().trim().toLowerCase();
+    const q = (req.query.q || '').toString().trim();
     if (!q) return res.json({ results: [] });
-    const he = /[֐-׿]/.test(q);
-    const scored = [];
-    for (const item of FOOD_DB) {
-      // Rank the entry by its best-matching key: exact > prefix > substring.
-      let best = 0;
-      for (const key of item.keys) {
-        const k = key.toLowerCase();
-        if (k === q) { best = Math.max(best, 3); break; }
-        if (k.startsWith(q)) best = Math.max(best, 2);
-        else if (k.includes(q)) best = Math.max(best, 1);
-      }
-      if (best === 0) continue;
-      // Show a label in the query's language when the entry has one.
-      const heKey = item.keys.find((k) => /[֐-׿]/.test(k));
-      const enKey = item.keys.find((k) => !/[֐-׿]/.test(k));
-      const label = (he ? heKey : enKey) || item.keys[0];
-      // Per 100 g, exactly as stored (fb = fibre). The client shows the basis.
-      const portion = estimator.portionOf(item);
-      scored.push({
-        score: best, name: label, nameHe: heKey || null, nameEn: enKey || null,
-        cal: item.cal, p: item.p, c: item.c, f: item.f, fb: item.fb || 0, basis: 'per100g',
-        serving: portion && portion.serving > 0 ? portion.serving : null,
-      });
-    }
-    scored.sort((a, b) => b.score - a.score || a.name.length - b.name.length);
-    res.json({ results: scored.slice(0, 8).map(({ score, ...r }) => r) });
+    // utils/foodSearch.js: curated foods and the whole catalog, exact > starts-with > word-start > inside,
+    // common and Israeli foods first. Each result also says its source and how sure the value is.
+    const results = searchFoods(q, { foodDb: FOOD_DB, portionOf: estimator.portionOf, limit: 8 });
+    res.json({ results });
   },
 );
 

@@ -89,7 +89,7 @@ test('household measures are per food', () => {
   assert.deepStrictEqual(grams('כוס אורז'), [158]);        // a cup of rice is not a cup of milk
   assert.deepStrictEqual(grams('1 וחצי כוסות חלב'), [366]);
   assert.deepStrictEqual(grams('1.5 כוסות חלב'), [366]);
-  assert.deepStrictEqual(grams('חצי פיתה'), [45]);
+  assert.deepStrictEqual(grams('חצי פיתה'), [50]);   // an Israeli pita is 100 g (Ministry of Health unit table, task 5); USDA's 60 g pita is smaller
 });
 
 test('"כוס וחצי" is a cup and a half, and "וחצי" is not left over as an unknown word', () => {
@@ -120,9 +120,9 @@ test('a written weight is never flagged; neither is a counted piece with a known
 test('a bare number the food cannot use (a fat percentage typed without %) is not multiplied into grams', () => {
   const r = estimator.parse('קוטג 5').foods[0];
   assert.strictEqual(r.basis, 'count-ignored');
-  assert.strictEqual(r.grams, 100);
+  assert.strictEqual(r.grams, estimator.parse('קוטג').foods[0].grams, 'the usual serving, not 5 servings');
   assert.strictEqual(r.quantityAssumed, true);
-  assert.strictEqual(estimator.parse('קוטג 5%').foods[0].grams, 100);
+  assert.strictEqual(estimator.parse('קוטג 5%').foods[0].entry.id, 'areto:cottage-5', 'with % it names the 5% cottage');
 });
 
 test('"3 ביצים" and "ביצה" are the same food on the same basis', () => {
@@ -142,14 +142,15 @@ test('a one-letter typo in a long word is caught only when it is unambiguous', (
 });
 
 test('words that were not understood are reported, not silently dropped', () => {
-  const r = estimateNutrition('דגני בוקר עם חלב');
-  assert.deepStrictEqual(r.unmatched, ['דגני', 'בוקר']);
+  const r = estimateNutrition('חלב עם גוגומוגו');
+  assert.deepStrictEqual(r.unmatched, ['גוגומוגו']);
   assert.strictEqual(estimateNutrition('2 ביצים קשות').unmatched.length, 0);
 });
 
 test('totals add the foods up once, each with its own amount', () => {
   const r = estimateNutrition('150 גרם חזה עוף + 150 גרם אורז');
-  assert.strictEqual(r.calories, Math.round(1.5 * 165 + 1.5 * 130));
+  const per = (k) => FOOD_DB.find((e) => e.keys.includes(k)).cal;
+  assert.strictEqual(r.calories, Math.round(1.5 * per('חזה עוף') + 1.5 * per('אורז')));
   assert.strictEqual(r.items.length, 2);
   assert.strictEqual(r.items[0].grams, 150);
 });

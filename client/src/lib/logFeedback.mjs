@@ -31,6 +31,22 @@ function assumedNote(meal, isHe) {
     : `No amount was given, so we assumed: ${list}. For accuracy add an amount, e.g. “150 g”.`;
 }
 
+// Foods found by spelling correction: say what was read, so a wrong guess is seen ("זיהינו ׳חלב׳ (נכתב ׳חלבב׳)").
+function fuzzyNote(meal, isHe) {
+  const items = Array.isArray(meal && meal.items) ? meal.items.filter((i) => i && i.fuzzy && i.written) : [];
+  if (!items.length) return null;
+  const list = items.map((i) => (isHe ? `׳${i.nameHe || i.name}׳ (נכתב ׳${i.written}׳)` : `“${i.name}” (typed “${i.written}”)`)).join(', ');
+  return isHe ? `זיהינו ${list}.` : `We read ${list}.`;
+}
+
+// A bare number read as grams ("150 אורז"): say so, so "150" meant as something else is caught.
+function impliedNote(meal, isHe) {
+  const items = Array.isArray(meal && meal.items) ? meal.items.filter((i) => i && i.basis === 'grams-implied') : [];
+  if (!items.length) return null;
+  const list = items.map((i) => `${r(i.grams)} ${isHe ? 'ג׳' : 'g'} ${isHe ? (i.nameHe || i.name) : i.name}`).join(', ');
+  return isHe ? `מספר בלי יחידה נקרא כגרמים: ${list}.` : `A number without a unit was read as grams: ${list}.`;
+}
+
 // Words of the text the engine did not recognise (and so did not count).
 function unmatchedNote(meal, isHe) {
   const words = Array.isArray(meal && meal.unmatched) ? meal.unmatched.filter(Boolean) : [];
@@ -47,7 +63,7 @@ export function describeLogResult(result, isHe) {
   const head = isHe
     ? `נוסף: ${m.description} (${r(m.calories)} קק״ל, ${r(m.protein)} ג׳ חלבון)${tag}`
     : `Added: ${m.description} (${r(m.calories)} kcal, ${r(m.protein)} g protein)${tag}`;
-  const notes = [assumedNote(m, isHe), unmatchedNote(m, isHe)].filter(Boolean);
+  const notes = [fuzzyNote(m, isHe), impliedNote(m, isHe), assumedNote(m, isHe), unmatchedNote(m, isHe)].filter(Boolean);
   const lines = [head, remainingLine(result, isHe), ...notes].filter(Boolean);
   return { text: lines.join('\n'), hasNotes: notes.length > 0 };
 }

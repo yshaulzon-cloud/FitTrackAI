@@ -3,8 +3,8 @@
 // FOOD_DB holds nutrition per 100 g. To turn "3 ביצים", "כף טחינה" or "חצי כוס אורז"
 // into grams the engine (utils/foodText.js) needs the weight of that household measure
 // for that food: a cup of cooked rice and a cup of milk are not the same mass. A food
-// that is not listed here has no measure data, and the engine then says the amount is
-// assumed (100 g) instead of pretending to know it.
+// that is not listed here uses the measures its source publishes; only when there are none
+// does the engine take 100 g and say the amount is assumed.
 //
 //   keys     any name of the food as it appears in FOOD_DB (all its names share one record)
 //   unit     grams of one piece   ("an egg", "a pita", "an apple")
@@ -15,38 +15,42 @@
 //            'typical'  a common size, an assumption — shown to the user as an estimate
 //            'entry'    the FOOD_DB value is per portion, not per 100 g (see note)
 //
-// The USDA figures below are the household-measure weights as I know them; record
-// numbers are not copied here and every line is to be confirmed in the nutrition
-// audit (docs/nutrition-audit.md) before it is relied on for anything but a first
-// estimate.
+// Every line is compared with the measures its food's source record publishes in
+// docs/food-db-report.md ("מידות ביתיות"); in Dec 2026 the values that differed were replaced by the
+// source's (noted per line), and the ones no source publishes are flagged as assumed. A food not listed
+// here still has the measures of its source (foods.json `portions`), which the engine reads second.
 module.exports = [
   // ── pieces ────────────────────────────────────────────────────────────
+  { keys: ['פלאפל'], unit: 17, serving: 85, basis: 'usda', note: 'falafel, 1 patty/ball = 17 g (FNDDS); the serving of five balls is an assumption (no source publishes one)' },
+  { keys: ['נאגטס'], unit: 25, serving: 125, basis: 'moh', note: 'Ministry of Health unit table: a small nugget = 25 g (its "medium unit" of 78 g is a schnitzel-size piece); the serving of five is an assumption' },
+  { keys: ['סושי'], unit: 23, serving: 138, basis: 'moh', note: 'Ministry of Health unit table: a sushi piece = 23 g; the serving of six pieces is an assumption' },
   { keys: ['ביצים'], unit: 50, serving: 50, basis: 'usda', note: 'egg, whole, large = 50 g' },
   { keys: ['ביצה קשה'], unit: 50, serving: 50, basis: 'usda', note: 'egg, hard-boiled, large = 50 g' },
   { keys: ['ביצת עין'], unit: 46, serving: 46, basis: 'usda', note: 'egg, fried, large = 46 g' },
   { keys: ['חלבון ביצה'], unit: 33, serving: 33, basis: 'usda', note: 'egg white, large = 33 g' },
-  { keys: ['פיתה'], unit: 90, serving: 90, basis: 'typical', note: 'a common Israeli pita is 80–100 g (USDA 6.5" pita is 60 g)' },
+  { keys: ['פיתה'], unit: 100, serving: 100, basis: 'moh', note: 'Israeli Ministry of Health unit table: one plain pita (Davidovich, record 1955; Angel/Einat/Shemesh, record 1946) = 100 g, a "pita bite" = 50 g. USDA "pita, large 6.5 in" = 60 g is a smaller American pita, so the Israeli table decides (task 5)' },
   { keys: ['תפוח עץ'], unit: 180, serving: 180, basis: 'usda', note: 'apple, medium ≈ 182 g' },
-  { keys: ['בננה'], unit: 120, serving: 120, basis: 'usda', note: 'banana, medium, peeled ≈ 118 g' },
+  { keys: ['בננה'], unit: 115, serving: 115, basis: 'usda', note: 'banana, 1 banana peeled = 115 g (USDA Foundation 1105314; was 120)' },
   { keys: ['אגס'], unit: 178, serving: 178, basis: 'usda', note: 'pear, medium ≈ 178 g' },
   { keys: ['תפוז'], unit: 131, serving: 131, basis: 'usda', note: 'orange, medium ≈ 131 g' },
   { keys: ['עגבנייה'], unit: 123, serving: 123, basis: 'usda', note: 'tomato, medium ≈ 123 g' },
-  { keys: ['אבוקדו'], unit: 150, serving: 150, basis: 'typical', note: 'one avocado, flesh ≈ 136–170 g' },
+  { keys: ['אבוקדו'], unit: 201, serving: 201, basis: 'usda', note: 'avocado, 1 avocado (NS as to Florida or California) = 201 g (USDA SR 171705; was a typical 150 g)' },
   { keys: ['שקדים'], unit: 1.2, basis: 'usda', note: 'almonds: 23 kernels = 28.35 g' },
-  { keys: ['זיתים'], unit: 4.4, basis: 'usda', note: 'olives, ripe, large = 4.4 g' },
+  { keys: ['זיתים'], unit: 2.7, basis: 'usda', note: 'olives, pickled, green, 1 olive = 2.7 g (USDA SR 169096; was 4.4, a ripe large olive)' },
 
   // ── bread: a slice ────────────────────────────────────────────────────
   { keys: ['לחם', 'לחם מלא', 'לחם לבן', 'לחם שיפון', 'לחם כהה', 'לחם מחמצת', 'לחם אחיד'], slice: 30, unit: 30, serving: 30, basis: 'usda', note: 'bread, 1 slice ≈ 28–32 g' },
-  { keys: ['לחם קל'], slice: 23, unit: 23, serving: 23, basis: 'usda', note: 'bread, reduced-calorie, 1 slice ≈ 23 g' },
+  { keys: ['לחם קל'], slice: 34, unit: 34, serving: 34, basis: 'moh', note: 'Israeli Ministry of Health unit table, light bread (record 1940): a medium slice = 34 g (thin 28, thick 48); was 23' },
 
   // ── dairy and drinks ──────────────────────────────────────────────────
-  { keys: ['גבינה צהובה', 'גבינה צהובה 28%', 'גבינה צהובה 9%'], slice: 28, serving: 28, basis: 'usda', note: 'cheddar, 1 slice (1 oz) = 28 g' },
+  { keys: ['גבינה צהובה', 'גבינה צהובה 28%'], slice: 25, serving: 25, basis: 'moh', note: 'Israeli Ministry of Health unit table (record 8606): a slice of 28% yellow cheese = 25 g; was 28' },
+  { keys: ['גבינה צהובה 9%'], slice: 20, serving: 20, basis: 'moh', note: 'Israeli Ministry of Health unit table (record 472): a slice of 9% yellow cheese = 20 g; was 28' },
   { keys: ['חלב', 'חלב 3%', 'חלב 1%'], cup: 244, serving: 244, basis: 'usda', note: 'milk, 1 cup = 244 g' },
   { keys: ['מים', 'סודה'], cup: 237, serving: 237, basis: 'usda', note: 'water, 1 cup = 237 g' },
   { keys: ['מיץ תפוזים'], cup: 248, serving: 248, basis: 'usda', note: 'orange juice, 1 cup = 248 g' },
   { keys: ['קולה', 'קולה זירו'], unit: 330, serving: 330, basis: 'typical', note: 'a 330 ml can' },
   { keys: ['יוגורט', 'יוגורט 3%', 'יוגורט יווני'], cup: 245, basis: 'usda', note: 'yogurt, plain, 1 cup = 245 g' },
-  { keys: ["קוטג'"], cup: 226, basis: 'usda', note: 'cottage cheese, 1 cup = 226 g' },
+  { keys: ["קוטג'"], cup: 225, basis: 'usda', note: 'cottage cheese, 1 cup small curd, not packed = 225 g (USDA SR 172179; large curd 210); was 226' },
   { keys: ['גבינת שמנת'], tbsp: 14.5, basis: 'usda', note: 'cream cheese, 1 tbsp = 14.5 g' },
 
   // ── cooked grains and legumes: a cup ──────────────────────────────────
@@ -100,9 +104,8 @@ module.exports = [
   { keys: ['רוטב ברביקיו'], serving: 17, tbsp: 17, cup: 279, basis: 'usda', note: 'barbecue sauce, 1 tbsp = 17 g, 1 cup = 279 g (FDC 174523)' },
   { keys: ['חומץ'], serving: 14.9, tbsp: 14.9, tsp: 5, cup: 238, basis: 'usda', note: 'distilled vinegar, 1 tbsp = 14.9 g (FDC 172237)' },
 
-  // ── the FOOD_DB value is per portion, not per 100 g ───────────────────
-  // Kept as they are (values are for the nutrition audit, docs/nutrition-audit.md):
-  // "שייק חלבון" 120 kcal / 25 g protein is one shake. Treating one shake as 100 g makes
-  // a shake count as 120 kcal and two shakes as 240, which is what the entry means.
-  { keys: ['שייק חלבון'], unit: 100, serving: 100, basis: 'entry', note: 'FOOD_DB value is for one shake' },
+  // ── protein shake: per 100 g since task 5 ─────────────────────────────
+  // The old entry (120 kcal / 25 g protein) was ONE shake. It is now FNDDS "Nutritional drink or
+  // shake, high protein, ready-to-drink" per 100 g; one cup = 256 g (FNDDS portion), so a cup is ~156 kcal.
+  { keys: ['שייק חלבון'], unit: 256, serving: 256, cup: 256, basis: 'usda', note: 'FNDDS 2710726: 1 cup = 256 g (1 bottle 14 fl oz = 448 g)' },
 ];

@@ -1,43 +1,55 @@
 'use strict';
-// Reads a free-text meal ("200 גרם חזה עוף + 2 פרוסות לחם", "קפה עם חלב", "3 eggs"):
-// WHICH foods it names and HOW MUCH of each. One engine for the meal log
-// (calculations.estimateNutrition) and for the suggested menus (mealItems), so
-// the same words always mean the same grams.
+// Reads a free-text meal ("200 גרם חזה עוף + 2 פרוסות לחם", "קפה עם חלב", "3 eggs", a whole day in one message):
+// WHICH foods it names and HOW MUCH of each. One engine for the meal log (calculations.estimateNutrition)
+// and for the suggested menus (mealItems), so the same words always mean the same grams. Rules and data,
+// no AI and no service.
 //
 // What it does, in order:
-//   1. normalise the text and cut it into words (punctuation, quotes, "מ-3", "200g");
-//   2. find foods: whole words only, longest food name first, with Hebrew prefixes
-//      (ה ו ב ל מ ש כ) and plural/singular forms — never a piece of a longer word;
-//   3. find quantities ("200 גרם", "3", "חצי", "כף", "2 כוסות") and attach each to
-//      the food it sits next to;
-//   4. turn every quantity into grams: written weight, or a household measure /
-//      piece weight FOR THAT FOOD (data/portions.js), or — when nothing is written —
-//      the food's usual serving. When none of that is known the answer is 100 g and
-//      it says so (`quantityAssumed`), it is never passed off as a measurement.
-// Nothing is guessed from a food's spelling: a word that is not a food is not food
-// (no fuzzy match under 6 letters, no partial-word match).
+//   1. normalise the text and cut it into words; commas, "+", new lines, full stops and colons become clause
+//      breaks ("|"); sayings that name a food without being about eating it are removed (data/foodLexicon.js);
+//   2. find foods: whole words only, longest food name first, with Hebrew prefixes (ה ו ב ל מ ש כ) and
+//      plural/singular forms; a word that is not a food and not a known non-food word may be ONE food by a
+//      conservative spelling correction (marked `fuzzy`); negation ("בלי", "לא אכלתי", "חוץ מ") removes foods;
+//   3. find quantities: numbers, fractions, number words ("זוג", "שלושת רבעי"), household measures and
+//      containers ("כף", "צלחת", "משולש", "פחית", "שקית"), amounts ("קצת", "הרבה", "כמה") and sizes
+//      ("קטנה", "XL"); each attaches to the food it sits next to, inside the same clause;
+//   4. turn every quantity into grams with that food's measures: data/portions.js first, then the measures
+//      its source record publishes (foods.json `portions`, `defaultPortion`). What is not known is assumed and
+//      says so (`quantityAssumed`), it is never passed off as a measurement.
+
+const LEX = require('../data/foodLexicon');
 
 const NIQQUD = /[֑-ׇ]/g;
 const HEBREW = /[א-ת]/;
+const BREAK = '|';
 
 // ── text → words ──────────────────────────────────────────────────────────
 function normalizeText(input) {
   let t = String(input == null ? '' : input).toLowerCase().replace(NIQQUD, '');
-  // unit abbreviations that carry quotes, only right after a number: 250 מ"ל, 2 ק"ג, 150 ג'
   t = t.replace(/(\d)\s*(?:מ["״'׳]ל|מל)(?![א-ת])/g, '$1 ml ');
   t = t.replace(/(\d)\s*(?:ק["״'׳]ג|קג)(?![א-ת])/g, '$1 kg ');
   t = t.replace(/(\d)\s*(?:גר["״'׳]|ג["״'׳]|גר(?![א-ת]))/g, '$1 g ');
-  // keep 1.5 / 1,5 and 1/2 as single numbers
   t = t.replace(/(\d)[.,](\d)/g, '$1\u0001$2').replace(/(\d)\s*\/\s*(\d)/g, '$1\u0002$2');
-  t = t.replace(/["״“”'׳’`]/g, ''); // קוטג' → קוטג
+  t = t.replace(/\bw\//g, ' w ');                                            // w/ milk
+  t = t.replace(/[,;+:\n\r!?.]+/g, ` ${BREAK} `);                              // clause breaks
+  t = t.replace(/["״“”'׳’`]/g, '');                                          // קוטג' → קוטג
   t = t.replace(/[-–—־_]/g, ' ');
-  t = t.replace(/[^\p{L}\p{N}%\u0001\u0002\s]/gu, ' ');
-  t = t.replace(/(\d)(?=[א-ת])/g, '$1 ');                                   // 3ביצים → 3 ביצים
-  t = t.replace(/(\d)(?=(?:g|gr|gram|grams|kg|ml|l|tbsp|tsp|cup|cups)(?![a-z]))/g, '$1 '); // 200g → 200 g
+  t = t.replace(/[^\p{L}\p{N}%\u0001\u0002|\s]/gu, ' ');
+  t = t.replace(/(\d)(?=[א-ת])/g, '$1 ');                                    // 3ביצים → 3 ביצים
+  t = t.replace(/(^|\s)ו(?=\d)/g, '$1ו ');                                    // ו200 → ו 200
+  t = t.replace(/(\d)(?=(?:g|gr|gram|grams|kg|ml|l|tbsp|tsp|cup|cups)(?![a-z]))/g, '$1 ');
   t = t.replace(/(\d)\s+%/g, '$1%');
+  // spelling variants written both ways: עגבנייה/עגבניה, שווארמה/שוארמה (full and defective spelling)
+  t = t.replace(/יי(?!ם(?:\s|$))/g, 'י').replace(/וו/g, 'ו'); // but not a final יים (ליים ≠ לים)
   return t.replace(/\s+/g, ' ').trim();
 }
-const tokenize = (s) => normalizeText(s).split(' ').filter(Boolean);
+const tokenize = (s) => normalizeText(s).split(' ').filter((w) => w && w !== BREAK);
+const tokenizeText = (s) => {
+  const out = [];
+  for (const w of normalizeText(s).split(' ')) if (w && !(w === BREAK && (!out.length || out[out.length - 1] === BREAK))) out.push(w);
+  while (out.length && out[out.length - 1] === BREAK) out.pop();
+  return out;
+};
 
 // ── plural / singular and Hebrew prefixes ─────────────────────────────────
 const FINAL = { נ: 'ן', מ: 'ם', כ: 'ך', פ: 'ף', צ: 'ץ' };
@@ -45,8 +57,6 @@ const NON_FINAL = { ן: 'נ', ם: 'מ', ך: 'כ', ף: 'פ', ץ: 'צ' };
 const fin = (s) => (s ? s.slice(0, -1) + (FINAL[s[s.length - 1]] || s[s.length - 1]) : s);
 const unfin = (s) => (s ? s.slice(0, -1) + (NON_FINAL[s[s.length - 1]] || s[s.length - 1]) : s);
 
-// The word itself first, then its plural/singular relatives (ביצים ↔ ביצה, פיתות ↔ פיתה,
-// מלפפונים ↔ מלפפון, eggs ↔ egg).
 function morphVariants(t) {
   const out = [t];
   const add = (x) => { if (x && x.length >= 2 && !out.includes(x)) out.push(x); };
@@ -54,6 +64,7 @@ function morphVariants(t) {
     if (t.endsWith('ים') && t.length > 3) { const s = t.slice(0, -2); add(fin(s)); add(s + 'ה'); }
     if (t.endsWith('ות') && t.length > 3) { const s = t.slice(0, -2); add(s + 'ה'); add(fin(s)); add(s + 'ת'); }
     if (t.endsWith('ה') && t.length > 2) { const s = t.slice(0, -1); add(s + 'ות'); add(s + 'ים'); }
+    if (t.endsWith('ת') && t.length > 3) add(t.slice(0, -1) + 'ה');           // סמיכות: דייסת → דייסה, קערת → קערה
     if (t.length > 2) { add(unfin(t) + 'ים'); add(unfin(t) + 'ות'); }
   } else if (/^[a-z]+$/.test(t)) {
     if (t.endsWith('ies') && t.length > 4) add(t.slice(0, -3) + 'y');
@@ -64,7 +75,6 @@ function morphVariants(t) {
   return out;
 }
 
-// One-letter and two-letter prefixes of a Hebrew word: the, and, in, to, from, that, as.
 const PREFIXES = ['וה', 'וב', 'ול', 'ומ', 'וש', 'וכ', 'שה', 'שב', 'של', 'מה', 'לה', 'בה', 'ו', 'ה', 'ב', 'ל', 'מ', 'ש', 'כ'];
 function strippedForms(t) {
   const out = [];
@@ -75,57 +85,78 @@ function strippedForms(t) {
   return out;
 }
 
-// ── numbers, units ────────────────────────────────────────────────────────
+// ── numbers, units, words ─────────────────────────────────────────────────
 const NUMBER_WORDS = {
   אחד: 1, אחת: 1, one: 1, a: 1, an: 1,
-  שניים: 2, שתיים: 2, שני: 2, שתי: 2, two: 2,
+  שניים: 2, שתיים: 2, שני: 2, שתי: 2, two: 2, זוג: 2, pair: 2, couple: 2,
   שלוש: 3, שלושה: 3, three: 3, ארבע: 4, ארבעה: 4, four: 4, חמש: 5, חמישה: 5, five: 5,
   שש: 6, שישה: 6, six: 6, שבע: 7, שבעה: 7, seven: 7, שמונה: 8, eight: 8, תשע: 9, תשעה: 9, nine: 9,
   עשר: 10, עשרה: 10, ten: 10,
-  חצי: 0.5, half: 0.5, רבע: 0.25, quarter: 0.25, שליש: 1 / 3,
+  חצי: 0.5, half: 0.5, רבע: 0.25, quarter: 0.25, שליש: 1 / 3, third: 1 / 3,
 };
-// "a"/"an" are only numbers in front of a measure ("a cup of milk"), not "a" in front of a food.
 const WEAK_NUMBER_WORDS = new Set(['a', 'an']);
+// two-word numbers: "שלושת רבעי", "שני שליש", "אחד וחצי"
+const NUMBER_PAIRS = { 'שלושת רבעי': 0.75, 'שלושה רבעים': 0.75, 'שני שליש': 2 / 3, 'שני שלישים': 2 / 3, 'אחד וחצי': 1.5, 'אחת וחצי': 1.5, 'three quarters': 0.75 };
 
 const UNIT_WORDS = {
   g: ['גרם', 'גרמים', 'g', 'gr', 'gram', 'grams'],
   kg: ['kg', 'קילו', 'קילוגרם', 'kilo'],
   ml: ['ml', 'מיליליטר'],
-  l: ['ליטר', 'l', 'liter', 'litre'],
+  l: ['ליטר', 'l', 'liter', 'litre', 'liters'],
   tbsp: ['כף', 'כפות', 'tbsp', 'tablespoon', 'tablespoons'],
   tsp: ['כפית', 'כפיות', 'tsp', 'teaspoon', 'teaspoons'],
-  cup: ['כוס', 'כוסות', 'cup', 'cups'],
-  slice: ['פרוסה', 'פרוסת', 'פרוסות', 'slice', 'slices'],
-  cube: ['קוביה', 'קוביות', 'cube', 'cubes', 'square', 'squares'],
+  cup: ['כוס', 'כוסות', 'cup', 'cups', 'glass', 'glasses', 'mug'],
+  slice: ['פרוסה', 'פרוסת', 'פרוסות', 'slice', 'slices', 'משולש', 'משולשים', 'משולשי', 'triangle'],
+  cube: ['קוביה', 'קוביית', 'קוביות', 'cube', 'cubes', 'square', 'squares'],
   handful: ['חופן', 'חופנים', 'handful'],
   scoop: ['סקופ', 'סקופים', 'scoop', 'scoops'],
+  plate: ['צלחת', 'צלחות', 'plate', 'plates'],
+  bowl: ['קערה', 'קערת', 'קערות', 'bowl', 'bowls'],
+  serving: ['מנה', 'מנת', 'מנות', 'serving', 'servings', 'portion'],
+  can: ['פחית', 'פחיות', 'can', 'cans'],
+  bottle: ['בקבוק', 'בקבוקים', 'bottle', 'bottles'],
+  bag: ['שקית', 'שקיות', 'bag', 'bags', 'packet'],
+  pack: ['חבילה', 'חבילת', 'חבילות', 'אריזה', 'אריזת', 'pack', 'package'],
+  bite: ['ביס', 'ביסים', 'bite', 'bites'],
+  sip: ['שלוק', 'שלוקים', 'לגימה', 'sip', 'sips'],
   piece: ['יחידה', 'יחידות', 'יח', 'piece', 'pieces', 'pcs', 'חתיכה', 'חתיכות', 'פיסה'],
 };
 const UNIT_OF = new Map();
-for (const [u, words] of Object.entries(UNIT_WORDS)) for (const w of words) UNIT_OF.set(w, u);
-// Units that need a number in front of them (a bare "גרם" or "l" is not a quantity)…
-const NEEDS_NUMBER = new Set(['g', 'kg', 'ml', 'l']);
-// …the rest can stand alone and mean one of them: "כף טחינה", "כוס חלב", "פרוסת לחם".
-const STANDS_ALONE = new Set(['tbsp', 'tsp', 'cup', 'slice', 'cube', 'handful', 'scoop']);
+for (const [u, words] of Object.entries(UNIT_WORDS)) for (const w of words) UNIT_OF.set(normalizeText(w), u);
+// "ופרוסת", "וכוס", "וכף": a unit word with the conjunction glued to it
+const unitOf = (w) => UNIT_OF.get(w) || (w && w.startsWith('ו') ? UNIT_OF.get(w.slice(1)) : undefined);
+const NEEDS_NUMBER = new Set(['g', 'ml']);
+const nzSet = (list) => new Set(list.map((w) => normalizeText(w)));
+const HEAPED = nzSet(['גדושה', 'גדושות', 'heaped', 'heaping']);
 
-const SANDWICH_WORDS = new Set(['סנדוויץ', 'sandwich', 'כריך']);
-// How a food is cooked, cut or sized — not another food. Left out of the "words not understood"
-// list, so "סטייק בקר רזה" or "grilled chicken" does not end with a false "לא זיהינו: רזה".
-const DESCRIPTOR_WORDS = new Set([
+const SANDWICH_WORDS = nzSet(['סנדוויץ', 'סנדויץ', 'sandwich', 'כריך']);
+const DESCRIPTOR_WORDS = nzSet([
   'אפוי', 'אפויה', 'אפויים', 'צלוי', 'צלויה', 'צלויים', 'מוקפץ', 'מוקפצים', 'מאודה', 'מאודים', 'חתוך', 'חתוכים', 'הגריל',
-  'בקופסה', 'מפורק', 'גדולה', 'גדול', 'קטנה', 'קטן', 'ענקית', 'מלאה', 'מלאים', 'מלא', 'רזה', 'שלמה', 'טרייה', 'טרי',
-  'ירוק', 'ישראלי', 'ביתי', 'בצד', 'שייק',
-  'baked', 'grilled', 'roasted', 'steamed', 'boiled', 'fried', 'raw', 'fresh', 'large', 'small', 'medium', 'lean', 'whole',
-  'sliced', 'chopped', 'cooked', 'plain', 'homemade',
+  'בקופסה', 'מפורק', 'מלאה', 'מלאים', 'מלא', 'רזה', 'שלמה', 'טריה', 'טרי', 'ירוק', 'ישראלי', 'ביתי', 'בצד', 'שייק',
+  'baked', 'grilled', 'roasted', 'steamed', 'boiled', 'fried', 'raw', 'fresh', 'lean', 'whole', 'sliced', 'chopped', 'cooked', 'plain', 'homemade',
 ]);
-const FILLER = new Set(['של', 'of', 'מ', 'מן', 'ה']); // between a quantity and its food: "2 כוסות של חלב"
-const STOPWORDS = new Set(['עם', 'של', 'על', 'את', 'או', 'גם', 'ללא', 'בלי', 'ובלי', 'וללא', 'with', 'and', 'or', 'of', 'the', 'in', 'on', 'without', 'plus']);
-// Negation: a food named right after one of these is NOT in the meal ("קפה בלי סוכר", "tea with no sugar").
-// It covers the foods that follow joined by a connector ("בלי חלב וסוכר", "no milk or sugar") and stops at the
-// first other word ("בלי סוכר עם חלב" → the milk counts). The negated words are consumed, so they are not
-// counted, not reported as "not understood" and do not take a quantity.
-const NEGATORS = new Set(['בלי', 'ללא', 'ובלי', 'וללא', 'without', 'no']);
-const NEG_CONNECTORS = new Set(['ו', 'או', 'גם', 'ולא', 'and', 'or', 'nor']);
+const FILLER = nzSet(['של', 'of', 'מ', 'מן', 'ה']);
+const STOPWORDS = nzSet(['עם', 'של', 'על', 'את', 'או', 'גם', 'ללא', 'בלי', 'ובלי', 'וללא', 'with', 'and', 'or', 'of', 'the', 'in', 'on', 'without', 'plus', 'w', 'n']);
+const NEGATORS = nzSet(['בלי', 'ללא', 'ובלי', 'וללא', 'without', 'no', 'חוץ', 'except', 'excluding', 'minus']);
+const ALT_CONNECTORS = nzSet(['או', 'or', 'nor']);
+const NEG_CONNECTORS = nzSet(['ו', 'או', 'גם', 'ולא', 'and', 'or', 'nor', 'n']);
+const FRIED = nzSet(['מטוגן', 'מטוגנת', 'מטוגנים', 'מטוגנות', 'בשמן', 'fried', 'deep']);
+
+// lexicon (normalised the same way as the text)
+const nz = (w) => normalizeText(w);
+const LEX_WORDS = new Set([...LEX.verbs, ...LEX.time, ...LEX.places, ...LEX.connectors, ...LEX.fillers, ...LEX.states].flatMap((w) => nz(w).split(' ')));
+const SIZE_OF = new Map(Object.entries(LEX.sizes).map(([w, k]) => [nz(w), k]));
+const AMOUNT_OF = new Map(Object.entries(LEX.amounts).map(([w, k]) => [nz(w), k]));
+const NEG_VERBS = new Set(LEX.negationVerbs.map(nz));
+const NEG_ENDS = new Set(LEX.negationEnds.map(nz));
+const IDIOMS = LEX.idioms.map(nz).sort((a, b) => b.length - a.length);
+const isLexicon = (w) => LEX_WORDS.has(w) || SIZE_OF.has(w) || AMOUNT_OF.has(w) || (HEBREW.test(w) && strippedForms(w).some((s) => LEX_WORDS.has(s) || AMOUNT_OF.has(s) || SIZE_OF.has(s)));
+// everyday non-food words: never corrected into a food, never reported as "not understood"
+const COMMON = new Set((LEX.commonWords || []).map(nz));
+const isCommon = (w) => COMMON.has(w) || (HEBREW.test(w) && strippedForms(w).some((s) => COMMON.has(s)));
+const isLexiconWord = (w) => LEX_WORDS.has(w) || SIZE_OF.has(w) || AMOUNT_OF.has(w);
+const sizeOf = (w) => SIZE_OF.get(w) || (w && w.startsWith('ו') ? SIZE_OF.get(w.slice(1)) : undefined);
+const amountOf = (w) => AMOUNT_OF.get(w) || (w && w.startsWith('ו') ? AMOUNT_OF.get(w.slice(1)) : undefined);
 
 function numberOf(tok) {
   if (/^\d+(\u0001\d+)?$/.test(tok)) return parseFloat(tok.replace('\u0001', '.'));
@@ -133,101 +164,213 @@ function numberOf(tok) {
   return null;
 }
 
+// ── measures of one food: data/portions.js first, then what its source record publishes ──
+// Source unit names (Ministry of Health in Hebrew, USDA/FNDDS in English) are sorted into the kinds the
+// engine reads. Nothing here is invented: a kind a source does not publish is left empty.
+const KIND_PATTERNS = [
+  ['unit', /^יחידה( בינונית)?$|^1 (medium|regular|piece|patty|bar|fruit|item|egg|bagel|bun|roll|pita|tortilla|muffin|cookie|doughnut|sandwich|burrito|taco|nugget|olive|banana|avocado|apple|orange|pear|date|wing|drumstick|pretzel|pancake|waffle|croissant|kiwi|peach|plum|nectarine|tomato|potato|carrot|cucumber)\b/i],
+  ['small', /^יחידה קטנה$|^1 small\b|^1 extra small\b/i],
+  ['large', /^יחידה גדולה$|^1 large\b/i],
+  ['servingSmall', /^מנה קטנה$/],
+  ['servingMedium', /^מנה( בינונית)?$/],
+  ['servingLarge', /^מנה גדולה$/],
+  ['slice', /^פרוסה( בינונית)?$|^1 slice\b(?!,)|^1 piece, (nfs|medium pizza)$|^משולש$/i],
+  ['cup', /^כוס$|^1 cup( \(8 fl oz\))?$|^1 serving 8 fl oz|^1 cup(?!,)/i],
+  ['tbsp', /^כף$|^1 (tbsp|tablespoon)\b/i],
+  ['tsp', /^כפית$|^1 (tsp|teaspoon)\b/i],
+  ['can', /^פחית$|^1 can\b/i],
+  ['bottle', /^בקבוק( קטן| בינוני)?$|^1 bottle\b/i],
+  ['bag', /^שקית( קטנה)?$|^אריזה\/שקית קטנה$|^1 (bag|packet)\b/i],
+  ['pack', /^אריזה$|^גביע$|^1 (package|container|individual container)\b/i],
+  ['racc', /^1 RACC$/i],
+  ['nlea', /^1 NLEA serving$/i],
+  ['oz', /^1 oz$/i],
+  ['liter', /^1 liter$/i],
+  ['floz', /^1 fl oz$/i],
+];
+function sourceMeasures(food) {
+  const M = {};
+  if (!food) return M;
+  for (const p of food.portions || []) {
+    if (!(p.grams > 0)) continue;
+    const tiny = /miniature|fun size|snack size|mini/i.test(p.unit);
+    for (const [kind, re] of KIND_PATTERNS) {
+      if (tiny && kind === 'unit') continue;
+      if (re.test(p.unit) && M[kind] === undefined) { M[kind] = p.grams; break; }
+    }
+    // the smallest bag is the snack serving
+    if (/^(שקית|אריזה\/שקית קטנה|שקית קטנה)$/.test(p.unit)) M.bag = Math.min(M.bag || Infinity, p.grams);
+  }
+  if (food.defaultPortion) M.default = food.defaultPortion.grams;
+  return M;
+}
+// The serving taken when no amount is written (always marked assumed), in this order: the engine table,
+// the source's default portion (FNDDS), its medium serving (Ministry of Health), the average of its small and
+// large serving, the reference amount (RACC / NLEA), a snack bag, for energy-dense foods one ounce or a
+// tablespoon, one piece, a can, a slice, a cup; else 100 g.
+function servingOf(spec, M, kcal) {
+  if (spec && spec.serving) return spec.serving;
+  if (M.default) return M.default;
+  if (M.servingMedium) return M.servingMedium;
+  if (M.servingSmall && M.servingLarge) return (M.servingSmall + M.servingLarge) / 2;
+  if (M.racc) return M.racc;
+  if (M.nlea) return M.nlea;
+  if (M.bag) return M.bag;
+  if (kcal >= 400 && (M.oz || M.tbsp)) return M.oz || M.tbsp;
+  const unit = (spec && spec.unit) || M.unit || (M.small && M.large ? (M.small + M.large) / 2 : M.small || M.large || null);
+  if (unit && unit >= 5) return unit;
+  if (M.can) return M.can;
+  if ((spec && spec.slice) || M.slice) return (spec && spec.slice) || M.slice;
+  const tb = (spec && spec.tbsp) || M.tbsp;
+  if (tb && kcal >= 200) return 2 * tb; // spreads: two tablespoons
+  const cup = (spec && spec.cup) || M.cup;
+  if (cup && cup >= 20) return cup;
+  if (M.oz) return M.oz;
+  if (M.floz && kcal < 50) return M.floz; // a shot (espresso): the source publishes only 1 fl oz
+  return null;
+}
+
 // ── the engine ────────────────────────────────────────────────────────────
-function createEstimator(db, portions = []) {
-  // Index: first word of every food name → [{ ei, words }]
+// db: FOOD_DB ({ id, keys, cal, p, c, f, fb }); portions: data/portions.js;
+// options.foods: the full records (foods.json), for the measures their sources publish.
+function createEstimator(db, portions = [], options = {}) {
   const index = new Map();
-  const nameToEntry = new Map(); // full normalised name → entry index
+  const nameToEntry = new Map();
   db.forEach((entry, ei) => {
     for (const key of entry.keys) {
       const words = tokenize(key);
       if (!words.length) continue;
-      nameToEntry.set(words.join(' '), ei);
+      if (!nameToEntry.has(words.join(' '))) nameToEntry.set(words.join(' '), ei);
       if (!index.has(words[0])) index.set(words[0], []);
       index.get(words[0]).push({ ei, words });
     }
   });
 
-  // Household measures / piece weights per food (data/portions.js)
-  const portionOf = new Array(db.length).fill(null);
+  const specOf = new Array(db.length).fill(null);
   for (const spec of portions) {
     for (const name of spec.keys) {
       const ei = nameToEntry.get(tokenize(name).join(' '));
       if (ei === undefined) throw new Error(`portions: no food named "${name}" in FOOD_DB`);
-      portionOf[ei] = spec;
+      specOf[ei] = spec;
     }
   }
+  const foodById = new Map((options.foods || []).map((f) => [f.id, f]));
+  const measuresOf = db.map((e) => sourceMeasures(foodById.get(e.id)));
+  const servingFor = db.map((e, ei) => servingOf(specOf[ei], measuresOf[ei], e.cal));
+  const idToEi = new Map(db.map((e, ei) => [e.id, ei]));
 
-  const singleWordKeys = [...index.entries()]
-    .filter(([w, list]) => w.length >= 6 && list.some((c) => c.words.length === 1))
-    .map(([w]) => w);
+  // first words of food names, by first letter, for the spelling correction
+  const firstWords = new Map();
+  for (const w of index.keys()) {
+    if (w.length < 3 || numberOf(w) !== null) continue;
+    const k = w[0];
+    if (!firstWords.has(k)) firstWords.set(k, []);
+    firstWords.get(k).push(w);
+  }
 
   const breadEi = nameToEntry.get('לחם');
-  const breadEntries = new Set(['לחם', 'לחם מלא', 'לחם לבן', 'לחם שיפון', 'לחם כהה', 'פיתה', 'לחמנייה', 'טוסט', 'חלה', 'bread'].map((n) => nameToEntry.get(n)).filter((x) => x !== undefined));
+  const breadEntries = new Set(['לחם', 'לחם מלא', 'לחם לבן', 'לחם שיפון', 'לחם כהה', 'פיתה', 'לחמניה', 'טוסט', 'חלה', 'bread'].map((n) => nameToEntry.get(n)).filter((x) => x !== undefined));
+  const sandwichEntries = new Set(db.map((e, ei) => (e.keys.some((k) => tokenize(k).some((w) => SANDWICH_WORDS.has(w))) ? ei : -1)).filter((x) => x >= 0));
   const eggEntry = nameToEntry.get('ביצים');
   const omeletteEntries = new Set(['חביתה', 'omelette', 'omelet'].map((n) => nameToEntry.get(n)).filter((x) => x !== undefined));
+  const spread = new Set(LEX.negationSpreadIds.map((id) => idToEi.get(id)).filter((x) => x !== undefined));
+  const drinkEis = new Set(LEX.milkInDrink.drinks.map((id) => idToEi.get(id)).filter((x) => x !== undefined));
+  const milkEis = new Set(LEX.milkInDrink.milks.map((id) => idToEi.get(id)).filter((x) => x !== undefined));
+  const fryOilEi = idToEi.get(LEX.fryingOil.id);
+  const oilEis = new Set(db.map((e, ei) => (e.keys.some((k) => /^(שמן|oil)\b|\boil$/.test(k)) ? ei : -1)).filter((x) => x >= 0));
 
+  function matchWords(tokens, i, firstForms) {
+    let best = null;
+    for (const form of firstForms) {
+      const bucket = index.get(form);
+      if (!bucket) continue;
+      for (const cand of bucket) {
+        const n = cand.words.length;
+        if (i + n > tokens.length) continue;
+        let ok = true;
+        for (let j = 1; j < n && ok; j++) ok = tokens[i + j] !== BREAK && morphVariants(tokens[i + j]).includes(cand.words[j]);
+        if (!ok) continue;
+        if (!best || n > best.len || (n === best.len && cand.ei < best.ei)) best = { len: n, ei: cand.ei };
+      }
+    }
+    return best;
+  }
   function matchAt(tokens, i) {
     const first = tokens[i];
-    if (numberOf(first) !== null || STOPWORDS.has(first)) return null;
-    const attempt = (forms) => {
-      let best = null;
-      for (const form of forms) {
-        const bucket = index.get(form);
-        if (!bucket) continue;
-        for (const cand of bucket) {
-          const n = cand.words.length;
-          if (i + n > tokens.length) continue;
-          let ok = true;
-          for (let j = 1; j < n && ok; j++) ok = morphVariants(tokens[i + j]).includes(cand.words[j]);
-          if (!ok) continue;
-          if (!best || n > best.len || (n === best.len && cand.ei < best.ei)) best = { len: n, ei: cand.ei };
-        }
-      }
-      return best;
-    };
-    let found = attempt(morphVariants(first));
+    if (first === BREAK || numberOf(first) !== null || STOPWORDS.has(first)) return null;
+    // the word as written wins over its plural/singular relatives ("פירה" is mashed potato, not "פירות"), unless a
+    // relative starts a longer food name
+    const exact = matchWords(tokens, i, [first]);
+    const viaForms = matchWords(tokens, i, morphVariants(first).slice(1));
+    let found = viaForms && (!exact || viaForms.len > exact.len) ? viaForms : exact;
     if (!found && HEBREW.test(first)) {
       const forms = [];
       for (const s of strippedForms(first)) for (const v of morphVariants(s)) if (!forms.includes(v)) forms.push(v);
-      found = attempt(forms);
+      found = matchWords(tokens, i, forms);
     }
     return found;
   }
+  // One wrong letter in a word of 4–6 letters, up to two in 7 or more, same first letter, and only ONE food word
+  // it can be. Never a known non-food word, a number, a unit or a connector.
+  function fuzzyAt(tokens, i) {
+    const w = tokens[i];
+    if (w.length < 4 || numberOf(w) !== null || /\d/.test(w) || STOPWORDS.has(w) || unitOf(w) || isLexicon(w) || isCommon(w) || NEGATORS.has(w)) return null;
+    const max = w.length >= 7 ? 2 : 1;
+    let bestD = Infinity; let words = [];
+    for (const cand of firstWords.get(w[0]) || []) {
+      if (Math.abs(cand.length - w.length) > max) continue;
+      const d = levenshtein(w, cand);
+      if (d === 0 || d > max) continue;
+      if (d < bestD) { bestD = d; words = [cand]; } else if (d === bestD) words.push(cand);
+    }
+    if (words.length !== 1) return null;
+    const copy = tokens.slice(); copy[i] = words[0];
+    const m = matchWords(copy, i, [words[0]]);
+    return m ? { ...m, fuzzy: true, written: w } : null;
+  }
 
-  // Foods, left to right, longest name first. Words that are not foods are skipped.
   function findFoods(tokens) {
     const foods = [];
     const negated = [];
     const taken = new Array(tokens.length).fill(false);
-    let negating = false;
+    let neg = null; // { kind: 'word' | 'verb', lastEi, gapOk }
     let i = 0;
     while (i < tokens.length) {
-      if (NEGATORS.has(tokens[i])) { negating = true; i++; continue; }
-      const m = matchAt(tokens, i);
+      const t = tokens[i];
+      if (t === BREAK) { neg = null; i++; continue; }
+      if (neg && neg.kind === 'verb' && NEG_ENDS.has(t)) { neg = null; i++; continue; }
+      // "לא אכלתי", "didn't have", "did not eat": nothing after it counts until "רק"/"אבל" or the clause ends
+      if ((t === 'לא' || t === 'not') && tokens[i + 1] && NEG_VERBS.has(tokens[i + 1])) { neg = { kind: 'verb' }; taken[i] = true; i += 2; continue; }
+      if (NEG_VERBS.has(t) && /^(didnt|dont|never|havent|didn)$/.test(t)) { neg = { kind: 'verb' }; i++; continue; }
+      if (t === 'did' && tokens[i + 1] === 'not') { neg = { kind: 'verb' }; i += 2; continue; }
+      if (NEGATORS.has(t)) { neg = { kind: 'word', first: true, alt: false }; i++; continue; }
+      let m = matchAt(tokens, i);
+      if (m && m.len === 1 && isLexiconWord(t)) m = null; // "מול", "כפול", "לים": known non-food words are never a food
+      if (!m && !isLexicon(t) && !(neg && neg.kind === 'word')) m = fuzzyAt(tokens, i);
       if (m) {
-        for (let k = i; k < i + m.len; k++) taken[k] = true;
-        if (negating) negated.push({ start: i, end: i + m.len, ei: m.ei });
-        else foods.push({ start: i, end: i + m.len, ei: m.ei, fuzzy: false });
-        i += m.len;
-      } else {
-        if (negating && !NEG_CONNECTORS.has(tokens[i])) negating = false;
-        i++;
-      }
-    }
-    // A conservative typo catch: one wrong letter in a long single word, same first letter,
-    // and only one food it could be. Anything shorter or more ambiguous stays "not found".
-    if (!foods.length) {
-      for (let k = 0; k < tokens.length; k++) {
-        const w = tokens[k];
-        if (taken[k] || w.length < 6 || !HEBREW.test(w) || numberOf(w) !== null || STOPWORDS.has(w) || UNIT_OF.has(w)) continue;
-        const near = singleWordKeys.filter((key) => key[0] === w[0] && Math.abs(key.length - w.length) <= 1 && levenshtein(w, key) === 1);
-        if (near.length === 1) {
-          const cand = index.get(near[0]).find((c) => c.words.length === 1);
-          foods.push({ start: k, end: k + 1, ei: cand.ei, fuzzy: true });
-          break;
+        let negateThis = false;
+        if (neg && neg.kind === 'verb') negateThis = true;
+        else if (neg && neg.kind === 'word') {
+          if (neg.first) negateThis = true;
+          else negateThis = neg.alt || spread.has(m.ei);
         }
+        for (let k = i; k < i + m.len; k++) taken[k] = true;
+        if (negateThis) {
+          negated.push({ start: i, end: i + m.len, ei: m.ei });
+          if (neg.kind === 'word') neg = { kind: 'word', first: false, alt: false, joined: false };
+        } else {
+          if (neg && neg.kind === 'word') neg = null;
+          foods.push({ start: i, end: i + m.len, ei: m.ei, fuzzy: !!m.fuzzy, written: m.written || null });
+        }
+        i += m.len;
+        continue;
       }
+      if (neg && neg.kind === 'word' && !neg.first) {
+        // after a negated food: only a connector keeps the negation going ("בלי חלב וסוכר", "no milk or sugar")
+        if (ALT_CONNECTORS.has(t)) neg.alt = true;
+        else if (!NEG_CONNECTORS.has(t)) neg = null;
+      }
+      i++;
     }
     return { foods, taken, negated };
   }
@@ -236,150 +379,216 @@ function createEstimator(db, portions = []) {
   function findQuantities(tokens, taken) {
     const groups = [];
     let i = 0;
+    const free = (k) => tokens[k] !== undefined && !taken[k] && tokens[k] !== BREAK;
     while (i < tokens.length) {
-      if (taken[i]) { i++; continue; }
+      if (taken[i] || tokens[i] === BREAK) { i++; continue; }
       const tok = tokens[i];
+      if (tok === 'וחצי' && i > 0 && taken[i - 1]) { groups.push({ start: i, end: i + 1, value: 1.5, afterOnly: true }); i++; continue; }
+      const bare = tok.startsWith('ו') && tok.length > 2 ? tok.slice(1) : tok;
+      // "לא הרבה X" is a small amount, not a negation
+      if (tok === 'לא' && free(i + 1) && amountOf(tokens[i + 1]) === 'lot') { groups.push({ start: i, end: i + 2, amount: 'little' }); i += 2; continue; }
+      const amount = amountOf(tok);
+      if (amount) {
+        // "כמה ביסים", "קצת חלב": the amount word may lead a unit
+        const u = free(i + 1) ? unitOf(tokens[i + 1]) : undefined;
+        if (amount === 'few' && u) { groups.push({ start: i, end: i + 2, value: LEX.fewPieces, unit: u, assumed: true }); i += 2; continue; }
+        groups.push({ start: i, end: i + 1, amount }); i++; continue;
+      }
       let value = numberOf(tok);
       let isWord = false;
-      if (value === null && NUMBER_WORDS[tok] !== undefined && !WEAK_NUMBER_WORDS.has(tok)) { value = NUMBER_WORDS[tok]; isWord = true; }
+      const pair = free(i + 1) ? NUMBER_PAIRS[`${bare} ${tokens[i + 1]}`] : undefined;
       let p = i;
+      if (pair !== undefined) { value = pair; isWord = true; p = i + 2; } else {
+        if (value === null && NUMBER_WORDS[bare] !== undefined && !WEAK_NUMBER_WORDS.has(bare)) { value = NUMBER_WORDS[bare]; isWord = true; }
+        if (value === null && WEAK_NUMBER_WORDS.has(tok) && free(i + 1) && unitOf(tokens[i + 1])) { value = 1; isWord = true; }
+        if (value !== null) p = i + 1;
+      }
       if (value !== null) {
-        p = i + 1;
-        // 1 1/2 · 2 וחצי · 1 ו חצי
-        if (!isWord && tokens[p] !== undefined && !taken[p] && /^\d+\u0002\d+$/.test(tokens[p]) && Number.isInteger(value)) { value += numberOf(tokens[p]); p++; }
-        if (tokens[p] === 'וחצי' && !taken[p]) { value += 0.5; p++; }
-        else if (tokens[p] === 'ו' && tokens[p + 1] === 'חצי' && !taken[p] && !taken[p + 1]) { value += 0.5; p += 2; }
-        let unit = null;
-        const u = tokens[p] !== undefined && !taken[p] ? UNIT_OF.get(tokens[p]) : undefined;
-        if (u) { unit = u; p++; }
-        groups.push({ start: i, end: p, value, unit });
+        if (!isWord && free(p) && /^\d+\u0002\d+$/.test(tokens[p]) && Number.isInteger(value)) { value += numberOf(tokens[p]); p++; }
+        if (tokens[p] === 'וחצי' && free(p)) { value += 0.5; p++; } else if (tokens[p] === 'ו' && tokens[p + 1] === 'חצי' && free(p) && free(p + 1)) { value += 0.5; p += 2; }
+        let unit = null; let heaped = false;
+        if (free(p) && FILLER.has(tokens[p]) && free(p + 1) && unitOf(tokens[p + 1])) p++; // "a cup of", "half a pita" handled below
+        if (free(p) && (tokens[p] === 'a' || tokens[p] === 'an') && free(p + 1)) p++;
+        const u = free(p) ? unitOf(tokens[p]) : undefined;
+        if (u) { unit = u; p++; if (free(p) && HEAPED.has(tokens[p])) { heaped = true; p++; } }
+        groups.push({ start: i, end: p, value, unit, heaped, word: isWord });
         i = p;
         continue;
       }
-      const u = UNIT_OF.get(tok);
-      if (u && STANDS_ALONE.has(u)) {
-        // "כף טחינה", "כוס חלב", "פרוסת לחם", "a cup of milk" = one of them;
-        // "כוס וחצי" / "כף וחצי" = one and a half.
-        let end = i + 1;
-        let value = 1;
-        if (tokens[end] === 'וחצי' && !taken[end]) { value = 1.5; end++; }
-        else if (tokens[end] === 'ו' && tokens[end + 1] === 'חצי' && !taken[end] && !taken[end + 1]) { value = 1.5; end += 2; }
-        groups.push({ start: i, end, value, unit: u });
+      const u = unitOf(tok);
+      if (u && u !== 'piece' && !NEEDS_NUMBER.has(u)) {
+        // "כף טחינה", "פחית קולה", "צלחת אורז", "ופרוסת לחם" = one of them; "כוס וחצי" = one and a half
+        let end = i + 1; let v = 1; let heaped = false;
+        if (HEAPED.has(tokens[end]) && free(end)) { heaped = true; end++; }
+        if (tokens[end] === 'וחצי' && free(end)) { v = 1.5; end++; } else if (tokens[end] === 'ו' && tokens[end + 1] === 'חצי' && free(end) && free(end + 1)) { v = 1.5; end += 2; }
+        groups.push({ start: i, end, value: v, unit: u, heaped });
         i = end;
         continue;
       }
-      if (u && !NEEDS_NUMBER.has(u) && u === 'piece') { i++; continue; }
+      // "פיתה וחצי": a lone "וחצי" right after a food adds half to it
+      if (tok === 'וחצי') { groups.push({ start: i, end: i + 1, value: 1.5, afterOnly: true }); i++; continue; }
       i++;
     }
     return groups;
   }
 
-  // Each quantity belongs to at most one food: the one right after it ("200 גרם חזה עוף");
-  // a food with nothing in front takes the quantity right behind it ("אורז 150 גרם").
-  //   Most people put the amount first ("200 גרם חזה עוף + 150 גרם אורז"); a list written
-  //   food-first ("אורז 150 גרם עוף 200 גרם") puts it behind. When EVERY food has a quantity
-  //   right behind it the text is food-first and those are used; otherwise a quantity
-  //   between two foods ("קפה 2 כפות סוכר") belongs to the one after it.
-  function attach(foods, groups, tokens) {
-    const used = new Set();
-    const gapOk = (from, to) => to - from <= 1 && (to === from || FILLER.has(tokens[from]));
-    const beforeOf = (f) => groups.findIndex((x, gi) => !used.has(gi) && x.end <= f.start && gapOk(x.end, f.start));
-    const afterOf = (f) => groups.findIndex((x, gi) => !used.has(gi) && x.start >= f.end && gapOk(f.end, x.start));
-    const take = (f, gi) => { if (gi >= 0) { used.add(gi); f.qty = groups[gi]; } };
-
-    const behind = foods.map((f) => groups.findIndex((x) => x.start >= f.end && gapOk(f.end, x.start)));
-    const foodFirst = foods.length > 1 && behind.every((gi) => gi >= 0) && new Set(behind).size === behind.length;
-
-    for (const f of foods) if (foodFirst) take(f, afterOf(f)); else take(f, beforeOf(f));
-    for (const f of foods) if (!f.qty) { if (foodFirst) take(f, beforeOf(f)); else take(f, afterOf(f)); }
+  // Sizes and states written next to a food ("בננה קטנה", "large coffee", "חזה עוף מטוגן").
+  function findModifiers(foods, tokens, taken) {
+    for (const f of foods) {
+      for (const k of [f.end, f.end + 1, f.start - 1]) {
+        if (k < 0 || k >= tokens.length || taken[k] || tokens[k] === BREAK) continue;
+        if (k === f.end + 1 && !(DESCRIPTOR_WORDS.has(tokens[f.end]) || FRIED.has(tokens[f.end]))) continue;
+        const s = sizeOf(tokens[k]);
+        if (s && !f.size) { f.size = s; f.sizeAt = k; }
+        if (FRIED.has(tokens[k]) && k >= f.start - 1) f.fried = true;
+      }
+    }
   }
 
-  // quantity + the food's household measures → grams
-  //   assumed  the amount was not written (a serving or a placeholder was used)
-  //   basis    'written' · 'unit' · 'measure' · 'serving' · 'default' · 'count-ignored'
-  function toGrams(qty, portion) {
-    const P = portion || {};
-    if (!qty) {
-      if (P.serving) return { grams: P.serving, assumed: true, basis: 'serving' };
-      return { grams: 100, assumed: true, basis: 'default' };
+  // Each quantity belongs to at most one food, in the same clause: the one right after it ("200 גרם חזה עוף");
+  // a food with nothing in front takes the quantity right behind it ("אורז 150 גרם"). When EVERY food of a
+  // clause has a quantity right behind it, the clause is written food-first and those are used.
+  function attach(foods, groups, tokens) {
+    const clauseOf = []; let c = 0;
+    for (let k = 0; k < tokens.length; k++) { if (tokens[k] === BREAK) c++; clauseOf.push(c); }
+    const used = new Set();
+    const skippable = (w) => w === 'a' || w === 'an' || FILLER.has(w) || DESCRIPTOR_WORDS.has(w) || FRIED.has(w) || !!sizeOf(w);
+    const gapOk = (from, to) => {
+      if (to < from) return false;
+      if (to - from > 2) return false;
+      for (let k = from; k < to; k++) if (!skippable(tokens[k])) return false;
+      return true;
+    };
+    const same = (g, f) => clauseOf[g.start] === clauseOf[f.start];
+    const beforeOf = (f) => groups.findIndex((x, gi) => !used.has(gi) && !x.afterOnly && same(x, f) && x.end <= f.start && gapOk(x.end, f.start));
+    const afterOf = (f) => groups.findIndex((x, gi) => !used.has(gi) && same(x, f) && x.start >= f.end && gapOk(f.end, x.start));
+    const take = (f, gi) => { if (gi >= 0) { used.add(gi); f.qty = groups[gi]; } };
+    const clauses = [...new Set(foods.map((f) => clauseOf[f.start]))];
+    for (const cl of clauses) {
+      const fs = foods.filter((f) => clauseOf[f.start] === cl);
+      const behind = fs.map((f) => groups.findIndex((x) => same(x, f) && x.start >= f.end && gapOk(f.end, x.start)));
+      const foodFirst = fs.length > 1 && behind.every((gi) => gi >= 0) && new Set(behind).size === behind.length;
+      for (const f of fs) if (foodFirst) take(f, afterOf(f)); else take(f, beforeOf(f));
+      for (const f of fs) if (!f.qty) { if (foodFirst) take(f, beforeOf(f)); else take(f, afterOf(f)); }
     }
-    const v = qty.value;
-    switch (qty.unit) {
-      case 'g': return { grams: v, assumed: false, basis: 'written' };
-      case 'kg': return { grams: v * 1000, assumed: false, basis: 'written' };
-      case 'ml': return { grams: v, assumed: false, basis: 'written' }; // 1 ml ≈ 1 g
-      case 'l': return { grams: v * 1000, assumed: false, basis: 'written' };
-      case 'tbsp': return P.tbsp ? { grams: v * P.tbsp, assumed: false, basis: 'measure' } : { grams: v * 15, assumed: true, basis: 'measure' };
-      case 'tsp': return P.tsp || P.tbsp ? { grams: v * (P.tsp || P.tbsp / 3), assumed: false, basis: 'measure' } : { grams: v * 5, assumed: true, basis: 'measure' };
-      case 'cup': return P.cup ? { grams: v * P.cup, assumed: false, basis: 'measure' } : { grams: v * 240, assumed: true, basis: 'measure' };
-      case 'slice': return P.slice ? { grams: v * P.slice, assumed: false, basis: 'measure' } : { grams: v * (P.unit || 30), assumed: true, basis: 'measure' };
-      case 'cube': return P.cube ? { grams: v * P.cube, assumed: false, basis: 'measure' } : { grams: v * 5, assumed: true, basis: 'measure' };
-      case 'handful': return { grams: v * 30, assumed: true, basis: 'measure' };
-      // A scoop only means something for a powder that has one in data/portions.js; for any
-      // other food it is a count we cannot turn into a weight (the serving is used and flagged).
-      case 'scoop': return P.scoop ? { grams: v * P.scoop, assumed: false, basis: 'measure' } : { ...toGrams(null, portion), basis: 'count-ignored' };
-      default: // a bare count, or "יחידה"
-        if (P.unit) return { grams: v * P.unit, assumed: false, basis: 'unit' };
-        // A number we can't turn into a weight (a fat percentage typed without %, "3 קציצות"):
-        // never multiply 100 g by it. Fall back to the serving and say the count was not used.
-        return { ...toGrams(null, portion), basis: 'count-ignored' };
+    return used;
+  }
+
+  // quantity + the food's measures → grams
+  //   assumed  the amount (or the size of the measure) was not written; basis says where the grams came from:
+  //   'written' · 'unit' · 'measure' · 'serving' · 'default' · 'count-ignored' · 'grams-implied' · 'estimate'
+  function toGrams(qty, ei, size) {
+    const S = specOf[ei] || {};
+    const M = measuresOf[ei];
+    const serving = servingFor[ei];
+    const unitW = S.unit || M.unit || (M.small && M.large ? (M.small + M.large) / 2 : M.small || M.large || null);
+    const measure = (grams, known) => ({ grams, assumed: !known, basis: 'measure' });
+    const plain = () => (serving ? { grams: serving, assumed: true, basis: 'serving' } : { grams: 100, assumed: true, basis: 'default' });
+    let r;
+    if (!qty) r = plain();
+    else if (qty.amount) {
+      const base = plain();
+      r = qty.amount === 'few' ? (unitW ? { grams: LEX.fewPieces * unitW, assumed: true, basis: 'estimate' } : { ...base, basis: 'estimate' })
+        : { grams: base.grams * LEX.amountFactor[qty.amount], assumed: true, basis: 'estimate' };
+    } else {
+      const v = qty.value;
+      const cup = S.cup || M.cup;
+      const tbsp = S.tbsp || M.tbsp || (S.tsp || M.tsp ? (S.tsp || M.tsp) * 3 : null);
+      const tsp = S.tsp || M.tsp || (tbsp ? tbsp / 3 : null);
+      const sv = serving || null;
+      switch (qty.unit) {
+        case 'g': r = { grams: v, assumed: false, basis: 'written' }; break;
+        case 'kg': r = { grams: v * 1000, assumed: false, basis: 'written' }; break;
+        case 'ml': r = { grams: v, assumed: false, basis: 'written' }; break;
+        case 'l': r = { grams: v * 1000, assumed: false, basis: 'written' }; break;
+        case 'tbsp': r = tbsp ? measure(v * tbsp, true) : measure(v * 15, false); break;
+        case 'tsp': r = tsp ? measure(v * tsp, true) : measure(v * 5, false); break;
+        case 'cup': r = cup ? measure(v * cup, true) : measure(v * 240, false); break;
+        case 'slice': { const sl = S.slice || M.slice; r = sl ? measure(v * sl, true) : measure(v * (unitW || 30), false); break; }
+        case 'cube': r = S.cube ? measure(v * S.cube, true) : measure(v * 5, false); break;
+        case 'handful': r = measure(v * 30, false); break;
+        case 'scoop': r = S.scoop ? measure(v * S.scoop, true) : { ...plain(), basis: 'count-ignored' }; break;
+        case 'plate': r = measure(v * (M.servingLarge || (sv ? sv * 2 : 300)), false); break;
+        case 'bowl': r = measure(v * (sv ? sv * 1.5 : 300), false); break;
+        case 'serving': r = sv ? measure(v * sv, !!(M.servingMedium || M.default || S.serving)) : measure(v * 100, false); break;
+        case 'can': r = M.can ? measure(v * M.can, true) : measure(v * 330, false); break;
+        case 'bottle': r = M.bottle ? measure(v * M.bottle, true) : measure(v * 500, false); break;
+        case 'bag': r = M.bag ? measure(v * M.bag, true) : measure(v * (sv || 50), false); break;
+        case 'pack': r = M.pack || M.bag ? measure(v * (M.pack || M.bag), true) : measure(v * (sv || 100), false); break;
+        case 'bite': r = measure(v * 15, false); break;
+        case 'sip': r = measure(v * 30, false); break;
+        default:
+          // "200 חזה עוף": 200 whole breasts is not what anyone means; a count that would weigh over 1.5 kg is grams
+          if (unitW && !(v >= 20 && !qty.word && v * unitW > 1500)) r = { grams: v * unitW, assumed: !!qty.assumed || (!S.unit && !M.unit), basis: 'unit' };
+          // a bare number of 20 or more for a food that is not counted in pieces is grams ("150 אורז")
+          else if (v >= 20 && !qty.word) r = { grams: v, assumed: false, basis: 'grams-implied' };
+          else r = { ...plain(), basis: 'count-ignored' };
+      }
+      if (qty.heaped) r = { grams: r.grams * 1.5, assumed: true, basis: r.basis };
+      if (qty.assumed) r.assumed = true;
     }
+    if (size && size !== 'medium') {
+      const bySource = size === 'small' ? M.small || M.servingSmall : size === 'large' ? M.large || M.servingLarge : null;
+      if (bySource && (!qty || (qty.value && !qty.unit))) r = { grams: bySource * (qty && qty.value ? qty.value : 1), assumed: !qty, basis: 'measure' };
+      else r = { grams: r.grams * LEX.sizeFactor[size], assumed: true, basis: r.basis };
+    }
+    return r;
   }
 
   function parse(text) {
-    const tokens = tokenize(text);
+    let norm = ` ${normalizeText(text)} `;
+    for (const id of IDIOMS) norm = norm.split(` ${id} `).join(' ');
+    const tokens = tokenizeText(norm);
     if (!tokens.length) return { foods: [], unmatched: [], without: [] };
     const { foods, taken, negated } = findFoods(tokens);
-    // Foods the text says are NOT in the meal ("בלי סוכר"): named here so a screen can say so, never counted.
     const without = negated.map((f) => tokens.slice(f.start, f.end).join(' '));
     if (!foods.length) return { foods: [], unmatched: [], without };
     const groups = findQuantities(tokens, taken);
+    findModifiers(foods, tokens, taken);
     attach(foods, groups, tokens);
 
-    // Words of the text that are neither a food, a quantity nor a connector — e.g. "דגני בוקר"
-    // when cereal is not in the database. They are not counted; callers can show them
-    // ("לא זיהינו: …") instead of letting the total look complete.
     const inGroup = new Set();
     for (const g of groups) for (let k = g.start; k < g.end; k++) inGroup.add(k);
-    const unmatched = tokens.filter((w, k) => !taken[k] && !inGroup.has(k) && w.length >= 3
-      && numberOf(w) === null && !/^\d/.test(w) && !UNIT_OF.has(w) && !STOPWORDS.has(w) && !FILLER.has(w)
-      && !SANDWICH_WORDS.has(w) && !DESCRIPTOR_WORDS.has(w));
+    for (const f of foods) if (f.sizeAt !== undefined) inGroup.add(f.sizeAt);
+    const unmatched = tokens.filter((w, k) => w !== BREAK && !taken[k] && !inGroup.has(k) && w.length >= 3
+      && numberOf(w) === null && !/^\d/.test(w) && !unitOf(w) && !STOPWORDS.has(w) && !FILLER.has(w) && !NEGATORS.has(w)
+      && !SANDWICH_WORDS.has(w) && !DESCRIPTOR_WORDS.has(w) && !FRIED.has(w) && !HEAPED.has(w) && !isLexicon(w) && !isCommon(w));
 
-    // "חביתה מ-3 ביצים": the omelette is made of those eggs — count the eggs, not the dish too.
     let kept = foods;
-    if (eggEntry !== undefined && foods.some((f) => f.ei === eggEntry)) {
-      kept = foods.filter((f) => !omeletteEntries.has(f.ei));
-    }
+    if (eggEntry !== undefined && foods.some((f) => f.ei === eggEntry)) kept = foods.filter((f) => !omeletteEntries.has(f.ei));
 
     const out = kept.map((f) => {
-      const entry = db[f.ei];
-      const g = toGrams(f.qty, portionOf[f.ei]);
-      return {
-        entry,
-        grams: Math.round(g.grams * 10) / 10,
-        quantityAssumed: g.assumed,
-        basis: g.basis,
-        fuzzy: f.fuzzy,
-        name: tokens.slice(f.start, f.end).join(' '),
-      };
+      let g = toGrams(f.qty, f.ei, f.size);
+      // "קפה עם חלב": milk in a coffee or tea, with no amount written, is a dash, not a glass
+      if (!f.qty && milkEis.has(f.ei)) {
+        const before = kept.some((o) => o !== f && o.end <= f.start && drinkEis.has(o.ei));
+        const withWord = ['עם', 'with', 'w', 'ועם'].includes(tokens[f.start - 1]) || tokens[f.start].startsWith('ו') === false && /^עם/.test(tokens[f.start - 1] || '');
+        if (before && withWord) g = { grams: LEX.milkInDrink.grams, assumed: true, basis: 'estimate' };
+      }
+      return { entry: db[f.ei], ei: f.ei, fried: f.fried, grams: Math.round(g.grams * 10) / 10, quantityAssumed: g.assumed, basis: g.basis, fuzzy: f.fuzzy, written: f.written, name: tokens.slice(f.start, f.end).join(' ') };
     });
 
-    // "סנדוויץ׳ טונה" is the filling between bread. The bread is not written, so it is added —
-    // two slices, flagged as assumed — unless the text already names a bread. (Its name is empty so
-    // a menu line, which keeps the longest-named food of a component, still keeps the filling.)
-    if (breadEi !== undefined && tokens.some((t) => SANDWICH_WORDS.has(t)) && !kept.some((f) => breadEntries.has(f.ei))) {
-      const slice = (portionOf[breadEi] && portionOf[breadEi].slice) || 30;
-      out.push({ entry: db[breadEi], grams: 2 * slice, quantityAssumed: true, basis: 'default', fuzzy: false, name: '' });
+    // "חזה עוף מטוגן": a fried food whose own name is not the fried version gets frying oil, assumed
+    if (fryOilEi !== undefined && !kept.some((f) => oilEis.has(f.ei))) {
+      for (const f of out.filter((x) => x.fried && !/מטוגן|fried|שניצל|schnitzel/.test(x.entry.keys.join(' ')))) {
+        out.push({ entry: db[fryOilEi], ei: fryOilEi, grams: Math.round(f.grams * LEX.fryingOil.share * 10) / 10, quantityAssumed: true, basis: 'estimate', fuzzy: false, written: null, name: '' });
+      }
     }
 
+    // "סנדוויץ׳ טונה" is the filling between bread: two slices are added (assumed) unless a bread is named or the
+    // food is itself a sandwich ("כריך טונה", "tuna sandwich").
+    if (breadEi !== undefined && tokens.some((t) => SANDWICH_WORDS.has(t)) && !kept.some((f) => breadEntries.has(f.ei) || sandwichEntries.has(f.ei))) {
+      const slice = (specOf[breadEi] && specOf[breadEi].slice) || 30;
+      out.push({ entry: db[breadEi], ei: breadEi, grams: 2 * slice, quantityAssumed: true, basis: 'default', fuzzy: false, written: null, name: '' });
+    }
+    for (const o of out) { delete o.ei; delete o.fried; }
     return { unmatched, foods: out, without };
   }
 
   const englishNameOf = (entry) => entry.keys.find((k) => /^[a-zA-Z0-9 %'\-\/().]+$/.test(k)) || null;
 
-  // → { calories, protein, carbs, fat, fiber, source, englishName, items, quantityAssumed } | null
   function estimate(text) {
-    const { foods, unmatched } = parse(text);
+    const { foods, unmatched, without } = parse(text);
     if (!foods.length) return null;
     const total = { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 };
     for (const f of foods) {
@@ -398,29 +607,30 @@ function createEstimator(db, portions = []) {
       fiber: Math.round(total.fiber),
       source: 'database',
       englishName: foods.map((f) => englishNameOf(f.entry)).filter(Boolean).join(' + ') || null,
-      // What was counted, so a screen can show "~150 g" and flag a guessed amount.
-      items: foods.map((f) => ({ name: englishNameOf(f.entry) || f.entry.keys[0], nameHe: f.entry.keys[0], grams: f.grams, quantityAssumed: f.quantityAssumed, basis: f.basis })),
+      items: foods.map((f) => ({
+        name: englishNameOf(f.entry) || f.entry.keys[0], nameHe: f.entry.keys[0], grams: f.grams, quantityAssumed: f.quantityAssumed, basis: f.basis,
+        ...(f.fuzzy ? { fuzzy: true, written: f.written } : {}),
+      })),
       quantityAssumed: foods.some((f) => f.quantityAssumed),
       unmatched: [...new Set(unmatched)],
+      ...(without && without.length ? { without } : {}),
     };
   }
 
-  return { parse, estimate, tokenize, portionOf: (entry) => portionOf[db.indexOf(entry)] || null };
+  return { parse, estimate, tokenize, portionOf: (entry) => { const ei = db.indexOf(entry); if (ei < 0) return null; const s = specOf[ei]; const sv = servingFor[ei]; return s || sv ? { ...(s || {}), serving: (s && s.serving) || sv || undefined } : null; } };
 }
 
 function levenshtein(a, b) {
   const m = a.length; const n = b.length;
   if (!m) return n;
   if (!n) return m;
-  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-  for (let i = 0; i <= m; i++) dp[i][0] = i;
-  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
   for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] : 1 + Math.min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1]);
-    }
+    const cur = [i];
+    for (let j = 1; j <= n; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] : 1 + Math.min(prev[j], cur[j - 1], prev[j - 1]);
+    prev = cur;
   }
-  return dp[m][n];
+  return prev[n];
 }
 
-module.exports = { createEstimator, normalizeText, tokenize, morphVariants, DESCRIPTOR_WORDS };
+module.exports = { createEstimator, normalizeText, tokenize, morphVariants, DESCRIPTOR_WORDS, levenshtein };

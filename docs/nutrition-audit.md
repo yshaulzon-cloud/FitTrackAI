@@ -1,3 +1,5 @@
+> **הוחלף (2.12.2026).** הביקורת הזו מתארת את מאגר 701 הרשומות הישן שהיה כתוב ב-`calculations.js`. המאגר נבנה מחדש ממקורות רשמיים: המקורות, הכללים וההחלטות ב-[food-sources.md](food-sources.md), וכל ערך, מקורו, ההצלבות והשינויים מול הערך הישן ב-[food-db-report.md](food-db-report.md). התפריטים: [nutrition-menu-audit.md](nutrition-menu-audit.md). המגבלה "בלי סוכר ועוגה" שמתוארת כאן תוקנה (food-sources.md §13).
+
 # ביקורת מאגר המזון
 
 נוצר על ידי `server/scripts/food-audit.js` מהקובץ `server/scripts/usda-verified.json` (שנוצר על ידי `server/scripts/usda-verify.js`). קריאה בלבד, חוץ מהתיקונים שאושרו (סעיף 2).

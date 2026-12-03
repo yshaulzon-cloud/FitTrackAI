@@ -30,6 +30,7 @@ import { useReminderSync } from '../lib/useReminderSync';
 import { cycleStatus } from '../lib/workoutCycle.mjs';
 import { friendlyError } from '../lib/netError.mjs';
 import { exportFileName, exportJson, exportCounts, exportDelivery } from '../lib/exportData.mjs';
+import { attributionText } from '../lib/foodAttribution.mjs';
 import {
   CATEGORIES, CATEGORY_LABELS, NOTIF_TYPES, readPrefs, writeEnabled, writeTime, writeWeekday,
   writeMaster, writeCategory, fmtTime, isQuietTime, isActive,
@@ -1848,6 +1849,26 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             <button className="st2-link-btn" onClick={openPrivacy}>{isHe ? '› מדיניות פרטיות' : '› Privacy policy'}</button>
             <button className="st2-link-btn" onClick={openTerms}>{isHe ? '› תנאי שימוש' : '› Terms of service'}</button>
           </div>
+
+          {/* The one place the food databases are credited (lib/foodAttribution.mjs, docs/food-sources.md §8–9). */}
+          {(() => {
+            const a = attributionText(isHe);
+            return (
+              <div className="st2-section-desc" style={{ marginTop: 16 }}>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>{a.title}</div>
+                <div style={{ marginBottom: 6 }}>{a.intro}</div>
+                <ul style={{ margin: 0, paddingInlineStart: 18, display: 'grid', gap: 4 }}>
+                  {a.sources.map((s) => (
+                    <li key={s.text} dir="auto">
+                      {s.text}
+                      {s.license && <> · <a href={s.license} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>{a.licenseLabel}</a></>}
+                    </li>
+                  ))}
+                </ul>
+                <div style={{ marginTop: 6 }}>{a.note}</div>
+              </div>
+            );
+          })()}
 
           <div className="st2-danger-section">
             <div className="st2-danger-title">{isHe ? 'פעולות מסוכנות' : 'Danger zone'}</div>

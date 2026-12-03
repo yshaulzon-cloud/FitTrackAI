@@ -80,3 +80,15 @@ test('restoreValuesOf keeps every stored value, so a chip / an undo does not re-
   );
   assert.deepEqual(restoreValuesOf({ calories: 10 }), { calories: 10, protein: 0, carbs: 0, fat: 0, fiber: 0, englishName: null, source: 'database' });
 });
+
+test('describeLogResult: a food found by spelling correction says what was typed (task 12)', () => {
+  const d = describeLogResult(res({ calories: 100, protein: 10 }, { items: [{ name: 'milk', nameHe: 'חלב', grams: 244, quantityAssumed: false, basis: 'measure', fuzzy: true, written: 'חלבב' }] }), true);
+  assert.equal(d.hasNotes, true);
+  assert.match(d.text, /זיהינו ׳חלב׳ \(נכתב ׳חלבב׳\)\./);
+  assert.match(describeLogResult(res({ calories: 1, protein: 1 }, { items: [{ name: 'milk', grams: 1, fuzzy: true, written: 'mlik' }] }), false).text, /We read “milk” \(typed “mlik”\)\./);
+});
+
+test('describeLogResult: a bare number read as grams is said (task 10)', () => {
+  const d = describeLogResult(res({ calories: 100, protein: 10 }, { items: [{ name: 'rice', nameHe: 'אורז', grams: 150, quantityAssumed: false, basis: 'grams-implied' }] }), true);
+  assert.match(d.text, /מספר בלי יחידה נקרא כגרמים: 150 ג׳ אורז\./);
+});

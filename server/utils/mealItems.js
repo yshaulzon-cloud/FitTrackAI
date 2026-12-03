@@ -1,8 +1,8 @@
 // Structured items for a suggested-menu meal.
 //
-// The 300 menu plans store each meal as a free-text line ("2 ביצים קשות + ירקות
-// חתוכים + פרוסת לחם מלא") plus the meal's total calories / protein / carbs / fat,
-// which are the authoritative numbers. This module splits the line into items
+// The 30 menu plans (data/mealPlans.js) write each meal as foods with explicit weights
+// ("150 גרם חזה עוף + 200 גרם סלט ירקות"), and the meal's calories / protein / carbs / fat are
+// computed from the food database when that module loads; they are the authoritative numbers. This module splits the line into items
 // and gives each one a share of those totals, so the UI can show per-food
 // nutrition and the user can edit a single food:
 //

@@ -113,11 +113,34 @@ test('L3 (guard): without day context a swap behaves as before (same type, close
 });
 
 // ── audit: a meal's calories must agree with its own macros ──
-test('every menu meal states calories within 10% of 4P + 4C + 9F (five meals were up to 13% off and were corrected from the macros)', () => {
-  const off = [];
+// Changed on purpose (task 15, Dec 2026): the menu numbers are no longer typed by hand, so the old check
+// "typed calories within 10% of 4P + 4C + 9F" no longer applies (a database value is the source's published
+// energy, which for fibre-rich foods like avocado differs from 4/4/9). The new checks: every part of every meal is
+// one food of the database with its weight written, the meal's numbers are the sum of its parts, and every plan
+// stays in its calorie range.
+test('every menu meal is foods with written weights, and its numbers are computed from the food database', () => {
+  const { estimator } = require('./calculations');
+  const bad = [];
   for (const plan of plans) for (const m of plan.meals) {
-    const atwater = 4 * m.protein + 4 * m.carbs + 9 * m.fat;
-    if (Math.abs(atwater - m.calories) / m.calories > 0.1) off.push(plan.id + ': ' + m.he + ' ' + m.calories + ' vs ' + Math.round(atwater));
+    const t = { calories: 0, protein: 0, carbs: 0, fat: 0 };
+    for (const part of m.he.split(' + ')) {
+      const r = estimator.parse(part);
+      if (r.foods.length !== 1 || r.foods[0].quantityAssumed || r.unmatched.length) bad.push(`${plan.id}: "${part}"`);
+      for (const f of r.foods) { const k = f.grams / 100; t.calories += f.entry.cal * k; t.protein += f.entry.p * k; t.carbs += f.entry.c * k; t.fat += f.entry.f * k; }
+    }
+    for (const key of Object.keys(t)) if (Math.round(t[key]) !== m[key]) bad.push(`${plan.id} ${m.type} ${key}: ${m[key]} vs ${Math.round(t[key])}`);
+    if (m.he.split(' + ').length !== m.en.split(' + ').length) bad.push(`${plan.id}: Hebrew and English lines differ`);
   }
-  assert.deepStrictEqual(off, []);
+  assert.deepStrictEqual(bad, []);
+});
+
+test('every plan stays inside its calorie range', () => {
+  const out = [];
+  for (const [range, list] of Object.entries(mealPlans)) {
+    const [lo, hi] = range.split('-').map(Number);
+    for (const p of list) if (p.totalCalories < lo || p.totalCalories > hi) out.push(`${p.id}: ${p.totalCalories} not in ${range}`);
+  }
+  assert.deepStrictEqual(out, []);
+  assert.strictEqual(plans.length, 30);
+  assert.strictEqual(plans.reduce((a, p) => a + p.meals.length, 0), 150);
 });

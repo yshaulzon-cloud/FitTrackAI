@@ -30,7 +30,7 @@ test('quantityOf: a count of something with a known piece weight is not lost (F9
   assert.deepStrictEqual(quantityOf('15 שקדים'), { grams: 18, guessed: true });
   assert.deepStrictEqual(quantityOf('2 תפוחי עץ'), { grams: 360, guessed: true });  // 2 × 180 g
   assert.deepStrictEqual(quantityOf('2 קוביות שוקולד'), { grams: 10, guessed: true }); // 2 × 5 g
-  assert.deepStrictEqual(quantityOf('פרוסת גבינה צהובה'), { grams: 28, guessed: true });
+  assert.deepStrictEqual(quantityOf('פרוסת גבינה צהובה'), { grams: 25, guessed: true }); // Ministry of Health unit table: a slice = 25 g
   assert.deepStrictEqual(quantityOf('3 כפות חומוס'), { grams: 45, guessed: true });
 });
 
