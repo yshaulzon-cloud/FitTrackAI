@@ -1,5 +1,4 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const { body, param, validationResult } = require('express-validator');
 const auth = require('../middleware/auth');
@@ -13,6 +12,12 @@ const TrainingProgram = require('../models/TrainingProgram');
 const WeighIn = require('../models/WeighIn');
 const { shouldRecordWeighIn, recordWeighIn } = require('../utils/weighIns');
 const { withUserLock } = require('../utils/userLock');
+const { requireRecentAuth } = require('../middleware/recentAuth');
+const { strictBody, fail, isTimeZone } = require('../utils/validate');
+const { signToken } = require('../utils/tokens');
+const { passwordProblem } = require('../utils/passwordPolicy');
+const { securityEvent, logError } = require('../utils/securityLog');
+const { deleteAccount, resetUserData } = require('../utils/userData');
 const programService = require('../utils/programService');
 const { EQUIPMENT, LEGACY_VALUES, normalizeEquipment, parseEquipmentUpdate } = require('../utils/equipment');
 const { recordSwap, MAX_SWAPS } = require('../utils/planSwaps');
@@ -123,16 +128,25 @@ router.get('/profile', auth, async (req, res) => {
 
     res.json(response);
   } catch (error) {
-    console.error('Profile error:', error);
+    logError('Profile error:', error);
     res.status(500).json({ message: 'שגיאה בטעינת הפרופיל' });
   }
 });
 
 // POST /user/onboarding
+const ONBOARDING_FIELDS = ['name', 'age', 'height', 'weight', 'gender', 'goal', 'workoutsPerWeek', 'experience',
+  'bodyFatPercentage', 'city', 'equipment', 'timezone',
+  'location']; // 'location' is sent by old clients and ignored
+const timezoneRule = () => body('timezone').optional({ checkFalsy: true }).custom(isTimeZone).withMessage('אזור זמן לא תקין');
+
 router.post(
   '/onboarding',
   auth,
+  strictBody(ONBOARDING_FIELDS),
   [
+    body('name').optional({ checkFalsy: true }).isString().trim().isLength({ max: 50 }).withMessage('שם לא תקין'),
+    body('bodyFatPercentage').optional({ values: 'null' }).isFloat({ min: 3, max: 60 }).withMessage('אחוז שומן לא תקין'),
+    body('location').optional().isIn(['gym', 'home']),
     body('age').isInt({ min: 13, max: 120 }).withMessage('גיל לא תקין'),
     body('height').isFloat({ min: 100, max: 250 }).withMessage('גובה לא תקין'),
     body('weight').isFloat({ min: 30, max: 300 }).withMessage('משקל לא תקין'),
@@ -145,14 +159,11 @@ router.post(
     body('city').optional({ checkFalsy: true }).isString().isLength({ min: 1, max: 60 }).withMessage('עיר לא תקינה'),
     body('equipment').optional().isArray({ max: EQUIPMENT.length }),
     body('equipment.*').optional().isIn([...EQUIPMENT, ...LEGACY_VALUES]),
-    body('timezone').optional({ checkFalsy: true }).isString().isLength({ max: 64 }),
+    timezoneRule(),
   ],
   async (req, res) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ message: errors.array()[0].msg });
-      }
+      if (fail(req, res)) return;
 
       const { name, age, height, weight, gender, goal, workoutsPerWeek, experience, bodyFatPercentage, city, equipment, timezone } =
         req.body;
@@ -183,7 +194,7 @@ router.post(
       const user = await User.findByIdAndUpdate(
         req.userId,
         updateData,
-        { new: true }
+        { new: true, runValidators: true }
       );
 
       // The first dated weigh-in (models/WeighIn.js): the block review's body-weight line.
@@ -202,7 +213,7 @@ router.post(
         program,
       });
     } catch (error) {
-      console.error('Onboarding error:', error);
+      logError('Onboarding error:', error);
       res.status(500).json({ message: 'שגיאה בשמירת הפרופיל' });
     }
   }
@@ -215,6 +226,7 @@ router.post(
 router.post(
   '/preview-plan',
   previewPlanLimiter,
+  strictBody(['goal', 'workoutsPerWeek', 'experience']),
   [
     body('goal').isIn(['bulk', 'cut', 'recomp', 'maintain']).withMessage('יש לבחור מטרה'),
     body('workoutsPerWeek').isInt({ min: 1, max: 7 }).withMessage('מספר אימונים לא תקין'),
@@ -224,10 +236,7 @@ router.post(
   ],
   (req, res) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ message: errors.array()[0].msg });
-      }
+      if (fail(req, res)) return;
       const { goal, workoutsPerWeek, experience } = req.body;
       const workoutPlan = generateWorkoutPlan({ goal, workoutsPerWeek, experience });
       const day1 = workoutPlan?.days?.[0] || null;
@@ -241,7 +250,7 @@ router.post(
       }));
       res.json({ day1, days });
     } catch (error) {
-      console.error('Preview plan error:', error);
+      logError('Preview plan error:', error);
       res.status(500).json({ message: 'שגיאה ביצירת תצוגה מקדימה' });
     }
   }
@@ -251,6 +260,7 @@ router.post(
 router.put(
   '/profile',
   auth,
+  strictBody(['weight', 'height', 'goal', 'experience', 'workoutsPerWeek', 'gender', 'name', 'age', 'bodyFatPercentage', 'timezone', 'equipment']),
   [
     body('weight').optional().isFloat({ min: 30, max: 300 }).withMessage('משקל לא תקין'),
     body('height').optional().isFloat({ min: 100, max: 250 }).withMessage('גובה לא תקין'),
@@ -261,16 +271,13 @@ router.put(
     body('name').optional().isString().trim().isLength({ min: 1, max: 50 }).withMessage('שם לא תקין'),
     body('age').optional().isInt({ min: 13, max: 120 }).withMessage('גיל לא תקין'),
     body('bodyFatPercentage').optional().isFloat({ min: 3, max: 60 }).withMessage('אחוז שומן לא תקין'),
-    body('timezone').optional({ checkFalsy: true }).isString().isLength({ max: 64 }),
+    timezoneRule(),
     body('equipment').optional().isArray({ max: EQUIPMENT.length }).withMessage('ציוד לא תקין'),
     body('equipment.*').optional().isIn([...EQUIPMENT, ...LEGACY_VALUES]).withMessage('ציוד לא תקין'),
   ],
   async (req, res) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ message: errors.array()[0].msg });
-      }
+      if (fail(req, res)) return;
 
       const { weight, height, goal, experience, workoutsPerWeek, gender, name, age, bodyFatPercentage, timezone, equipment } = req.body;
       // Settings → Equipment: replaces the whole list; an empty one is refused.
@@ -326,7 +333,7 @@ router.put(
 
       res.json(await profileUpdateBody(user, before));
     } catch (error) {
-      console.error('Profile update error:', error);
+      logError('Profile update error:', error);
       res.status(500).json({ message: 'שגיאה בעדכון הפרופיל' });
     }
   }
@@ -370,7 +377,7 @@ router.get('/measurements', auth, async (req, res) => {
 
     res.json({ measurements: summary });
   } catch (error) {
-    console.error('Measurement list error:', error);
+    logError('Measurement list error:', error);
     res.status(500).json({ message: 'שגיאה בטעינת המדידות' });
   }
 });
@@ -379,6 +386,7 @@ router.get('/measurements', auth, async (req, res) => {
 router.post(
   '/measurements',
   auth,
+  strictBody(['type', 'value', 'notes']),
   [
     body('type').isIn(MEASUREMENT_TYPES).withMessage('סוג מדידה לא תקין'),
     body('value').isFloat({ min: 5, max: 300 }).withMessage('ערך לא תקין'),
@@ -401,7 +409,7 @@ router.post(
 
       res.status(201).json({ measurement });
     } catch (error) {
-      console.error('Measurement create error:', error);
+      logError('Measurement create error:', error);
       res.status(500).json({ message: 'שגיאה בשמירת המדידה' });
     }
   }
@@ -429,7 +437,7 @@ router.delete(
       }
       res.json({ ok: true });
     } catch (error) {
-      console.error('Measurement delete error:', error);
+      logError('Measurement delete error:', error);
       res.status(500).json({ message: 'שגיאה במחיקת המדידה' });
     }
   }
@@ -450,8 +458,9 @@ const exportLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-router.get('/export', auth, exportLimiter, async (req, res) => {
+router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res) => {
   try {
+    securityEvent(req, 'data.export', { via: req.reauthMethod });
     const userId = req.userId;
     const own = { userId };
     const strip = '-__v -userId';
@@ -486,7 +495,7 @@ router.get('/export', auth, exportLimiter, async (req, res) => {
       weighIns,
     });
   } catch (error) {
-    console.error('Export error:', error.message);
+    logError('Export error:', error);
     res.status(500).json({ message: 'שגיאה בייצוא הנתונים' });
   }
 });
@@ -494,35 +503,27 @@ router.get('/export', auth, exportLimiter, async (req, res) => {
 // ────────────────────────────────────────────────────────────
 // Reset data — wipe all logged data but keep the account
 // ────────────────────────────────────────────────────────────
-router.post('/reset-data', auth, async (req, res) => {
+router.post('/reset-data', auth, strictBody(['currentPassword']), requireRecentAuth(), async (req, res) => {
   try {
-    const userId = req.userId;
-    // Under the user's lock so a workout being saved right now can't recreate
-    // the program document half-way through the wipe.
-    const [n, w, s, p, m, tp, wi] = await withUserLock(userId, () => Promise.all([
-      Nutrition.deleteMany({ userId }),
-      Workout.deleteMany({ userId }),
-      Sleep.deleteMany({ userId }),
-      Progression.deleteMany({ userId }),
-      Measurement.deleteMany({ userId }),
-      TrainingProgram.deleteMany({ userId }),
-      WeighIn.deleteMany({ userId }),
-    ]));
+    // Under the user's lock (a workout being saved right now can't recreate the program document
+    // half-way through the wipe), in one transaction where the database supports it (utils/userData.js).
+    const c = await resetUserData(req.userId);
+    securityEvent(req, 'data.reset', { via: req.reauthMethod });
     res.json({
       ok: true,
       deleted: {
-        nutrition: n.deletedCount,
-        workouts: w.deletedCount,
-        sleep: s.deletedCount,
-        progression: p.deletedCount,
-        measurements: m.deletedCount,
-        trainingProgram: tp.deletedCount,
-        weighIns: wi.deletedCount,
+        nutrition: c.Nutrition,
+        workouts: c.Workout,
+        sleep: c.Sleep,
+        progression: c.Progression,
+        measurements: c.Measurement,
+        trainingProgram: c.TrainingProgram,
+        weighIns: c.WeighIn,
       },
     });
   } catch (error) {
-    console.error('Reset data error:', error);
-    res.status(500).json({ message: 'שגיאה באיפוס הנתונים' });
+    logError('Reset data error:', error);
+    res.status(500).json({ message: 'שגיאה באיפוס הנתונים', messageHe: 'שגיאה באיפוס הנתונים', messageEn: 'Resetting the data failed' });
   }
 });
 
@@ -532,78 +533,63 @@ router.post('/reset-data', auth, async (req, res) => {
 router.delete(
   '/account',
   auth,
+  strictBody(['confirm', 'currentPassword']),
+  requireRecentAuth(),
   [body('confirm').equals('DELETE').withMessage('אישור לא תקין')],
   async (req, res) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ message: errors.array()[0].msg });
-      }
-
-      const userId = req.userId;
-      // Cascade delete all user data
-      await Promise.all([
-        Nutrition.deleteMany({ userId }),
-        Workout.deleteMany({ userId }),
-        Sleep.deleteMany({ userId }),
-        Progression.deleteMany({ userId }),
-        Measurement.deleteMany({ userId }),
-        TrainingProgram.deleteMany({ userId }),
-        WeighIn.deleteMany({ userId }),
-        User.deleteOne({ _id: userId }),
-      ]);
+      if (fail(req, res)) return;
+      // All the user's data, then the User document last; one transaction on Atlas, a repeatable
+      // ordered run elsewhere (utils/userData.js). A failure leaves the account in place: try again.
+      const { transaction } = await deleteAccount(req.userId, req.user.email);
+      securityEvent(req, 'account.delete', { via: req.reauthMethod, transaction });
       res.json({ ok: true });
     } catch (error) {
-      console.error('Delete account error:', error);
-      res.status(500).json({ message: 'שגיאה במחיקת החשבון' });
+      logError('Delete account error:', error);
+      res.status(500).json({ message: 'שגיאה במחיקת החשבון, נסה שוב', messageHe: 'שגיאה במחיקת החשבון, נסה שוב', messageEn: 'Deleting the account failed, please try again' });
     }
   }
 );
 
 // POST /user/set-password — set a new password for the authenticated user.
-// This is the "Forgot password?" recovery path: the client first has the
-// user prove identity via Google Sign-In (which issues the JWT that `auth`
-// validates here), then lets them choose a new password. No email needed.
-// Because you must already be authenticated to reach it, it's safe not to
-// require the old password (the Google-recovery user doesn't know it).
+// The "Forgot password?" recovery path: the client first has the user prove identity via Google Sign-In
+// (a fresh token), then lets them choose a new password. Since round 3 a token alone is not enough
+// (a stolen one would take the account over for good): requireRecentAuth wants either the current
+// password or a sign-in in the last 5 minutes, which the recovery flow always has.
 router.post(
   '/set-password',
   auth,
-  [
-    body('newPassword')
-      .isLength({ min: 8, max: 128 }).withMessage('הסיסמה חייבת להכיל 8 עד 128 תווים')
-      .matches(/\d/).withMessage('הסיסמה חייבת לכלול לפחות ספרה אחת'),
-  ],
+  strictBody(['newPassword', 'currentPassword']),
+  requireRecentAuth(),
+  [body('newPassword').isString().withMessage('יש להזין סיסמה')],
   async (req, res) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ message: errors.array()[0].msg });
-      }
+      if (fail(req, res)) return;
+      const policy = passwordProblem(req.body.newPassword, req.user.email);
+      if (policy) return res.status(400).json(policy);
 
-      const user = await User.findById(req.userId).select('+password');
+      const user = await User.findById(req.userId).select('+password +tokenVersion');
       if (!user) {
-        return res.status(404).json({ message: 'משתמש לא נמצא', messageEn: 'User not found' });
+        return res.status(404).json({ message: 'משתמש לא נמצא', messageHe: 'משתמש לא נמצא', messageEn: 'User not found' });
       }
 
       user.password = req.body.newPassword;
+      user.revokeTokens(); // every other device signs in again
       await user.save(); // pre-save hook hashes + stamps passwordChangedAt
+      securityEvent(req, 'password.change', { via: req.reauthMethod });
 
-      // Stamping passwordChangedAt invalidates every existing JWT (including
-      // the one used for this request), so mint a fresh one issued *after*
-      // the change and hand it back — the user stays logged in seamlessly.
-      const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, {
-        expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-      });
-
+      // The change invalidated every existing JWT (including the one used for this request), so a fresh
+      // one goes back and the user stays signed in. It keeps the proof time of this request (a fresh
+      // password check, or the recent sign-in): setting a password is not itself a sign-in.
       res.json({
-        token,
+        token: signToken(user, { authTime: req.authTime }),
         message: 'הסיסמה נקבעה בהצלחה',
+        messageHe: 'הסיסמה נקבעה בהצלחה',
         messageEn: 'Password set successfully',
       });
     } catch (error) {
-      console.error('Set password error:', error);
-      res.status(500).json({ message: 'שגיאה בקביעת הסיסמה', messageEn: 'Failed to set the password' });
+      logError('Set password error:', error);
+      res.status(500).json({ message: 'שגיאה בקביעת הסיסמה', messageHe: 'שגיאה בקביעת הסיסמה', messageEn: 'Failed to set the password' });
     }
   }
 );
@@ -614,6 +600,7 @@ router.post(
 router.put(
   '/plan-swap',
   auth,
+  strictBody(['from', 'to', 'muscleGroup']),
   [
     body('from').isString().trim().isLength({ min: 1, max: 120 }),
     body('to').isString().trim().isLength({ min: 1, max: 120 }),
@@ -635,7 +622,7 @@ router.put(
       const { program, workoutPlan } = await programService.programBundle(user);
       res.json({ workoutPlan, planSwaps: next, program });
     } catch (error) {
-      console.error('Plan swap error:', error);
+      logError('Plan swap error:', error);
       res.status(500).json({ message: 'Error saving the swap' });
     }
   }
@@ -662,6 +649,7 @@ function requireProfile(req, res) {
 router.post(
   '/program/deload',
   auth,
+  strictBody(['action']),
   [body('action').isIn(['postpone', 'start']).withMessage('invalidAction')],
   async (req, res) => {
     try {
@@ -683,7 +671,7 @@ router.post(
       });
       res.status(out.status).json(out.body);
     } catch (error) {
-      console.error('Program deload error:', error);
+      logError('Program deload error:', error);
       res.status(500).json({ message: 'Error saving the deload choice', messageHe: 'שגיאה בשמירת הבחירה' });
     }
   }
@@ -697,6 +685,7 @@ router.post(
 router.post(
   '/program/upgrade',
   auth,
+  strictBody(['accept']),
   [body('accept').isBoolean({ strict: true }).withMessage('invalidAccept')],
   async (req, res) => {
     try {
@@ -732,7 +721,7 @@ router.post(
       });
       res.status(out.status).json(out.body);
     } catch (error) {
-      console.error('Program upgrade error:', error);
+      logError('Program upgrade error:', error);
       res.status(500).json({ message: 'Error saving the upgrade choice', messageHe: 'שגיאה בשמירת הבחירה' });
     }
   }
@@ -743,6 +732,7 @@ router.post(
 router.post(
   '/program/review/:blockIndex/dismiss',
   auth,
+  strictBody([]),
   [param('blockIndex').isInt({ min: 1, max: 1000 }).toInt()],
   async (req, res) => {
     try {
@@ -758,7 +748,7 @@ router.post(
       });
       res.status(out.status).json(out.body);
     } catch (error) {
-      console.error('Program review dismiss error:', error);
+      logError('Program review dismiss error:', error);
       res.status(500).json({ message: 'Error dismissing the review', messageHe: 'שגיאה בסגירת הסיכום' });
     }
   }

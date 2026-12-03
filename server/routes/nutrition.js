@@ -1,5 +1,7 @@
 ﻿const express = require('express');
-const { param, query } = require('express-validator');
+const { body, param, query } = require('express-validator');
+const { strictBody, fail } = require('../utils/validate');
+const { logError } = require('../utils/securityLog');
 const auth = require('../middleware/auth');
 const Nutrition = require('../models/Nutrition');
 const { FOOD_DB, estimator } = require('../utils/calculations');
@@ -24,7 +26,11 @@ const router = express.Router();
 // saved as a made-up 350 kcal meal: the answer is 422 FOOD_NOT_FOUND, nothing is
 // added to the day, the ring or XP, and the app offers the search or a hand-typed
 // entry (body.nutrition with source 'manual', 400 INVALID_VALUES when unusable).
-router.post('/log', auth, async (req, res) => {
+router.post('/log', auth, strictBody(['description', 'nutrition']), [
+  // Only its known keys are read (utils/mealEstimate.js parseNutritionOverride); anything else is dropped.
+  body('nutrition').optional({ values: 'null' }).isObject(),
+], async (req, res) => {
+  if (fail(req, res)) return;
   try {
     const { description } = req.body;
 
@@ -60,7 +66,7 @@ router.post('/log', auth, async (req, res) => {
       const user = await User.findById(req.userId);
       if (user?.profile && user.onboardingComplete) targets = await dailyTargetsForUser(user);
     } catch (targetErr) {
-      console.error('Target error:', targetErr.message);
+      logError('Target error:', targetErr);
     }
     const snapshot = targets ? targetSnapshot(targets) : null;
 
@@ -105,7 +111,7 @@ router.post('/log', auth, async (req, res) => {
         }
         await updateStreak(req.userId, tz);
       } catch (xpErr) {
-        console.error('XP check error:', xpErr.message);
+        logError('XP check error:', xpErr);
       }
 
       return { nutritionLog, xpResults };
@@ -123,13 +129,14 @@ router.post('/log', auth, async (req, res) => {
     // tell the app where the day stands against today's target (null if no target).
     res.status(201).json({ meal, daily, ...feedbackFor(daily, targets), xp: xpResults });
   } catch (error) {
-    console.error('Nutrition log error:', error);
+    logError('Nutrition log error:', error);
     res.status(500).json({ message: 'Error saving meal', messageHe: 'שגיאה בשמירת הארוחה' });
   }
 });
 
 // DELETE /nutrition/meal/:mealId
 router.delete('/meal/:mealId', auth, param('mealId').isMongoId(), async (req, res) => {
+  if (fail(req, res)) return;
   try {
     const tz = req.user.profile?.timezone;
     const today = startOfUserDay(tz);
@@ -185,7 +192,7 @@ router.delete('/meal/:mealId', auth, param('mealId').isMongoId(), async (req, re
           await recalcStreak(req.userId, tz);
         }
       } catch (xpErr) {
-        console.error('XP revoke error:', xpErr.message);
+        logError('XP revoke error:', xpErr);
       }
 
       const daily = {
@@ -200,7 +207,7 @@ router.delete('/meal/:mealId', auth, param('mealId').isMongoId(), async (req, re
 
     res.status(result.status).json(result.body);
   } catch (error) {
-    console.error('Delete meal error:', error);
+    logError('Delete meal error:', error);
     res.status(500).json({ message: 'Error deleting meal' });
   }
 });
@@ -233,7 +240,7 @@ router.get('/today', auth, async (req, res) => {
     // no longer matches what was logged. The app shows the description when there is none.)
     res.json(nutritionLog.toObject());
   } catch (error) {
-    console.error('Nutrition today error:', error);
+    logError('Nutrition today error:', error);
     res.status(500).json({ message: 'Error loading nutrition data', messageHe: 'שגיאה בטעינת נתוני תזונה' });
   }
 });
@@ -247,7 +254,7 @@ router.get('/history', auth, async (req, res) => {
 
     res.json(logs);
   } catch (error) {
-    console.error('Nutrition history error:', error);
+    logError('Nutrition history error:', error);
     res.status(500).json({ message: 'Error loading nutrition history', messageHe: 'שגיאה בטעינת היסטוריית תזונה' });
   }
 });
@@ -262,6 +269,7 @@ router.get(
   auth,
   [query('q').isString().trim().isLength({ min: 1, max: 60 })],
   async (req, res) => {
+    if (fail(req, res)) return;
     const q = (req.query.q || '').toString().trim();
     if (!q) return res.json({ results: [] });
     // utils/foodSearch.js: curated foods and the whole catalog, exact > starts-with > word-start > inside,
@@ -293,12 +301,13 @@ router.get('/day-type', auth, async (req, res) => {
       targets: { today: t.today, base: t.base },
     });
   } catch (error) {
-    console.error('Day type error:', error);
+    logError('Day type error:', error);
     res.status(500).json({ message: 'Error getting day type' });
   }
 });
 
-router.get('/daily-menu', auth, async (req, res) => {
+router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, max: 1000000 })], async (req, res) => {
+  if (fail(req, res)) return;
   try {
     const user = await User.findById(req.userId);
     if (!user?.profile || !user.onboardingComplete) {
@@ -330,7 +339,7 @@ router.get('/daily-menu', auth, async (req, res) => {
       proteinTarget: t.today.protein,
     });
   } catch (error) {
-    console.error('Daily menu error:', error);
+    logError('Daily menu error:', error);
     res.status(500).json({ message: 'Error getting daily menu' });
   }
 });
@@ -372,13 +381,17 @@ router.get('/weekly-menu', auth, async (req, res) => {
       dayTargets,
     });
   } catch (error) {
-    console.error('Weekly menu error:', error);
+    logError('Weekly menu error:', error);
     res.status(500).json({ message: 'Error getting weekly menu' });
   }
 });
 
 // GET /nutrition/swap-meal - Get an alternative meal of the same type with similar calories
-router.get('/swap-meal', auth, async (req, res) => {
+router.get('/swap-meal', auth, [
+  query(['type', 'excludeText']).optional().isString(),
+  query(['calories', 'dayTotal', 'target']).optional().isNumeric(),
+], async (req, res) => {
+  if (fail(req, res)) return;
   try {
     const validTypes = ['breakfast', 'snack', 'lunch', 'dinner'];
     const type = req.query.type;
@@ -408,7 +421,7 @@ router.get('/swap-meal', auth, async (req, res) => {
 
     res.json({ meal: withItems(meal) });
   } catch (error) {
-    console.error('Swap meal error:', error);
+    logError('Swap meal error:', error);
     res.status(500).json({ message: 'Error swapping meal' });
   }
 });

@@ -14,6 +14,7 @@
 //   on the day the block starts. → [{ date, weight }] sorted by date.
 
 const { startOfUserDay } = require('./dates');
+const { logError } = require('./securityLog');
 
 const DAY_MS = 86400000;
 const LOOKBACK_DAYS = 14;
@@ -64,7 +65,7 @@ async function recordWeighIn(WeighIn, { userId, weight, tz, source = 'profile', 
     );
     return true;
   } catch (err) {
-    console.error('WeighIn write error:', err.message);
+    logError('WeighIn write error:', err);
     return false;
   }
 }

@@ -964,7 +964,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   const { t, lang, setLanguage } = useLang();
   const { theme, setTheme } = useTheme();
   const { openPrivacy, openTerms } = useLegal();
-  const { user } = useAuth();
+  const { user, refreshSessionWithPassword } = useAuth();
   const isHe = lang === 'he';
 
   // ── Navigation ───────────────────────────────────────────
@@ -1143,6 +1143,9 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         method: 'POST',
         body: JSON.stringify({ email: user.email, code: pwCode.trim(), newPassword: pwNew }),
       });
+      // A password change ends every session, this one too: sign straight back in with the new
+      // password so the user stays where they are. If that fails they land on the sign-in screen.
+      try { await refreshSessionWithPassword(pwNew, user.email); } catch { /* next request signs out */ }
       setPwStep('done');
       flashToast(isHe ? 'הסיסמה שונתה' : 'Password changed');
       setPwCode(''); setPwNew('');
@@ -1150,6 +1153,21 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     } catch (err) {
       setPwError(friendlyError(err, isHe, isHe ? 'שגיאה באיפוס הסיסמה' : 'Reset failed'));
     } finally { setPwLoading(false); }
+  }
+
+  // Sign out of every device (security round 3, task 3): every token issued so far stops working,
+  // this device's included, so it ends on the sign-in screen like a normal log out.
+  const [logoutAllLoading, setLogoutAllLoading] = useState(false);
+  async function handleLogoutAll() {
+    if (logoutAllLoading) return;
+    setLogoutAllLoading(true);
+    try {
+      await api('/auth/logout-all', { method: 'POST', body: '{}' });
+      logout && logout();
+    } catch (err) {
+      flashToast(friendlyError(err, isHe, isHe ? 'הניתוק נכשל, נסה שוב' : 'Could not sign out, try again'));
+      setLogoutAllLoading(false);
+    }
   }
 
   function cancelPasswordReset() {
@@ -1919,6 +1937,12 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                 <div className="st2-sheet-title">{isHe ? 'להתנתק מהחשבון?' : 'Log out?'}</div>
                 <div className="st2-sheet-sub">{isHe ? 'הנתונים שלך שמורים. אפשר להתחבר שוב בכל רגע.' : 'Your data is saved. You can log back in any time.'}</div>
                 <button className="st2-sheet-confirm-btn" onClick={() => logout && logout()}>{t.logout}</button>
+                <button className="st2-sheet-cancel-btn" onClick={handleLogoutAll} disabled={logoutAllLoading}>
+                  {logoutAllLoading ? (isHe ? 'מנתק…' : 'Signing out…') : (isHe ? 'התנתק מכל המכשירים' : 'Log out of all devices')}
+                </button>
+                <div className="st2-sheet-sub" style={{ fontSize: 12.5, marginTop: 8, marginBottom: 0 }}>
+                  {isHe ? 'לשימוש אם הטלפון אבד או שמישהו אחר נכנס לחשבון: כל מכשיר מחובר יצטרך להתחבר מחדש.' : 'Use it if a phone was lost or someone else got in: every signed-in device will need to sign in again.'}
+                </div>
                 <button className="st2-sheet-cancel-btn" onClick={() => setSheet(null)}>{isHe ? 'ביטול' : 'Cancel'}</button>
               </>
             )}

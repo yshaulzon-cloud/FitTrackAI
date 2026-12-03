@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- What the app's FileProvider may hand to another app (security round 3, task 14).
+     Only the app's own cache folder, where a file to share is written first (the
+     @capacitor/share plugin shares file:// URLs from there). The template's
+     external-path "." (all of shared storage) was removed: nothing in the app shares
+     from it. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <cache-path name="shared_cache" path="." />
 </paths>

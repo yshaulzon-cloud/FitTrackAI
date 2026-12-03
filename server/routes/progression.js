@@ -3,6 +3,7 @@ const auth = require('../middleware/auth');
 const Workout = require('../models/Workout');
 const { getProgressionStatus } = require('../utils/progression');
 const { generateBMIAnalysis } = require('../utils/calculations');
+const { logError } = require('../utils/securityLog');
 
 const router = express.Router();
 
@@ -64,7 +65,7 @@ router.get('/status', auth, async (req, res) => {
 
     res.json(status);
   } catch (error) {
-    console.error('Progression status error:', error);
+    logError('Progression status error:', error);
     res.status(500).json({ message: 'Error loading progression' });
   }
 });

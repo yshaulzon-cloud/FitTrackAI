@@ -24,6 +24,9 @@ export default function AdminPanel({ api }) {
   const [stats, setStats] = useState(null);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  // The list comes in pages of 50, newest first (security round 3, task 10).
+  const [nextCursor, setNextCursor] = useState(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     loadAdmin();
@@ -37,10 +40,25 @@ export default function AdminPanel({ api }) {
       ]);
       setStats(statsData);
       setUsers(usersData.users);
+      setNextCursor(usersData.nextCursor || null);
     } catch (err) {
       console.error('Admin load error:', err);
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await api(`/admin/users?before=${encodeURIComponent(nextCursor)}`);
+      setUsers((prev) => [...prev, ...page.users]);
+      setNextCursor(page.nextCursor || null);
+    } catch (err) {
+      console.error('Admin load error:', err);
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -96,7 +114,7 @@ export default function AdminPanel({ api }) {
         <div className="card-header">
           <h3>{t.userList}</h3>
           <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
-            {users.length} {t.totalUsers}
+            {users.length} / {stats?.totalUsers ?? users.length}
           </span>
         </div>
         <div className="meal-log">
@@ -144,10 +162,7 @@ export default function AdminPanel({ api }) {
                   fontSize: '12px',
                   color: 'var(--text-muted)',
                 }}>
-                  <span style={{ color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <AIc type="person" size={13} /> {u.profile.age} {lang === 'he' ? 'שנים' : 'y/o'}
-                  </span>
-                  <span>{u.profile.weight} {t.kg} | {u.profile.height} {lang === 'he' ? 'ס״מ' : 'cm'}</span>
+                  {/* Only goal and weekly frequency: the server no longer sends body data to the admin list. */}
                   <span style={{
                     padding: '1px 8px',
                     borderRadius: '8px',
@@ -185,6 +200,13 @@ export default function AdminPanel({ api }) {
             </div>
           ))}
         </div>
+        {nextCursor && (
+          <button type="button" onClick={loadMore} disabled={loadingMore}
+            style={{ display: 'block', width: '100%', minHeight: 44, marginTop: 12, borderRadius: 12, cursor: 'pointer',
+              background: 'transparent', border: '1px solid var(--border)', color: 'var(--text-1)', fontFamily: 'inherit', fontSize: 14 }}>
+            {loadingMore ? (lang === 'he' ? 'טוען…' : 'Loading…') : (lang === 'he' ? 'טען עוד משתמשים' : 'Load more users')}
+          </button>
+        )}
       </div>
     </>
   );

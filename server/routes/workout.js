@@ -3,7 +3,9 @@ const mongoose = require('mongoose');
 const auth = require('../middleware/auth');
 const Workout = require('../models/Workout');
 const User = require('../models/User');
-const { body, param, validationResult } = require('express-validator');
+const { body, query } = require('express-validator');
+const { strictBody, fail } = require('../utils/validate');
+const { logError } = require('../utils/securityLog');
 const { calculateExerciseCalories, calculateCycleStatus } = require('../utils/calculations');
 const { awardXP, updateStreak, revokeXP, recalcStreak, reconcileStreakForToday } = require('../utils/progression');
 const { startOfUserDay, startOfUserDayOffset } = require('../utils/dates');
@@ -23,11 +25,16 @@ const PROGRESS_MAX_WORKOUTS = 1500; // ~5 years at 6 a week; the projection keep
 router.post(
   '/complete',
   auth,
+  strictBody(['dayName', 'location', 'durationMinutes', 'exercises']),
   [
     body('dayName').optional().isString().trim().isLength({ max: 100 }),
     body('durationMinutes').optional().isInt({ min: 1, max: 480 }),
     body('location').optional().isIn(['gym', 'home']),
     body('exercises').optional().isArray({ max: 30 }),
+    // Each exercise / set must be an object. Their extra display-only keys (the released app sends the
+    // whole plan exercise) are dropped by the schema, never stored (see utils/validate.js).
+    body('exercises.*').isObject(),
+    body('exercises.*.setLog.*').isObject(),
     body('exercises.*.name').optional().isString().trim().isLength({ max: 120 }),
     body('exercises.*.sets').optional().isInt({ min: 0, max: 20 }),
     body('exercises.*.reps').optional().isString().trim().isLength({ max: 30 }),
@@ -43,10 +50,7 @@ router.post(
     body('exercises.*.setLog.*.done').optional().isBoolean(),
   ],
   async (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ message: errors.array()[0].msg });
-  }
+  if (fail(req, res)) return;
   try {
     const { dayName, exercises, durationMinutes, location } = req.body;
     const tz = req.user.profile?.timezone;
@@ -142,7 +146,7 @@ router.post(
         }
         stamp = programService.stampForWorkout(ctx.status);
       } catch (err) {
-        console.error('Training program (complete) error:', err && err.message);
+        logError('Training program (complete) error:', err);
         ctx = null;
       }
 
@@ -174,11 +178,11 @@ router.post(
           try {
             after = await programService.ensureReviews(req.user, after, { locked: true });
           } catch (err) {
-            console.error('Block review (complete) error:', err && err.message);
+            logError('Block review (complete) error:', err);
           }
           program = programService.programPayload(after.status, after.program, req.user.profile);
         } catch (err) {
-          console.error('Training program (complete) payload error:', err && err.message);
+          logError('Training program (complete) payload error:', err);
         }
       }
 
@@ -190,7 +194,7 @@ router.post(
 
     res.status(out.status).json(out.body);
   } catch (error) {
-    console.error('Workout complete error:', error);
+    logError('Workout complete error:', error);
     res.status(500).json({ message: 'Error saving workout', messageHe: 'שגיאה בשמירת האימון' });
   }
   }
@@ -202,15 +206,13 @@ router.post(
 router.post(
   '/performance',
   auth,
+  strictBody(['names']),
   [
     body('names').isArray({ min: 1, max: 30 }),
     body('names.*').isString().trim().isLength({ min: 1, max: 120 }),
   ],
   async (req, res) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({ message: errors.array()[0].msg });
-    }
+    if (fail(req, res)) return;
     try {
       // phase / reps / tooHard are what the client needs to compare only
       // sessions in the same rep range, skip deload weeks and see "too hard"
@@ -230,7 +232,7 @@ router.post(
 
       res.json({ performances: buildPerformances(history, req.body.names) });
     } catch (error) {
-      console.error('Workout performance error:', error);
+      logError('Workout performance error:', error);
       res.status(500).json({ message: 'Error loading performance', messageHe: 'שגיאה בטעינת ביצועים' });
     }
   }
@@ -239,7 +241,8 @@ router.post(
 // GET /workout/progress?weeks=12|26|52 — the Journey tab's strength, muscle
 // volume and adherence cards (task 11), computed by utils/trainingProgress.js.
 // Read only: the program document is passed when it exists, never created here.
-router.get('/progress', auth, async (req, res) => {
+router.get('/progress', auth, [query('weeks').optional().isIn(PROGRESS_WEEKS.map(String))], async (req, res) => {
+  if (fail(req, res)) return;
   try {
     const asked = parseInt(req.query.weeks, 10);
     const weeks = PROGRESS_WEEKS.includes(asked) ? asked : PROGRESS_DEFAULT_WEEKS;
@@ -269,7 +272,7 @@ router.get('/progress', auth, async (req, res) => {
     ]);
     res.json(buildTrainingProgress({ workouts, profile: { ...profile }, weeks, now, tz, program }));
   } catch (error) {
-    console.error('Workout progress error:', error);
+    logError('Workout progress error:', error);
     res.status(500).json({ message: 'Error loading progress', messageHe: 'שגיאה בטעינת ההתקדמות' });
   }
 });
@@ -278,7 +281,7 @@ router.get('/progress', auth, async (req, res) => {
 router.delete('/:id', auth, async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(400).json({ message: 'Invalid workout ID' });
+      return res.status(400).json({ code: 'INVALID_VALUE', message: 'מזהה לא תקין', messageHe: 'מזהה לא תקין', messageEn: 'Invalid workout ID' });
     }
     const workout = await Workout.findOneAndDelete({
       _id: new mongoose.Types.ObjectId(req.params.id),
@@ -300,7 +303,7 @@ router.delete('/:id', auth, async (req, res) => {
     });
     res.json({ message: 'Workout deleted' });
   } catch (error) {
-    console.error('Delete workout error:', error);
+    logError('Delete workout error:', error);
     res.status(500).json({ message: 'Error deleting workout' });
   }
 });
@@ -309,20 +312,20 @@ router.delete('/:id', auth, async (req, res) => {
 // Cursor-paged list of the user's workouts, newest first, for the "recent
 // workouts" section. Unlike /history it does no streak maths, so it is cheap
 // to call repeatedly ("load more" passes the date of the last item it has).
-router.get('/list', auth, async (req, res) => {
+router.get('/list', auth, [
+  query('limit').optional().isInt({ min: 1, max: 50 }),
+  query('before').optional().isISO8601(),
+], async (req, res) => {
+  if (fail(req, res)) return;
   try {
-    const limit = Math.min(30, Math.max(1, parseInt(req.query.limit, 10) || 10));
-    const query = { userId: req.userId };
-    if (req.query.before) {
-      const before = new Date(String(req.query.before));
-      if (Number.isNaN(before.getTime())) return res.status(400).json({ message: 'Invalid cursor' });
-      query.date = { $lt: before };
-    }
+    const limit = parseInt(req.query.limit, 10) || 10;
+    const filter = { userId: req.userId };
+    if (req.query.before) filter.date = { $lt: new Date(String(req.query.before)) };
     // One extra row tells us whether there is another page without a count query.
-    const rows = await Workout.find(query).sort({ date: -1 }).limit(limit + 1).lean();
+    const rows = await Workout.find(filter).sort({ date: -1 }).limit(limit + 1).lean();
     res.json({ workouts: rows.slice(0, limit), hasMore: rows.length > limit });
   } catch (error) {
-    console.error('Workout list error:', error);
+    logError('Workout list error:', error);
     res.status(500).json({ message: 'שגיאה בטעינת האימונים' });
   }
 });
@@ -382,7 +385,7 @@ router.get('/history', auth, async (req, res) => {
 
     res.json({ workouts, streak, todayHasWorkout, cycle });
   } catch (error) {
-    console.error('Workout history error:', error);
+    logError('Workout history error:', error);
     res.status(500).json({ message: 'שגיאה בטעינת היסטוריית אימונים' });
   }
 });

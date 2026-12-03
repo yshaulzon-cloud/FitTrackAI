@@ -11,6 +11,7 @@
 // callers that already hold the lock pass { locked: true }; the lock is not
 // re-entrant, so taking it twice for one user would wait forever).
 const { startOfUserDay, resolveTz } = require('./dates');
+const { logError } = require('./securityLog');
 const { withUserLock } = require('./userLock');
 const { applyPlanSwaps } = require('./planSwaps');
 const { computeTargets } = require('./targetChange');
@@ -443,12 +444,12 @@ async function programBundle(user, { now = new Date(), locked = false, reviews =
       try {
         ctx = await ensureReviews(user, ctx, { locked });
       } catch (err) {
-        console.error('Block review error:', err && err.message);
+        logError('Block review error:', err);
       }
     }
     return bundleFromContext(user, ctx);
   } catch (err) {
-    console.error('Training program error:', err && err.message);
+    logError('Training program error:', err);
     return { program: null, workoutPlan: basePlan(user.profile), ctx: null };
   }
 }

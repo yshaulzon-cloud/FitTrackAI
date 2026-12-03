@@ -8,6 +8,18 @@ dist/
 .env
 .env.local
 .env.*.local
+# Any other .env variant (.env.staging, .env.backup, ...) too; only the two
+# files below are committed on purpose (security round 3, task 15).
+.env*
+!.env.example
+!.env.production
+# Private keys / certificates
+*.pem
+*.p12
+*.key
+# Vite writes these next to vite.config.js when a dev run is interrupted
+vite.config.js.timestamp-*
+vite.config.*.timestamp-*
 
 # Editor / OS
 .DS_Store

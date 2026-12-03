@@ -1,5 +1,6 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { readSavedLang } from './LanguageContext';
+import ReauthDialog from '../components/ReauthDialog';
 import { fetchOrNetworkError, readJsonSafe, serverMessage } from '../lib/netError.mjs';
 import { setWorkoutQuietUntil } from '../lib/notifications';
 
@@ -13,6 +14,14 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('token'));
   const [loading, setLoading] = useState(true);
+  // The latest token, for a request retried after the "confirm it's you" sheet (the closure's
+  // `token` would still be the old one).
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  // The open "confirm it's you" sheet (security round 3, task 2): { resolve, reject } of the
+  // request(s) waiting for it, or null. One sheet serves every request that needs it at once.
+  const [reauth, setReauth] = useState(null);
+  const reauthPending = useRef(null);
 
   useEffect(() => {
     if (token) {
@@ -44,7 +53,8 @@ export function AuthProvider({ children }) {
 
   function pickMsg(data) {
     const isHe = readSavedLang() !== 'en';
-    return (isHe && data.messageHe) ? data.messageHe : (data.message || serverMessage(isHe));
+    if (isHe) return data.messageHe || data.message || serverMessage(isHe);
+    return data.messageEn || data.message || serverMessage(isHe);
   }
 
   // fetch + JSON that never leaks "Failed to fetch" or "Unexpected token <" to the screen (QA Q3):
@@ -133,7 +143,9 @@ export function AuthProvider({ children }) {
   // password-recovery flow uses this so it can set a new password first and
   // only then finish logging in — otherwise the router would redirect away
   // from the recovery screen the instant `user` is set.
-  async function loginWithGoogle({ deferCommit = false } = {}) {
+  // existingOnly=true never creates an account (the server answers NO_ACCOUNT): used to confirm
+  // the identity of a signed-in user.
+  async function loginWithGoogle({ deferCommit = false, existingOnly = false } = {}) {
     const credential = isCapacitorNative()
       ? await loginWithGoogleNative()
       : await loginWithGoogleWeb();
@@ -141,7 +153,7 @@ export function AuthProvider({ children }) {
     const { res, data } = await request(`${API_BASE}/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(credential),
+      body: JSON.stringify(existingOnly ? { ...credential, existingOnly: true } : credential),
     });
     if (!res.ok) throw new Error(pickMsg(data));
     if (!deferCommit) commitAuth(data.token, data.user);
@@ -169,6 +181,7 @@ export function AuthProvider({ children }) {
   }
 
   function logout() {
+    if (reauthPending.current) { reauthPending.current.reject(cancelledError()); reauthPending.current = null; setReauth(null); }
     localStorage.removeItem('token');
     // "Workout goal reached" belongs to this user: the next one starts with reminders on.
     setWorkoutQuietUntil(null, { sync: false });
@@ -176,15 +189,84 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
 
+  // Only the token changes: the signed-in user stays as loaded (a sign-in answer carries less
+  // than the profile does).
+  function replaceToken(newToken) {
+    localStorage.setItem('token', newToken);
+    tokenRef.current = newToken;
+    setToken(newToken);
+  }
+
+  // A fresh sign-in with the account's own password, without leaving the screen: used by the
+  // "confirm it's you" sheet and after a password change (which ends every older session).
+  async function refreshSessionWithPassword(password, email = user?.email) {
+    const { res, data } = await request(`${API_BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok) throw new Error(pickMsg(data));
+    replaceToken(data.token);
+    return data;
+  }
+
+  async function refreshSessionWithGoogle() {
+    const isHe = readSavedLang() !== 'en';
+    const data = await loginWithGoogle({ deferCommit: true, existingOnly: true });
+    // A different Google account must not take over the session of the signed-in one.
+    const myId = user?.id || user?._id;
+    if (!data?.user?.id || (myId && String(data.user.id) !== String(myId))) {
+      throw new Error(isHe ? 'חשבון Google הזה שונה מהחשבון המחובר' : 'This Google account is not the one signed in');
+    }
+    replaceToken(data.token);
+    return data;
+  }
+
+  function cancelledError() {
+    const isHe = readSavedLang() !== 'en';
+    const err = new Error(isHe ? 'הפעולה בוטלה' : 'Cancelled');
+    err.code = 'REAUTH_CANCELLED';
+    return err;
+  }
+
+  // Opens the sheet (or joins the one already open). Resolves once a fresh token is in place.
+  function askReauth() {
+    if (reauthPending.current) return reauthPending.current.promise;
+    let resolve; let reject;
+    const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+    reauthPending.current = { promise, resolve, reject };
+    setReauth(reauthPending.current);
+    return promise;
+  }
+  function finishReauth(ok) {
+    const p = reauthPending.current;
+    reauthPending.current = null;
+    setReauth(null);
+    if (!p) return;
+    if (ok) p.resolve(); else p.reject(cancelledError());
+  }
+
   async function api(path, options = {}) {
-    const { res, data } = await request(`${API_BASE}${path}`, {
+    const send = () => request(`${API_BASE}${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${tokenRef.current}`,
         ...options.headers,
       },
     });
+    let { res, data } = await send();
+    // A sensitive action with a sign-in older than 5 minutes: confirm, then try once more.
+    if (res.status === 401 && data.code === 'REAUTH_REQUIRED') {
+      await askReauth();
+      ({ res, data } = await send());
+    }
+    // The session itself is no longer valid (signed out from every device, password changed,
+    // account gone): back to the sign-in screen, as on app start.
+    if (res.status === 401 && data.code === 'SESSION_INVALID' && tokenRef.current) {
+      sessionStorage.setItem('logoutReason', 'session_expired');
+      logout();
+    }
     if (!res.ok) {
       // `code` / `status` let a caller react to a specific failure (e.g. FOOD_NOT_FOUND)
       // without parsing the translated message.
@@ -202,9 +284,18 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, token, loading, login, loginWithGoogle, commitAuth, register, logout, api, updateUser, fetchProfile }}
+      value={{ user, token, loading, login, loginWithGoogle, commitAuth, register, logout, api, updateUser, fetchProfile, refreshSessionWithPassword }}
     >
       {children}
+      {reauth && (
+        <ReauthDialog
+          isHe={readSavedLang() !== 'en'}
+          email={user?.email}
+          onPassword={async (pw) => { await refreshSessionWithPassword(pw); finishReauth(true); }}
+          onGoogle={async () => { await refreshSessionWithGoogle(); finishReauth(true); }}
+          onCancel={() => finishReauth(false)}
+        />
+      )}
     </AuthContext.Provider>
   );
 }

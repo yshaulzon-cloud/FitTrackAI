@@ -616,8 +616,8 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:#080C13;color:#e2e8f0;pa
 </div>
 ${content}
 <div class="back-hint no-print">${isHe ? 'אפשר גם לסגור את הכרטיסייה הזו כדי לחזור' : 'You can also just close this tab to go back'}</div>
-<button class="back-btn no-print" onclick="window.close()">${isHe ? '← חזרה לאפליקציה' : '← Back to app'}</button>
-<button class="print-btn no-print" onclick="window.print()">${isHe ? '📥 שמור כ-PDF' : '📥 Save as PDF'}</button>
+<button type="button" class="back-btn no-print" data-action="close">${isHe ? '← חזרה לאפליקציה' : '← Back to app'}</button>
+<button type="button" class="print-btn no-print" data-action="print">${isHe ? '📥 שמור כ-PDF' : '📥 Save as PDF'}</button>
 </body>
 </html>`;
   }
@@ -647,6 +647,10 @@ ${content}
       if (win) {
         win.document.write(html);
         win.document.close();
+        // The new tab inherits the site's Content-Security-Policy, which blocks inline onclick=
+        // handlers (security round 3, task 14): the buttons are wired from here instead.
+        win.document.querySelector('[data-action="print"]')?.addEventListener('click', () => win.print());
+        win.document.querySelector('[data-action="close"]')?.addEventListener('click', () => win.close());
       }
     } catch (err) {
       console.error('Download menu error:', err);

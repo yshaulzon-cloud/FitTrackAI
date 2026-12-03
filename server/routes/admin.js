@@ -1,87 +1,112 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
+const { query } = require('express-validator');
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Workout = require('../models/Workout');
 const Nutrition = require('../models/Nutrition');
+const { securityEvent, logError } = require('../utils/securityLog');
+const { fail } = require('../utils/validate');
 
 const router = express.Router();
 
-// Admin middleware
+// Admin middleware. Every admin request is written to the security log with the admin's id (task 10).
 function adminOnly(req, res, next) {
   if (!req.user.isAdmin) {
-    return res.status(403).json({ message: 'אין הרשאות מנהל' });
+    res.locals.secCode = 'not-admin';
+    return res.status(403).json({ message: 'אין הרשאות מנהל', messageHe: 'אין הרשאות מנהל', messageEn: 'Admins only' });
   }
+  securityEvent(req, 'admin.access', { route: `${req.baseUrl}${req.path}`.slice(0, 40) });
   next();
 }
 
-// GET /admin/stats - overview stats
-router.get('/stats', auth, adminOnly, async (req, res) => {
-  try {
-    const totalUsers = await User.countDocuments();
-    const activeUsers = await User.countDocuments({ onboardingComplete: true });
-    const totalWorkouts = await Workout.countDocuments();
-    const totalMeals = await Nutrition.countDocuments();
+// Tighter than the global limiter, counted per admin (auth has already run).
+const adminLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  keyGenerator: (req) => `admin:${req.userId}`,
+  message: { message: 'יותר מדי בקשות', messageHe: 'יותר מדי בקשות', messageEn: 'Too many requests' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 
-    // Users registered in last 7 days
+router.use(auth, adminOnly, adminLimiter);
+
+// GET /admin/stats - overview stats (counts only)
+router.get('/stats', async (req, res) => {
+  try {
     const weekAgo = new Date();
     weekAgo.setDate(weekAgo.getDate() - 7);
-    const newUsersThisWeek = await User.countDocuments({ createdAt: { $gte: weekAgo } });
-
-    // Workouts in last 7 days
-    const workoutsThisWeek = await Workout.countDocuments({ date: { $gte: weekAgo } });
-
-    res.json({
-      totalUsers,
-      activeUsers,
-      newUsersThisWeek,
-      totalWorkouts,
-      workoutsThisWeek,
-      totalMeals,
-    });
+    const [totalUsers, activeUsers, totalWorkouts, totalMeals, newUsersThisWeek, workoutsThisWeek] = await Promise.all([
+      User.countDocuments(),
+      User.countDocuments({ onboardingComplete: true }),
+      Workout.countDocuments(),
+      Nutrition.countDocuments(),
+      User.countDocuments({ createdAt: { $gte: weekAgo } }),
+      Workout.countDocuments({ date: { $gte: weekAgo } }),
+    ]);
+    res.json({ totalUsers, activeUsers, newUsersThisWeek, totalWorkouts, workoutsThisWeek, totalMeals });
   } catch (error) {
-    console.error('Admin stats error:', error);
-    res.status(500).json({ message: 'שגיאה בטעינת נתונים' });
+    logError('Admin stats error:', error);
+    res.status(500).json({ message: 'שגיאה בטעינת נתונים', messageHe: 'שגיאה בטעינת נתונים', messageEn: 'Failed to load the stats' });
   }
 });
 
-// GET /admin/users - list all users
-router.get('/users', auth, adminOnly, async (req, res) => {
-  try {
-    const users = await User.find({}, '-password').sort({ createdAt: -1 }).lean();
+// GET /admin/users?limit=50&before=<id> — newest first, in pages (security round 3, task 10).
+// Only what the admin screen shows: e-mail, admin flag, onboarding state, join date, goal and weekly
+// frequency, and activity counts. No body data (weight, height, age, body fat, city), no reset or
+// password fields: an explicit inclusion projection, so a field added to User later is not leaked.
+const LIST_FIELDS = 'email isAdmin onboardingComplete createdAt profile.goal profile.workoutsPerWeek';
 
-    // Get workout count and last workout per user
-    const userIds = users.map(u => u._id);
-    const workoutCounts = await Workout.aggregate([
-      { $match: { userId: { $in: userIds } } },
-      { $group: { _id: '$userId', count: { $sum: 1 }, lastWorkout: { $max: '$date' } } },
-    ]);
-    const mealCounts = await Nutrition.aggregate([
-      { $match: { userId: { $in: userIds } } },
-      { $group: { _id: '$userId', count: { $sum: 1 } } },
-    ]);
+router.get(
+  '/users',
+  [
+    query('limit').optional().isInt({ min: 1, max: 50 }),
+    query('before').optional().isMongoId(),
+  ],
+  async (req, res) => {
+    if (fail(req, res)) return;
+    try {
+      const limit = parseInt(req.query.limit, 10) || 50;
+      const filter = req.query.before ? { _id: { $lt: req.query.before } } : {};
+      const rows = await User.find(filter, LIST_FIELDS).sort({ _id: -1 }).limit(limit + 1).lean();
+      const page = rows.slice(0, limit);
 
-    const workoutMap = {};
-    workoutCounts.forEach(w => { workoutMap[w._id.toString()] = { count: w.count, lastWorkout: w.lastWorkout }; });
-    const mealMap = {};
-    mealCounts.forEach(m => { mealMap[m._id.toString()] = m.count; });
+      const userIds = page.map((u) => u._id);
+      const [workoutCounts, mealCounts] = await Promise.all([
+        Workout.aggregate([
+          { $match: { userId: { $in: userIds } } },
+          { $group: { _id: '$userId', count: { $sum: 1 }, lastWorkout: { $max: '$date' } } },
+        ]),
+        Nutrition.aggregate([
+          { $match: { userId: { $in: userIds } } },
+          { $group: { _id: '$userId', count: { $sum: 1 } } },
+        ]),
+      ]);
+      const workoutMap = new Map(workoutCounts.map((w) => [String(w._id), w]));
+      const mealMap = new Map(mealCounts.map((m) => [String(m._id), m.count]));
 
-    const enrichedUsers = users.map(u => ({
-      _id: u._id,
-      email: u.email,
-      isAdmin: u.isAdmin || false,
-      onboardingComplete: u.onboardingComplete,
-      createdAt: u.createdAt,
-      profile: u.profile || null,
-      workouts: workoutMap[u._id.toString()]?.count || 0,
-      lastWorkout: workoutMap[u._id.toString()]?.lastWorkout || null,
-      meals: mealMap[u._id.toString()] || 0,
-    }));
+      const users = page.map((u) => {
+        const id = String(u._id);
+        return {
+          _id: u._id,
+          email: u.email,
+          isAdmin: u.isAdmin || false,
+          onboardingComplete: !!u.onboardingComplete,
+          createdAt: u.createdAt,
+          profile: u.profile ? { goal: u.profile.goal || null, workoutsPerWeek: u.profile.workoutsPerWeek || null } : null,
+          workouts: workoutMap.get(id)?.count || 0,
+          lastWorkout: workoutMap.get(id)?.lastWorkout || null,
+          meals: mealMap.get(id) || 0,
+        };
+      });
 
-    res.json({ users: enrichedUsers });
-  } catch (error) {
-    console.error('Admin users error:', error);
-    res.status(500).json({ message: 'שגיאה בטעינת משתמשים' });
+      res.json({ users, nextCursor: rows.length > limit ? String(page[page.length - 1]._id) : null });
+    } catch (error) {
+      logError('Admin users error:', error);
+      res.status(500).json({ message: 'שגיאה בטעינת משתמשים', messageHe: 'שגיאה בטעינת משתמשים', messageEn: 'Failed to load the users' });
+    }
   }
-});
+);
 
 module.exports = router;

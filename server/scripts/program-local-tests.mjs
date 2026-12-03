@@ -23,7 +23,7 @@ async function call(method, path, { token, body } = {}) {
 }
 async function newUser(tag) {
   const email = `prog-${tag}-${Date.now()}@areto.test`;
-  const r = await call('POST', '/auth/register', { body: { email, password: 'Preview123!', name: 'Prog ' + tag } });
+  const r = await call('POST', '/auth/register', { body: { email, password: 'Preview123!' } });
   const token = r.body?.token;
   await call('POST', '/user/onboarding', { token, body: { name: 'Prog ' + tag, age: 30, height: 172, weight: 74, gender: 'male', goal: 'bulk', workoutsPerWeek: 4, experience: 'beginner', equipment: ['dumbbells', 'barbell', 'machines'], timezone: 'Asia/Jerusalem' } });
   return token;
@@ -55,7 +55,7 @@ ok(!perf.body?.performances?.[e0.name], 'placeholder-only exercise left out of /
 ok((await call('POST', '/workout/complete', { token: t, body: { exercises: [{ name: 'x', tooHard: 'yes' }] } })).status === 400, 'tooHard must be boolean');
 const prog = await call('GET', '/workout/progress?weeks=26', { token: t });
 ok(prog.status === 200 && prog.body.weeks === 26 && Array.isArray(prog.body.muscleVolume), '/workout/progress shape');
-ok((await call('GET', '/workout/progress?weeks=7', { token: t })).body?.weeks === 12, 'invalid weeks → 12');
+ok((await call('GET', '/workout/progress?weeks=7', { token: t })).status === 400, 'invalid weeks → 400 (security round 3: bounded query values)');
 
 console.log('experience and program actions');
 const before = p.body.nutrition.macros.protein;

@@ -51,6 +51,7 @@ const PRIVACY_HE = {
       h: '4. שמירה ואבטחה',
       p: [
         'המידע שלך מאוחסן ב-MongoDB Atlas עם תקשורת מוצפנת. הסיסמה לא נשמרת בטקסט גלוי — רק hash. גישה לשרת מוגבלת באמצעות JWT.',
+        'לצורך אבטחה ומניעת ניצול לרעה נשמר לפרק זמן מוגבל, אצל ספק האירוח (Render), יומן טכני של פעולות בחשבון כמו התחברות, החלפת סיסמה, ייצוא נתונים ומחיקת חשבון. היומן כולל מזהה משתמש פנימי, כתובת IP מקוצרת וקוד מזהה במקום כתובת המייל, בלי סיסמאות ובלי נתוני האימונים, התזונה או הגוף שלך. רשומות קיימות ביומן נשארות עד תום אותו פרק זמן גם אחרי מחיקת החשבון.',
       ],
     },
     {
@@ -143,6 +144,7 @@ const PRIVACY_EN = {
       h: '4. Storage and security',
       p: [
         'Data is stored in MongoDB Atlas over encrypted connections. Passwords are never stored in plaintext — only hashed. Server access is gated by JWT.',
+        'For security and to prevent abuse, a technical log of account actions such as sign-in, password change, data export and account deletion is kept for a limited time at our hosting provider (Render). It contains an internal user ID, a shortened IP address and a coded tag instead of your email address, with no passwords and none of your workout, nutrition or body data. Existing log entries remain until that time ends, even after the account is deleted.',
       ],
     },
     {

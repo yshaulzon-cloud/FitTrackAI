@@ -21,10 +21,13 @@ const MESSAGES = {
   413: ['Request too large', 'הבקשה גדולה מדי'],
 };
 
+const { logError } = require('./securityLog');
+
 function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
   const status = statusOf(err);
   if (status === 500) {
-    console.error(err && err.stack ? err.stack : err);
+    // Scrubbed: no e-mail, token or connection string from an error message reaches the log.
+    logError(`Unhandled error${req && req.id ? ` [${req.id}]` : ''}:`, err);
     return res.status(500).json({ message: 'Internal server error', messageHe: 'שגיאת שרת פנימית' });
   }
   const [en, he] = MESSAGES[status] || MESSAGES[400];

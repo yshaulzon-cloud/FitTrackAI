@@ -12,13 +12,34 @@
 
 const chains = new Map(); // userId -> Promise (tail of that user's queue)
 
+// Accounts that were just deleted (security round 3, task 11): a write that was queued behind the
+// deletion must not recreate data for a user who no longer exists. Kept for a minute, then forgotten
+// (by then every request that passed `auth` before the deletion has run).
+const closed = new Map(); // userId -> expiry (ms)
+const CLOSED_MS = 60 * 1000;
+function closeUser(userId) {
+  const now = Date.now();
+  for (const [k, until] of closed) if (until <= now) closed.delete(k);
+  closed.set(String(userId), now + CLOSED_MS);
+}
+function isClosed(userId) {
+  const until = closed.get(String(userId));
+  return !!until && until > Date.now();
+}
+function closedError() {
+  const e = new Error('account deleted');
+  e.code = 'USER_CLOSED';
+  return e;
+}
+
 // Run `fn` exclusively for `userId`: each call waits for the previous one for
 // the same user to settle, then runs. Returns fn()'s result/rejection.
 function withUserLock(userId, fn) {
   const key = String(userId);
   const prev = chains.get(key) || Promise.resolve();
   // Chain regardless of whether the previous task resolved or rejected.
-  const run = prev.then(fn, fn);
+  const guarded = () => (isClosed(key) ? Promise.reject(closedError()) : fn());
+  const run = prev.then(guarded, guarded);
   // Keep the queue from growing forever: once this is the tail and it settles,
   // drop the map entry so idle users don't leak memory.
   const tail = run.catch(() => {}).finally(() => {
@@ -28,4 +49,4 @@ function withUserLock(userId, fn) {
   return run;
 }
 
-module.exports = { withUserLock };
+module.exports = { withUserLock, closeUser, isClosed };

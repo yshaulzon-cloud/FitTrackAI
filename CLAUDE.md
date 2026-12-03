@@ -29,7 +29,8 @@ Vite proxies `/auth`, `/user`, `/workout`, `/nutrition` → `localhost:3001` aut
 
 ```bash
 # Build frontend
-cd client && npm run build           # → client/dist/
+cd client && npm run build           # → client/dist/ (feeds Android; no CSP on purpose)
+cd client && npm run build:web       # same + Content-Security-Policy <meta>: the build uploaded to the web host, never synced to Android
 
 # Sync to Android (run from client/). Use npm run cap:sync — NOT bare
 # `npx cap sync`: Capacitor 8 regenerates
@@ -118,7 +119,8 @@ Server requires a `.env` in `server/`:
 
 ```
 MONGODB_URI=          # MongoDB Atlas connection string (database: bodysync; Atlas Cluster0, AWS eu-north-1)
-JWT_SECRET=           # Long random string
+JWT_SECRET=           # Long random string (production refuses to start under 32 bytes, see utils/env.js)
+JWT_SECRET_PREVIOUS=  # Optional, only while rotating JWT_SECRET: old tokens still verify with it, nothing is signed with it
 RESEND_API_KEY=       # Password-reset email (the only mail transport; HTTPS, because Render free tier blocks SMTP)
 EMAIL_FROM=           # Sender on the Resend-verified domain
 RESET_CODE_LOG=       # Local dev only: 1 = print the reset code to the console instead of e-mailing it (ignored when NODE_ENV=production)
@@ -133,6 +135,7 @@ Client build requires `VITE_API_URL` set to the production API base URL for non-
 
 ## Key conventions
 
+- Security (docs/security-audit-r3.md): tokens are signed/verified only in `server/utils/tokens.js`; every writing route lists its allowed body fields with `strictBody([...])` (a new client field must be added there or it gets 400); sensitive routes use `requireRecentAuth()`; log with `logError` / `securityEvent`, never `console.error(err)`; a new model with `userId` must be added to `USER_DATA_MODELS` in `utils/userData.js`. Run `npm run test:security`.
 - All user-facing strings must exist in both Hebrew and English (`isHe ? '...' : '...'`); never hardcode one language.
 - The app is mobile-first RTL. CSS uses `inset-inline-start/end` (logical properties) for RTL-safe positioning.
 - `api()` from `AuthContext` is the standard way to make authenticated calls from the client — it handles the `Authorization` header and re-throws on non-OK responses.

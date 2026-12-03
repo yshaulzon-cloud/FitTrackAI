@@ -18,6 +18,9 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
     passwordChangedAt: { type: Date, select: false },
+    // Raised by POST /auth/logout-all and by every password change: a token issued with an older
+    // version is refused (middleware/auth.js, utils/tokens.js). Missing on old documents = 0.
+    tokenVersion: { type: Number, default: 0, min: 0, select: false },
     name: { type: String, trim: true, maxlength: 50 },
     profile: {
       age: { type: Number, min: 13, max: 120 },
@@ -81,8 +84,21 @@ userSchema.pre('save', async function (next) {
 });
 
 // Compare password method
+// Never throws: a non-string candidate (undefined, an object from a crafted body) or a document loaded
+// without its hash is simply "no match" instead of a 500.
 userSchema.methods.comparePassword = async function (candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
+  if (typeof candidatePassword !== 'string' || candidatePassword === '' || typeof this.password !== 'string') return false;
+  try {
+    return await bcrypt.compare(candidatePassword, this.password);
+  } catch {
+    return false;
+  }
+};
+
+// Every token issued before this call stops working (see middleware/auth.js). The document must have
+// been loaded with +tokenVersion; saved by the caller.
+userSchema.methods.revokeTokens = function () {
+  this.tokenVersion = (this.tokenVersion || 0) + 1;
 };
 
 module.exports = mongoose.model('User', userSchema);

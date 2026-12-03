@@ -1,5 +1,7 @@
 const express = require('express');
-const { body, validationResult } = require('express-validator');
+const { body } = require('express-validator');
+const { strictBody, fail } = require('../utils/validate');
+const { logError } = require('../utils/securityLog');
 const auth = require('../middleware/auth');
 const Sleep = require('../models/Sleep');
 const Workout = require('../models/Workout');
@@ -14,6 +16,7 @@ const router = express.Router();
 router.post(
   '/log',
   auth,
+  strictBody(['hours', 'quality', 'date']),
   [
     body('hours').isFloat({ min: 0, max: 24 }).withMessage('שעות שינה לא תקינות'),
     body('quality').optional().isIn(['bad', 'ok', 'good', 'great']).withMessage('איכות שינה לא תקינה'),
@@ -26,10 +29,7 @@ router.post(
   ],
   async (req, res) => {
     try {
-      const errors = validationResult(req);
-      if (!errors.isEmpty()) {
-        return res.status(400).json({ message: errors.array()[0].msg });
-      }
+      if (fail(req, res)) return;
 
       const { hours, quality, date } = req.body;
       const tz = req.user.profile?.timezone;
@@ -86,7 +86,7 @@ router.post(
         xpResults,
       });
     } catch (error) {
-      console.error('Sleep log error:', error);
+      logError('Sleep log error:', error);
       res.status(500).json({ message: 'שגיאה בשמירת שינה' });
     }
   }
@@ -115,7 +115,7 @@ router.get('/today', auth, async (req, res) => {
       recommendation,
     });
   } catch (error) {
-    console.error('Sleep today error:', error);
+    logError('Sleep today error:', error);
     res.status(500).json({ message: 'שגיאה בטעינת נתוני שינה' });
   }
 });
@@ -133,7 +133,7 @@ router.get('/history', auth, async (req, res) => {
 
     res.json(history);
   } catch (error) {
-    console.error('Sleep history error:', error);
+    logError('Sleep history error:', error);
     res.status(500).json({ message: 'שגיאה בטעינת היסטוריית שינה' });
   }
 });

@@ -16,9 +16,13 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const mmsDir = path.resolve(process.env.MMS_DIR || '.');
 const require = createRequire(path.join(mmsDir, 'package.json'));
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { MongoMemoryServer, MongoMemoryReplSet } = require('mongodb-memory-server');
 
-const mongod = await MongoMemoryServer.create({ binary: { downloadDir: process.env.MONGOMS_DOWNLOAD_DIR } });
+// MMS_REPLSET=1: a one-node replica set (like Atlas), so the transaction path of account deletion
+// (utils/userData.js) is exercised; default: a standalone server (the step-by-step path).
+const mongod = process.env.MMS_REPLSET === '1'
+  ? await MongoMemoryReplSet.create({ replSet: { count: 1 }, binary: { downloadDir: process.env.MONGOMS_DOWNLOAD_DIR } })
+  : await MongoMemoryServer.create({ binary: { downloadDir: process.env.MONGOMS_DOWNLOAD_DIR } });
 const uri = mongod.getUri('areto_local_test');
 console.log('MONGO_URI', uri);
 
@@ -29,6 +33,9 @@ const env = {
   JWT_SECRET: 'local-test-secret-not-the-real-one-0123456789abcdef',
   JWT_EXPIRES_IN: '7d',
   RESEND_API_KEY: '', EMAIL_USER: '', EMAIL_PASS: '',
+  // A placeholder so /auth/google reaches its token check (every real Google token is refused locally).
+  GOOGLE_CLIENT_ID: 'local-test-client-id.apps.googleusercontent.com',
+  JWT_SECRET_PREVIOUS: process.env.JWT_SECRET_PREVIOUS || 'local-test-previous-secret-0123456789abcdef',
   // The global limiter (120/min per user or IP, see utils/baseMiddleware.js) would trip the UI and security
   // suites, which send hundreds of requests as the same two users. It is tested on its own in
   // utils/baseMiddleware.test.js; the per-route limiters (login, reset...) stay on.
