@@ -1,0 +1,170 @@
+{
+  "variant": "ar",
+  "dir": "rtl",
+  "themes": {
+    "dark": {
+      "01-onboarding": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "02-today": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "03-workout-live": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "08-workout-summary": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "04-nutrition": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "05-journey": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "06-settings-language": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "07-privacy": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      }
+    },
+    "light": {
+      "01-onboarding": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "02-today": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "03-workout-live": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "08-workout-summary": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "04-nutrition": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "05-journey": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "06-settings-language": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      },
+      "07-privacy": {
+        "dir": "rtl",
+        "lang": "ar",
+        "scrollBy": 0,
+        "offenders": [],
+        "clipped": [],
+        "tofu": [],
+        "font": "Rubik, system-ui, \"Noto Sans\", \"Noto Sans Arabic\", \"Noto Naskh Arabic\", \"Noto Na",
+        "errors": []
+      }
+    }
+  }
+}
