@@ -1,0 +1,1019 @@
+{
+ "about": "Free-text corpus in pt (task 2h): 66 sentences with the grams each must be read as; the same cases as the other languages (utils/foodText.corpus.json is the Hebrew/English contract).",
+ "lang": "pt",
+ "sentences": [
+  {
+   "t": "Comi 200 g de peito de frango e 150 g de arroz",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:chicken-breast",
+     200,
+     "n"
+    ],
+    [
+     "areto:rice",
+     150,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "frango com arroz",
+   "c": "prompt",
+   "f": [
+    [
+     "areto:chicken",
+     [
+      80,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:rice",
+     [
+      100,
+      250
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "2 ovos",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:eggs",
+     100,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "meia pita",
+   "c": "fractions",
+   "f": [
+    [
+     "areto:pita",
+     50,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "um copo e meio de leite",
+   "c": "fractions",
+   "f": [
+    [
+     "areto:milk",
+     366,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "3 fatias de pão",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:bread",
+     90,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "uma colher de sopa de tahine",
+   "c": "units",
+   "f": [
+    [
+     "areto:tahini",
+     15,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "café com uma colher de chá de açúcar",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:sugar",
+     4.2,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "chá com limão",
+   "c": "more",
+   "f": [
+    [
+     "areto:tea",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:lemon",
+     [
+      5,
+      60
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "chá com leite",
+   "c": "more",
+   "f": [
+    [
+     "areto:tea",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:milk",
+     [
+      10,
+      60
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "1/2 xícara de arroz",
+   "c": "fractions",
+   "f": [
+    [
+     "areto:rice",
+     79,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "1,5 xícara de massa",
+   "c": "fractions",
+   "f": [
+    [
+     "areto:pasta",
+     186,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "2 colheres de sopa de azeite",
+   "c": "units",
+   "f": [
+    [
+     "areto:olive-oil",
+     27,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "um copo de água",
+   "c": "units",
+   "f": [
+    [
+     "areto:water",
+     237,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "uma xícara de quinoa",
+   "c": "units",
+   "f": [
+    [
+     "areto:quinoa",
+     185,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "uma colher de chá de manteiga",
+   "c": "units",
+   "f": [
+    [
+     "areto:butter",
+     4.7,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "10 amêndoas",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:almonds",
+     12
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "dois ovos e três fatias de pão",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:eggs",
+     100,
+     "n"
+    ],
+    [
+     "areto:bread",
+     90,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "um pouco de arroz",
+   "c": "vague",
+   "f": [
+    [
+     "areto:rice",
+     [
+      40,
+      120
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "muita massa",
+   "c": "vague",
+   "f": [
+    [
+     "areto:pasta",
+     [
+      200,
+      500
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "algumas azeitonas",
+   "c": "vague",
+   "f": [
+    [
+     "areto:olives",
+     [
+      8,
+      40
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "uma banana pequena",
+   "c": "size",
+   "f": [
+    [
+     "areto:banana",
+     [
+      70,
+      105
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "uma maçã grande",
+   "c": "size",
+   "f": [
+    [
+     "areto:apple",
+     [
+      200,
+      280
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "uma pizza enorme",
+   "c": "size",
+   "f": [
+    [
+     "areto:pizza",
+     [
+      200,
+      800
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "café grande",
+   "c": "size",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      300,
+      500
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "100 g de massa seca",
+   "c": "state",
+   "f": [
+    [
+     "areto:dry-pasta",
+     100,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "uma mordida de bolo",
+   "c": "vague",
+   "f": [
+    [
+     "areto:cake",
+     [
+      10,
+      40
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "não muito arroz",
+   "c": "negation",
+   "f": [
+    [
+     "areto:rice",
+     [
+      40,
+      120
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "café sem açúcar",
+   "c": "negation",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ]
+   ],
+   "w": [
+    "açúcar"
+   ],
+   "u": []
+  },
+  {
+   "t": "café sem leite nem açúcar",
+   "c": "negation",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ]
+   ],
+   "w": [
+    "leite",
+    "açúcar"
+   ],
+   "u": []
+  },
+  {
+   "t": "não comi pão",
+   "c": "negation",
+   "f": [],
+   "u": []
+  },
+  {
+   "t": "só salada",
+   "c": "negation",
+   "f": [
+    [
+     "areto:salad",
+     [
+      30,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "não bebi café, bebi chá",
+   "c": "negation",
+   "f": [
+    [
+     "areto:tea",
+     [
+      150,
+      260
+     ],
+     "a"
+    ]
+   ],
+   "w": [
+    "café"
+   ],
+   "u": []
+  },
+  {
+   "t": "comi uma maçã",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:apple",
+     180,
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "bebi um copo de leite",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:milk",
+     244,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "hoje comi burekas",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:burekas",
+     [
+      50,
+      200
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "à noite bebi cerveja",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:beer",
+     [
+      300,
+      550
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "comemos pizza",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:pizza",
+     [
+      100,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "fiz shakshuka",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:shakshuka",
+     [
+      150,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "estou comendo massa agora",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:pasta",
+     [
+      100,
+      300
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "pedi sushi",
+   "c": "slang",
+   "f": [
+    [
+     "areto:sushi",
+     [
+      100,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "belisquei frutos secos",
+   "c": "slang",
+   "f": [
+    [
+     "areto:nuts",
+     [
+      15,
+      60
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "peito de frango, arroz, salada",
+   "c": "list",
+   "f": [
+    [
+     "areto:chicken-breast",
+     [
+      80,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:rice",
+     [
+      100,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:salad",
+     [
+      30,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "um ovo e também pão",
+   "c": "connectors",
+   "f": [
+    [
+     "areto:eggs",
+     50,
+     "a"
+    ],
+    [
+     "areto:bread",
+     30,
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "pita e homus",
+   "c": "connectors",
+   "f": [
+    [
+     "areto:pita",
+     100,
+     "a"
+    ],
+    [
+     "areto:hummus",
+     [
+      30,
+      250
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "torrada e café",
+   "c": "connectors",
+   "f": [
+    [
+     "areto:toast",
+     [
+      20,
+      130
+     ],
+     "a"
+    ],
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "café da manhã: omelete e pão. almoço: arroz e frango. jantar: iogurte",
+   "c": "day",
+   "f": [
+    [
+     "areto:omelette",
+     [
+      55,
+      200
+     ],
+     "a"
+    ],
+    [
+     "areto:bread",
+     30,
+     "a"
+    ],
+    [
+     "areto:rice",
+     [
+      100,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:chicken",
+     [
+      80,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:yogurt",
+     [
+      100,
+      250
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "200 g de salmão e 150 g de batata-doce",
+   "c": "order",
+   "f": [
+    [
+     "areto:salmon",
+     200,
+     "n"
+    ],
+    [
+     "areto:sweet-potato",
+     150,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "arroz 150 g frango 200 g",
+   "c": "order",
+   "f": [
+    [
+     "areto:rice",
+     150,
+     "n"
+    ],
+    [
+     "areto:chicken",
+     200,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "café, 2 colheres de sopa de açúcar",
+   "c": "order",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:sugar",
+     25.2,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "atum 100 g com 2 fatias de pão",
+   "c": "order",
+   "f": [
+    [
+     "areto:tuna",
+     100,
+     "n"
+    ],
+    [
+     "areto:bread",
+     60,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "bife empanado com batata frita",
+   "c": "mixed",
+   "f": [
+    [
+     "areto:schnitzel",
+     [
+      80,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:chips",
+     [
+      70,
+      200
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "salada e uma colher de sopa de tahine",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:salad",
+     [
+      30,
+      400
+     ],
+     "a"
+    ],
+    [
+     "areto:tahini",
+     15,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "café e um copo de água",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:water",
+     237,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "homus",
+   "c": "dish",
+   "f": [
+    [
+     "areto:hummus",
+     [
+      30,
+      300
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "sorvete",
+   "c": "dish",
+   "f": [
+    [
+     "areto:ice-cream",
+     [
+      50,
+      150
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "tive um dia difícil no trabalho",
+   "c": "nonfood",
+   "f": []
+  },
+  {
+   "t": "fui à praia",
+   "c": "nonfood",
+   "f": []
+  },
+  {
+   "t": "dormi mal",
+   "c": "nonfood",
+   "f": []
+  },
+  {
+   "t": "treinei por uma hora",
+   "c": "nonfood",
+   "f": []
+  },
+  {
+   "t": "pão pão queijo queijo",
+   "c": "idiom",
+   "f": []
+  },
+  {
+   "t": "limao",
+   "c": "spelling",
+   "f": [
+    [
+     "areto:lemon",
+     [
+      5,
+      60
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "tomates",
+   "c": "spelling",
+   "f": [
+    [
+     "areto:tomato",
+     123,
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "bananna",
+   "c": "spelling",
+   "f": [
+    [
+     "areto:banana",
+     115,
+     "az"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "com o arroz",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:rice",
+     [
+      100,
+      250
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "2 ovos e meia pita",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:eggs",
+     100,
+     "n"
+    ],
+    [
+     "areto:pita",
+     50,
+     "n"
+    ]
+   ],
+   "u": []
+  }
+ ]
+}

@@ -21,10 +21,13 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { evaluate, compare, CHECK, LIMITS } = require('../../data/foods/integrity');
+const { NAME_LANGS } = require('../../data/foods/langs');
+const { nameKey } = require('../../utils/textFold');
 const { excerpt } = require('./source-excerpt');
 
 const SERVER = path.join(__dirname, '..', '..');
 const CURATED = path.join(SERVER, 'data', 'foods', 'curated.json');
+const NAMES_DIR = path.join(SERVER, 'data', 'foods', 'names');
 const OUT_FOODS = path.join(SERVER, 'data', 'foods', 'foods.json');
 const OUT_REPORT = path.join(SERVER, '..', 'docs', 'food-db-report.md');
 const OUT_RECORDS = path.join(SERVER, 'data', 'foods', 'source-records.json');
@@ -63,10 +66,28 @@ const round1 = (x) => (x === null || x === undefined ? null : Math.round(x * 10)
 const DEFAULT_UNIT = 'Quantity not specified';
 const PER100 = ['kcal', 'protein', 'carbs', 'fiber', 'sugars', 'fat', 'satFat', 'sodium', 'alcohol'];
 
-// `curated` may be passed in (tests); by default the committed data/foods/curated.json is read.
-function build({ curated: given } = {}) {
+// Names in the ten translated languages and the English variants (docs/food-i18n.md): one file per
+// language in data/foods/names/, hand-maintained like curated.json (translated at development time, never by a
+// service in the app). Shape: { lang, translation: {kind, by, date, reviewed, from}, names: { <food id>: [names] | "=" | "-" } }
+// where "=" means the English name is the name in that language and "-" that the food has no name there.
+// en-variants.json: { variants, translation, aliases: { <id>: [extra English names] }, display: { <variant>: { <id>: name } } }.
+function loadNameFiles() {
+  const out = { langs: {}, enVariants: null };
+  for (const lang of NAME_LANGS) {
+    const p = path.join(NAMES_DIR, `${lang}.json`);
+    if (fs.existsSync(p)) out.langs[lang] = JSON.parse(fs.readFileSync(p, 'utf8'));
+  }
+  const pv = path.join(NAMES_DIR, 'en-variants.json');
+  if (fs.existsSync(pv)) out.enVariants = JSON.parse(fs.readFileSync(pv, 'utf8'));
+  return out;
+}
+const uniq = (list) => [...new Set(list)];
+
+// `curated` and `names` may be passed in (tests); by default the committed files are read.
+function build({ curated: given, names: namesGiven } = {}) {
   const curatedText = given ? JSON.stringify(given) : fs.readFileSync(CURATED, 'utf8');
   const curated = JSON.parse(curatedText);
+  const nameFiles = namesGiven || loadNameFiles();
   const needed = new Set();
   for (const f of curated.foods) {
     if (f.primary && f.primary.db !== 'label') needed.add(f.primary.db);
@@ -87,6 +108,20 @@ function build({ curated: given } = {}) {
   };
 
   const problems = [];
+  const curatedIds = new Set(curated.foods.map((f) => f.id));
+  for (const lang of NAME_LANGS) {
+    const file = nameFiles.langs[lang];
+    if (!file) { problems.push({ id: '-', rule: 'names', message: `data/foods/names/${lang}.json is missing` }); continue; }
+    if (file.lang !== lang) problems.push({ id: '-', rule: 'names', message: `names/${lang}.json says lang "${file.lang}"` });
+    if (!file.translation || !file.translation.kind || !file.translation.by || !file.translation.date) problems.push({ id: '-', rule: 'names', message: `names/${lang}.json has no translation record (kind, by, date)` });
+    for (const id of Object.keys(file.names || {})) if (!curatedIds.has(id)) problems.push({ id, rule: 'names', message: `names/${lang}.json names a food that is not in curated.json` });
+  }
+  const ev = nameFiles.enVariants;
+  if (!ev) problems.push({ id: '-', rule: 'names', message: 'data/foods/names/en-variants.json is missing' });
+  else {
+    for (const id of Object.keys(ev.aliases || {})) if (!curatedIds.has(id)) problems.push({ id, rule: 'names', message: 'en-variants.json aliases a food that is not in curated.json' });
+    for (const [variant, map] of Object.entries(ev.display || {})) for (const id of Object.keys(map)) if (!curatedIds.has(id)) problems.push({ id, rule: 'names', message: `en-variants.json display ${variant} names a food that is not in curated.json` });
+  }
   const foods = curated.foods.map((cf) => {
     let per100g; let source = null; let primaryRow = null; let confidence;
     if (cf.primary && cf.primary.db === 'label') {
@@ -134,9 +169,28 @@ function build({ curated: given } = {}) {
     const published = primaryRow ? (primaryRow.portions || []) : [];
     const measures = published.filter((p) => p.unit !== DEFAULT_UNIT).map((p) => ({ unit: p.unit, grams: p.grams, source: p.source }));
     const dflt = published.find((p) => p.unit === DEFAULT_UNIT);
+    // names: Hebrew, English (+ the spelling variants as extra aliases), then the ten languages
+    const names = { he: cf.names.he || [], en: uniq([...(cf.names.en || []), ...((ev && ev.aliases && ev.aliases[cf.id]) || [])]) };
+    const nameSources = {};
+    for (const lang of NAME_LANGS) {
+      const v = nameFiles.langs[lang] && nameFiles.langs[lang].names ? nameFiles.langs[lang].names[cf.id] : undefined;
+      names[lang] = [];
+      // a spelling that folds to the same key as an earlier one ("بيتا-ألانين" / "بيتا ألانين") adds nothing: dropped
+      if (Array.isArray(v) && v.length) { const seen = new Set(); names[lang] = v.filter((x) => { const k = nameKey(x); if (seen.has(k)) return false; seen.add(k); return true; }); nameSources[lang] = 'translated'; }
+      else if (v === '=') nameSources[lang] = 'same-as-en';
+      else if (v === '-') nameSources[lang] = 'absent';
+    }
+    // the name shown in an English variant when it is not the first English name
+    const enDisplay = {};
+    if (ev && ev.display) for (const variant of ['en-US', 'en-GB', 'en-AU']) {
+      const shown = ev.display[variant] && ev.display[variant][cf.id];
+      if (shown && shown !== names.en[0]) enDisplay[variant] = shown;
+    }
     const out = {
       id: cf.id,
-      names: { he: cf.names.he || [], en: cf.names.en || [] },
+      names,
+      ...(cf.tail ? {} : { nameSources }),
+      ...(Object.keys(enDisplay).length ? { enDisplay } : {}),
       category: cf.category ?? null,
       subcategory: cf.subcategory ?? null,
       state: cf.state ?? null,
@@ -163,7 +217,10 @@ function build({ curated: given } = {}) {
   // Values a food had before it was mapped to an official record (curated `previous`): for the change report only.
   const previous = new Map(curated.foods.filter((f) => f.previous).map((f) => [f.id, f.previous]));
   const sourceRecords = excerpt(foods, (db, id) => index[db].get(String(id)));
-  return { foods, versions, index, errors: all, waived, previous, sourceRecords, curatedSha: crypto.createHash('sha256').update(curatedText).digest('hex') };
+  const nameTranslation = { en: ev ? ev.translation : null };
+  for (const lang of NAME_LANGS) nameTranslation[lang] = nameFiles.langs[lang] ? nameFiles.langs[lang].translation : null;
+  const namesSha = crypto.createHash('sha256').update(JSON.stringify([nameFiles.langs, nameFiles.enVariants])).digest('hex');
+  return { foods, versions, index, errors: all, waived, previous, sourceRecords, nameTranslation, namesSha, curatedSha: crypto.createHash('sha256').update(curatedText).digest('hex') };
 }
 
 // The catalog (task 6, docs/food-sources.md §12): every complete source record that no curated food carries.
@@ -197,11 +254,12 @@ function catalogData(result) {
   return { records, gz, bytes: text.length, stats, byDb, missingWords, rowsByDb };
 }
 
-function foodsJson({ foods, versions }) {
+function foodsJson({ foods, versions, nameTranslation }) {
   const head = {
     schema: 1,
-    generatedBy: 'server/scripts/food-import/build.js from server/data/foods/curated.json (do not edit by hand)',
+    generatedBy: 'server/scripts/food-import/build.js from server/data/foods/curated.json and server/data/foods/names/*.json (do not edit by hand)',
     sources: versions,
+    nameTranslation,
     conventions: {
       per: '100 g edible portion, unless a food says otherwise',
       carbs: 'total carbohydrate including fibre (as USDA "by difference"); a source that publishes available carbohydrate is converted: carbs = available + fibre',
@@ -313,7 +371,33 @@ function portionsSection(foods) {
   return L;
 }
 
-function report({ foods, versions, waived, curatedSha, previous = new Map(), catalog = null }) {
+// Names in the ten translated languages (docs/food-i18n.md): how many foods carry a name per language, where it came from.
+function namesSection(foods, nameTranslation) {
+  const L = [];
+  const n = (x) => x.toLocaleString('en-US');
+  const managed = foods.filter((f) => !f.tail);
+  L.push('## שמות בשפות נוספות');
+  L.push('');
+  L.push(`לכל אחד מ-${n(managed.length)} המאכלים המנוהלים יש שם בכל אחת מעשר השפות (או הצהרה מפורשת: \`same-as-en\` = השם האנגלי הוא השם בשפה הזו, מותג או מילה שאולה; \`absent\` = אין למאכל שם בשפה הזו). השמות נכתבים בקבצי \`server/data/foods/names/<שפה>.json\` (בזמן הפיתוח, בלי שירות תרגום באפליקציה), נאספים לכאן בבנייה, ו-\`nameSources\` ברשומה אומר מאיפה כל שפה. כל התרגומים עדיין **לא נבדקו על ידי דובר שפה** (\`reviewed: false\`). פירוט: \`docs/food-i18n.md\`.`);
+  L.push('');
+  L.push('| שפה | מאכלים עם שם מתורגם | same-as-en | absent | שמות בסך הכול | מקור התרגום |');
+  L.push('|---|---|---|---|---|---|');
+  for (const lang of NAME_LANGS) {
+    const tr = managed.filter((f) => (f.nameSources || {})[lang] === 'translated').length;
+    const same = managed.filter((f) => (f.nameSources || {})[lang] === 'same-as-en').length;
+    const absent = managed.filter((f) => (f.nameSources || {})[lang] === 'absent').length;
+    const total = foods.reduce((a, f) => a + (f.names[lang] || []).length, 0);
+    const t = nameTranslation && nameTranslation[lang];
+    L.push(`| ${lang} | ${n(tr)} | ${same} | ${absent} | ${n(total)} | ${t ? `${t.kind}, ${t.by}, ${t.date}, reviewed: ${t.reviewed}` : '—'} |`);
+  }
+  const ev = nameTranslation && nameTranslation.en;
+  L.push('');
+  L.push(`וריאנטים של אנגלית (en-US, en-GB, en-AU, en): ${n(foods.filter((f) => f.enDisplay).length)} מאכלים עם שם תצוגה שונה לפי וריאנט; שמות נוספים (aubergine, courgette, prawns...) נוספו לשמות האנגליים כך שכל וריאנט מוצא כל שם${ev ? ` (${ev.kind}, ${ev.date}, reviewed: ${ev.reviewed})` : ''}.`);
+  L.push('');
+  return L;
+}
+
+function report({ foods, versions, waived, curatedSha, previous = new Map(), catalog = null, nameTranslation = null }) {
   const L = [];
   const n = (x) => x.toLocaleString('en-US');
   const byConf = (c) => foods.filter((f) => f.confidence === c).length;
@@ -369,6 +453,7 @@ function report({ foods, versions, waived, curatedSha, previous = new Map(), cat
     }
     L.push('');
   }
+  L.push(...namesSection(foods, nameTranslation));
   if (catalog) L.push(...catalogSection(catalog));
   L.push(...portionsSection(foods));
   L.push('## פטורים מבדיקות התקינות (רשומות ישנות בלבד)');

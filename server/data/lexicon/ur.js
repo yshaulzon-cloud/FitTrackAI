@@ -1,0 +1,60 @@
+'use strict';
+// Urdu words for the free-text reader (data/lexicon/index.js lists the fields). Written by hand at
+// development time, no translation service; `reviewed: false` until a native speaker has read it
+// (docs/food-i18n.md). The text is folded to the shared Arabic-script letters (ی ک ہ ھ ے ں become ي ك ه ه ي ن), so
+// the words below are written the usual Urdu way and the reader compares them folded. Negation stands AFTER the
+// food ("روٹی نہیں کھائی"), see negPost.
+module.exports = {
+  lang: 'ur',
+  reviewed: false,
+  verbs: `کھایا کھائی کھائے کھانا کھاتا کھاتی کھاتے کھا پیا پی پیتا پیتی پینا پیے لیا لی لیتا بنایا بنائی منگوایا آرڈر کیا کی کیے خریدا پکایا رہا رہی رہے
+    ہوں ہیں ہے تھا تھی تھے گیا گئی گئے آئی آیا`,
+  time: 'صبح دوپہر شام رات آج کل ابھی پھر بعد پہلے ناشتہ لنچ ڈنر کھانا اسنیک گھنٹہ گھنٹے',
+  places: 'گھر ریستوران دفتر کام ساحل جم اسکول سڑک شہر باورچی_خانہ میز باہر',
+  connectors: 'اور بھی نیز پھر',
+  fillers: 'صرف فقط تقریباً جیسے',
+  commonWords: 'میں نے ہم ہمنے وہ یہ میرا میری مجھے کو سے پر کا کی کے بہت اچھا برا دن مشکل نیند ٹھیک',
+  states: 'تلا تلی تلے بھنا بھنی ابلا ابلی ابلے کچا کچی خشک پکا پکی',
+  descriptors: 'بھنا بھنی ابلا ابلی کچا کچی تازہ پورا گھریلو',
+  fried: 'تلا تلی تلے',
+  heaped: 'ڈھیر',
+  sandwich: 'سینڈوچ سینڈویچ',
+  stopwords: 'ساتھ میں سے کو کا کی کے اور یا بغیر بنا ہی بھی',
+  of: 'کا کی کے سارا سارے ساری',
+  with: 'ساتھ میں',
+  negators: 'بغیر بنا',
+  negPost: 'نہیں نا نہ',
+  negEnds: 'لیکن مگر صرف',
+  alt: 'یا',
+  negConnectors: 'اور یا نہ',
+  weak: 'ایک',
+  idioms: ['دال میں کالا', 'آٹے میں نمک'],
+  sizes: 'چھوٹا:small چھوٹی:small چھوٹے:small درمیانہ:medium بڑا:large بڑی:large بڑے:large جمبو:huge عظیم:huge دگنا:double',
+  amounts: 'تھوڑا:little تھوڑی:little تھوڑے:little کم:little زیادہ:lot بہت:lot کئی:few کچھ:few',
+  numbers: `دو:2 تین:3 چار:4 پانچ:5 چھ:6 سات:7 آٹھ:8 نو:9 دس:10 گیارہ:11 بارہ:12 آدھا:0.5 آدھی:0.5 آدھے:0.5 پون:0.75 پاؤ:0.25 تہائی:1/3 جوڑی:2
+    درجن:12 ڈیڑھ:1.5 ڈھائی:2.5 سوا:1.25`,
+  numberPairs: 'آدھا_درجن:6',
+  units: {
+    g: 'گرام g',
+    kg: 'کلو کلوگرام',
+    ml: 'ملی_لیٹر ملی',
+    l: 'لیٹر l',
+    tbsp: 'بڑا_چمچ بڑے_چمچ',
+    tsp: 'چھوٹا_چمچ چھوٹے_چمچ',
+    cup: 'کپ گلاس',
+    slice: 'سلائس',
+    cube: 'کیوب',
+    handful: 'مٹھی',
+    scoop: 'اسکوپ',
+    plate: 'پلیٹ تھالی',
+    bowl: 'پیالہ کٹورا',
+    serving: 'سرونگ',
+    can: 'کین ڈبہ',
+    bottle: 'بوتل',
+    bag: 'تھیلی تھیلا',
+    pack: 'پیکٹ',
+    bite: 'نوالہ لقمہ',
+    sip: 'گھونٹ',
+    piece: 'ٹکڑا ٹکڑے پیس',
+  },
+};

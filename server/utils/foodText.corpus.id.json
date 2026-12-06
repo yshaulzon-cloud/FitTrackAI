@@ -1,0 +1,1019 @@
+{
+ "about": "Free-text corpus in id (task 2h): 66 sentences with the grams each must be read as; the same cases as the other languages (utils/foodText.corpus.json is the Hebrew/English contract).",
+ "lang": "id",
+ "sentences": [
+  {
+   "t": "Saya makan 200 g dada ayam dan 150 g nasi",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:chicken-breast",
+     200,
+     "n"
+    ],
+    [
+     "areto:rice",
+     150,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "ayam dengan nasi",
+   "c": "prompt",
+   "f": [
+    [
+     "areto:chicken",
+     [
+      80,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:rice",
+     [
+      100,
+      250
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "2 telur",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:eggs",
+     100,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "setengah roti pita",
+   "c": "fractions",
+   "f": [
+    [
+     "areto:pita",
+     50,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "satu setengah gelas susu",
+   "c": "fractions",
+   "f": [
+    [
+     "areto:milk",
+     366,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "3 potong roti",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:bread",
+     90,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "satu sendok makan tahini",
+   "c": "units",
+   "f": [
+    [
+     "areto:tahini",
+     15,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "kopi dengan satu sendok teh gula",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:sugar",
+     4.2,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "teh dengan lemon",
+   "c": "more",
+   "f": [
+    [
+     "areto:tea",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:lemon",
+     [
+      5,
+      60
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "teh dengan susu",
+   "c": "more",
+   "f": [
+    [
+     "areto:tea",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:milk",
+     [
+      10,
+      60
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "1/2 cangkir nasi",
+   "c": "fractions",
+   "f": [
+    [
+     "areto:rice",
+     79,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "1,5 cangkir pasta",
+   "c": "fractions",
+   "f": [
+    [
+     "areto:pasta",
+     186,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "2 sendok makan minyak zaitun",
+   "c": "units",
+   "f": [
+    [
+     "areto:olive-oil",
+     27,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "segelas air",
+   "c": "units",
+   "f": [
+    [
+     "areto:water",
+     237,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "secangkir quinoa",
+   "c": "units",
+   "f": [
+    [
+     "areto:quinoa",
+     185,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "satu sendok teh mentega",
+   "c": "units",
+   "f": [
+    [
+     "areto:butter",
+     4.7,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "10 kacang almond",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:almonds",
+     12
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "dua telur dan tiga potong roti",
+   "c": "numbers",
+   "f": [
+    [
+     "areto:eggs",
+     100,
+     "n"
+    ],
+    [
+     "areto:bread",
+     90,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "sedikit nasi",
+   "c": "vague",
+   "f": [
+    [
+     "areto:rice",
+     [
+      40,
+      120
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "banyak pasta",
+   "c": "vague",
+   "f": [
+    [
+     "areto:pasta",
+     [
+      200,
+      500
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "beberapa zaitun",
+   "c": "vague",
+   "f": [
+    [
+     "areto:olives",
+     [
+      8,
+      40
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "pisang kecil",
+   "c": "size",
+   "f": [
+    [
+     "areto:banana",
+     [
+      70,
+      105
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "apel besar",
+   "c": "size",
+   "f": [
+    [
+     "areto:apple",
+     [
+      200,
+      280
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "pizza jumbo",
+   "c": "size",
+   "f": [
+    [
+     "areto:pizza",
+     [
+      200,
+      800
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "kopi besar",
+   "c": "size",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      300,
+      500
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "100 g pasta kering",
+   "c": "state",
+   "f": [
+    [
+     "areto:dry-pasta",
+     100,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "satu gigitan kue",
+   "c": "vague",
+   "f": [
+    [
+     "areto:cake",
+     [
+      10,
+      40
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "tidak banyak nasi",
+   "c": "negation",
+   "f": [
+    [
+     "areto:rice",
+     [
+      40,
+      120
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "kopi tanpa gula",
+   "c": "negation",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ]
+   ],
+   "w": [
+    "gula"
+   ],
+   "u": []
+  },
+  {
+   "t": "kopi tanpa susu atau gula",
+   "c": "negation",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ]
+   ],
+   "w": [
+    "susu",
+    "gula"
+   ],
+   "u": []
+  },
+  {
+   "t": "saya tidak makan roti",
+   "c": "negation",
+   "f": [],
+   "u": []
+  },
+  {
+   "t": "hanya salad",
+   "c": "negation",
+   "f": [
+    [
+     "areto:salad",
+     [
+      30,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "saya tidak minum kopi, saya minum teh",
+   "c": "negation",
+   "f": [
+    [
+     "areto:tea",
+     [
+      150,
+      260
+     ],
+     "a"
+    ]
+   ],
+   "w": [
+    "kopi"
+   ],
+   "u": []
+  },
+  {
+   "t": "saya makan apel",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:apple",
+     180,
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "saya minum segelas susu",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:milk",
+     244,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "hari ini saya makan burekas",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:burekas",
+     [
+      50,
+      200
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "malam hari saya minum bir",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:beer",
+     [
+      300,
+      550
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "kami makan pizza",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:pizza",
+     [
+      100,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "saya membuat shakshuka",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:shakshuka",
+     [
+      150,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "saya sedang makan pasta sekarang",
+   "c": "verbs",
+   "f": [
+    [
+     "areto:pasta",
+     [
+      100,
+      300
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "saya memesan sushi",
+   "c": "slang",
+   "f": [
+    [
+     "areto:sushi",
+     [
+      100,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "saya ngemil kacang campur",
+   "c": "slang",
+   "f": [
+    [
+     "areto:nuts",
+     [
+      15,
+      60
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "dada ayam, nasi, salad",
+   "c": "list",
+   "f": [
+    [
+     "areto:chicken-breast",
+     [
+      80,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:rice",
+     [
+      100,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:salad",
+     [
+      30,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "telur dan juga roti",
+   "c": "connectors",
+   "f": [
+    [
+     "areto:eggs",
+     50,
+     "a"
+    ],
+    [
+     "areto:bread",
+     30,
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "roti pita ditambah hummus",
+   "c": "connectors",
+   "f": [
+    [
+     "areto:pita",
+     100,
+     "a"
+    ],
+    [
+     "areto:hummus",
+     [
+      30,
+      250
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "roti panggang dan kopi",
+   "c": "connectors",
+   "f": [
+    [
+     "areto:toast",
+     [
+      20,
+      130
+     ],
+     "a"
+    ],
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "sarapan: omelet dan roti. makan siang: nasi dan ayam. makan malam: yogurt",
+   "c": "day",
+   "f": [
+    [
+     "areto:omelette",
+     [
+      55,
+      200
+     ],
+     "a"
+    ],
+    [
+     "areto:bread",
+     30,
+     "a"
+    ],
+    [
+     "areto:rice",
+     [
+      100,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:chicken",
+     [
+      80,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:yogurt",
+     [
+      100,
+      250
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "200 g salmon dan 150 g ubi jalar",
+   "c": "order",
+   "f": [
+    [
+     "areto:salmon",
+     200,
+     "n"
+    ],
+    [
+     "areto:sweet-potato",
+     150,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "nasi 150 g ayam 200 g",
+   "c": "order",
+   "f": [
+    [
+     "areto:rice",
+     150,
+     "n"
+    ],
+    [
+     "areto:chicken",
+     200,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "kopi, 2 sendok makan gula",
+   "c": "order",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:sugar",
+     25.2,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "tuna 100 g dengan 2 potong roti",
+   "c": "order",
+   "f": [
+    [
+     "areto:tuna",
+     100,
+     "n"
+    ],
+    [
+     "areto:bread",
+     60,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "schnitzel dengan kentang goreng",
+   "c": "mixed",
+   "f": [
+    [
+     "areto:schnitzel",
+     [
+      80,
+      250
+     ],
+     "a"
+    ],
+    [
+     "areto:chips",
+     [
+      70,
+      200
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "salad dan satu sendok makan tahini",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:salad",
+     [
+      30,
+      400
+     ],
+     "a"
+    ],
+    [
+     "areto:tahini",
+     15,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "kopi dan segelas air",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:black-coffee",
+     [
+      150,
+      260
+     ],
+     "a"
+    ],
+    [
+     "areto:water",
+     237,
+     "n"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "hummus",
+   "c": "dish",
+   "f": [
+    [
+     "areto:hummus",
+     [
+      30,
+      300
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "es krim",
+   "c": "dish",
+   "f": [
+    [
+     "areto:ice-cream",
+     [
+      50,
+      150
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "saya mengalami hari yang berat di kantor",
+   "c": "nonfood",
+   "f": []
+  },
+  {
+   "t": "saya pergi ke pantai",
+   "c": "nonfood",
+   "f": []
+  },
+  {
+   "t": "saya tidur nyenyak",
+   "c": "nonfood",
+   "f": []
+  },
+  {
+   "t": "saya berolahraga satu jam",
+   "c": "nonfood",
+   "f": []
+  },
+  {
+   "t": "makan hati",
+   "c": "idiom",
+   "f": []
+  },
+  {
+   "t": "susi",
+   "c": "spelling",
+   "f": [
+    [
+     "areto:sushi",
+     [
+      100,
+      400
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "tomat",
+   "c": "spelling",
+   "f": [
+    [
+     "areto:tomato",
+     123,
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "pissang",
+   "c": "spelling",
+   "f": [
+    [
+     "areto:banana",
+     115,
+     "az"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "dengan nasi",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:rice",
+     [
+      100,
+      250
+     ],
+     "a"
+    ]
+   ],
+   "u": []
+  },
+  {
+   "t": "2 telur dan setengah roti pita",
+   "c": "prefix",
+   "f": [
+    [
+     "areto:eggs",
+     100,
+     "n"
+    ],
+    [
+     "areto:pita",
+     50,
+     "n"
+    ]
+   ],
+   "u": []
+  }
+ ]
+}

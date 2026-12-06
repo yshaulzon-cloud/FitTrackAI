@@ -2,7 +2,7 @@
 
 נוצר על ידי `server/scripts/food-import/build.js` מתוך `server/data/foods/curated.json` וקובצי המקור (`docs/food-sources.md`). אין לערוך ביד: שינוי נעשה ב-curated.json ובהרצה מחדש.
 
-- מאכלים: **713**, שמות: 1,666.
+- מאכלים: **713**, שמות: 1,719.
 - curated.json SHA-256: `7ef74e09c2775b715fbc43e50671993ae7a6ab7bd8527c46d167a6ba8f56dd65`.
 - מקורות שנקראו בבנייה: AFCD R3 (Release 3), BLS 4.0 (4.0), CoFID 2021 (2021), USDA Foundation (2026-10-29), USDA SR Legacy (2018-04), USDA FNDDS (2024-10-31), משרד הבריאות (2022-10-26).
 
@@ -764,6 +764,25 @@
 | גבינה | 300/20/2/24/0 | 381/20.7/4.3/31.3/0 | +27% | USDA FNDDS 2705704 — Cheese, NFS | "גבינה" כללית = FNDDS "Cheese, NFS" (גבינה לא מוגדרת). רשומה מייצגת כללית; לסוגים מסוימים (לבנה, צהובה, צפתית…) יש רשומות נפרדות. |
 | חלבון | 352/78.1/6.3/1.6/3.1 | 352/78.1/6.3/1.6/3.1 | 0% | USDA SR Legacy 173180 — Beverages, Protein powder whey based | מופה ידנית ל-USDA SR Legacy בביקורת הקודמת (docs/nutrition-audit.md סעיף 1), לפי השם המדויק של הרשומה. הערך מועתק עכשיו מהרשומה עצמה. |
 | גרנולה | 489/13.7/53.9/24.3/8.9 | 489/13.7/53.9/24.3/8.9 | 0% | USDA SR Legacy 171646 — Cereals ready-to-eat, granola, homemade | מופה ידנית ל-USDA SR Legacy בביקורת הקודמת (docs/nutrition-audit.md סעיף 1), לפי השם המדויק של הרשומה. הערך מועתק עכשיו מהרשומה עצמה. |
+
+## שמות בשפות נוספות
+
+לכל אחד מ-712 המאכלים המנוהלים יש שם בכל אחת מעשר השפות (או הצהרה מפורשת: `same-as-en` = השם האנגלי הוא השם בשפה הזו, מותג או מילה שאולה; `absent` = אין למאכל שם בשפה הזו). השמות נכתבים בקבצי `server/data/foods/names/<שפה>.json` (בזמן הפיתוח, בלי שירות תרגום באפליקציה), נאספים לכאן בבנייה, ו-`nameSources` ברשומה אומר מאיפה כל שפה. כל התרגומים עדיין **לא נבדקו על ידי דובר שפה** (`reviewed: false`). פירוט: `docs/food-i18n.md`.
+
+| שפה | מאכלים עם שם מתורגם | same-as-en | absent | שמות בסך הכול | מקור התרגום |
+|---|---|---|---|---|---|
+| zh | 712 | 0 | 0 | 1,493 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| hi | 712 | 0 | 0 | 1,245 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| es | 709 | 3 | 0 | 1,403 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| fr | 709 | 3 | 0 | 1,197 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ar | 712 | 0 | 0 | 1,557 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| bn | 712 | 0 | 0 | 1,240 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| pt | 709 | 3 | 0 | 1,286 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ru | 712 | 0 | 0 | 1,169 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ur | 712 | 0 | 0 | 1,209 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| id | 709 | 3 | 0 | 1,366 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+
+וריאנטים של אנגלית (en-US, en-GB, en-AU, en): 32 מאכלים עם שם תצוגה שונה לפי וריאנט; שמות נוספים (aubergine, courgette, prawns...) נוספו לשמות האנגליים כך שכל וריאנט מוצא כל שם (variant-spellings, 2026-12-06, reviewed: false).
 
 ## הקטלוג (כל שאר הרשומות מהמקורות)
 

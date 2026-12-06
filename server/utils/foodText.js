@@ -18,26 +18,41 @@
 //      says so (`quantityAssumed`), it is never passed off as a measurement.
 
 const LEX = require('../data/foodLexicon');
+const PACK = require('../data/lexicon');
+const { fold } = require('./textFold');
+const { formsOf, russianStem, stripArabicArticle, scriptOf } = require('./textMorph');
+const { createSegmenter } = require('./hanSegment');
 
 const NIQQUD = /[֑-ׇ]/g;
 const HEBREW = /[א-ת]/;
+const RE_HAN = /\p{Script=Han}/u;
 const BREAK = '|';
 
 // ── text → words ──────────────────────────────────────────────────────────
+// Latin unit words of the language packs that can be glued to a number ("200gramos", "2tazas", "3cuillères")
+const GLUED_UNITS = [...new Set(['g', 'gr', 'gram', 'grams', 'kg', 'ml', 'l', 'tbsp', 'tsp', 'cup', 'cups',
+  ...Object.values(PACK.units).flat().map((w) => fold(w)).filter((w) => /^[a-z]+$/.test(w))])].sort((a, b) => b.length - a.length);
+const GLUED_UNITS_RE = new RegExp(`(\\d)(?=(?:${GLUED_UNITS.join('|')})(?![a-z]))`, 'g');
+// scripts whose letters are cut from a number written against them ("鸡胸肉200克", "200г", "٢٠٠جم")
+const DIGIT_THEN_LETTER = /(\d)(?=[\p{Script=Hebrew}\p{Script=Han}\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Cyrillic}])/gu;
+const LETTER_THEN_DIGIT = /([\p{Script=Han}\p{Script=Arabic}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Cyrillic}\p{M}])(?=\d)/gu;
+
 function normalizeText(input) {
-  let t = String(input == null ? '' : input).toLowerCase().replace(NIQQUD, '');
+  let t = fold(input).replace(NIQQUD, '');
   t = t.replace(/(\d)\s*(?:מ["״'׳]ל|מל)(?![א-ת])/g, '$1 ml ');
   t = t.replace(/(\d)\s*(?:ק["״'׳]ג|קג)(?![א-ת])/g, '$1 kg ');
   t = t.replace(/(\d)\s*(?:גר["״'׳]|ג["״'׳]|גר(?![א-ת]))/g, '$1 g ');
-  t = t.replace(/(\d)[.,](\d)/g, '$1\u0001$2').replace(/(\d)\s*\/\s*(\d)/g, '$1\u0002$2');
+  t = t.replace(/(\d)[.,٫](\d)/g, '$1\u0001$2').replace(/(\d)\s*\/\s*(\d)/g, '$1\u0002$2');
   t = t.replace(/\bw\//g, ' w ');                                            // w/ milk
-  t = t.replace(/[,;+:\n\r!?.]+/g, ` ${BREAK} `);                              // clause breaks
+  t = t.replace(/[,;+:\n\r!?.。、،؛؟۔।]+/g, ` ${BREAK} `);                       // clause breaks
+  t = t.replace(/(^|[^\p{L}])(l|d|j|n|s|c|m|t|qu)['’](?=\p{L})/gu, '$1$2 '); // l'huile, d'olive → l huile, d olive
   t = t.replace(/["״“”'׳’`]/g, '');                                          // קוטג' → קוטג
   t = t.replace(/[-–—־_]/g, ' ');
-  t = t.replace(/[^\p{L}\p{N}%\u0001\u0002|\s]/gu, ' ');
-  t = t.replace(/(\d)(?=[א-ת])/g, '$1 ');                                    // 3ביצים → 3 ביצים
+  t = t.replace(/[^\p{L}\p{M}\p{N}%\u0001\u0002|\s]/gu, ' ');
+  t = t.replace(/(?<![\p{L}\p{M}])\p{M}+/gu, ' ');                          // a mark with no letter (emoji selector)
+  t = t.replace(DIGIT_THEN_LETTER, '$1 ').replace(LETTER_THEN_DIGIT, '$1 '); // 3ביצים → 3 ביצים, 鸡胸肉200克 → 鸡胸肉 200 克
   t = t.replace(/(^|\s)ו(?=\d)/g, '$1ו ');                                    // ו200 → ו 200
-  t = t.replace(/(\d)(?=(?:g|gr|gram|grams|kg|ml|l|tbsp|tsp|cup|cups)(?![a-z]))/g, '$1 ');
+  t = t.replace(GLUED_UNITS_RE, '$1 ');
   t = t.replace(/(\d)\s+%/g, '$1%');
   // spelling variants written both ways: עגבנייה/עגבניה, שווארמה/שוארמה (full and defective spelling)
   t = t.replace(/יי(?!ם(?:\s|$))/g, 'י').replace(/וו/g, 'ו'); // but not a final יים (ליים ≠ לים)
@@ -57,7 +72,10 @@ const NON_FINAL = { ן: 'נ', ם: 'מ', ך: 'כ', ף: 'פ', ץ: 'צ' };
 const fin = (s) => (s ? s.slice(0, -1) + (FINAL[s[s.length - 1]] || s[s.length - 1]) : s);
 const unfin = (s) => (s ? s.slice(0, -1) + (NON_FINAL[s[s.length - 1]] || s[s.length - 1]) : s);
 
+const MORPH_CACHE = new Map();
 function morphVariants(t) {
+  const cached = MORPH_CACHE.get(t);
+  if (cached) return cached;
   const out = [t];
   const add = (x) => { if (x && x.length >= 2 && !out.includes(x)) out.push(x); };
   if (HEBREW.test(t)) {
@@ -71,7 +89,10 @@ function morphVariants(t) {
     if (t.endsWith('es') && t.length > 3) add(t.slice(0, -2));
     if (t.endsWith('s') && t.length > 3) add(t.slice(0, -1));
     if (t.length > 2) { add(t + 's'); add(t + 'es'); }
-  }
+    for (const x of formsOf(t)) add(x);   // Spanish, French, Portuguese, Indonesian plurals
+  } else for (const x of formsOf(t)) add(x); // Arabic, Russian, Hindi, Urdu, Bengali (utils/textMorph.js)
+  if (MORPH_CACHE.size > 50000) MORPH_CACHE.clear();
+  MORPH_CACHE.set(t, out);
   return out;
 }
 
@@ -94,9 +115,11 @@ const NUMBER_WORDS = {
   עשר: 10, עשרה: 10, ten: 10,
   חצי: 0.5, half: 0.5, רבע: 0.25, quarter: 0.25, שליש: 1 / 3, third: 1 / 3,
 };
-const WEAK_NUMBER_WORDS = new Set(['a', 'an']);
+for (const [w, v] of Object.entries(PACK.maps.numbers)) NUMBER_WORDS[normalizeText(w)] = v;
+const WEAK_NUMBER_WORDS = new Set(['a', 'an', ...PACK.lists.weak.map((w) => normalizeText(w))]);
 // two-word numbers: "שלושת רבעי", "שני שליש", "אחד וחצי"
 const NUMBER_PAIRS = { 'שלושת רבעי': 0.75, 'שלושה רבעים': 0.75, 'שני שליש': 2 / 3, 'שני שלישים': 2 / 3, 'אחד וחצי': 1.5, 'אחת וחצי': 1.5, 'three quarters': 0.75 };
+for (const [w, v] of Object.entries(PACK.maps.numberPairs)) NUMBER_PAIRS[normalizeText(w)] = v;
 
 const UNIT_WORDS = {
   g: ['גרם', 'גרמים', 'g', 'gr', 'gram', 'grams'],
@@ -121,48 +144,88 @@ const UNIT_WORDS = {
   sip: ['שלוק', 'שלוקים', 'לגימה', 'sip', 'sips'],
   piece: ['יחידה', 'יחידות', 'יח', 'piece', 'pieces', 'pcs', 'חתיכה', 'חתיכות', 'פיסה'],
 };
+for (const [u, words] of Object.entries(PACK.units)) UNIT_WORDS[u].push(...words);
+// a measure of several words ("cuillère à soupe", "sendok makan") is read as ONE word: its spaces become "_"
+const UNIT_PHRASES = [];
 const UNIT_OF = new Map();
-for (const [u, words] of Object.entries(UNIT_WORDS)) for (const w of words) UNIT_OF.set(normalizeText(w), u);
+for (const [u, words] of Object.entries(UNIT_WORDS)) {
+  for (const w of words) {
+    const n = normalizeText(w);
+    if (n.includes(' ')) UNIT_PHRASES.push(n);
+    if (!UNIT_OF.has(n.replace(/ /g, '_'))) UNIT_OF.set(n.replace(/ /g, '_'), u);
+  }
+}
+UNIT_PHRASES.sort((a, b) => b.length - a.length);
 // "ופרוסת", "וכוס", "וכף": a unit word with the conjunction glued to it
-const unitOf = (w) => UNIT_OF.get(w) || (w && w.startsWith('ו') ? UNIT_OF.get(w.slice(1)) : undefined);
+// the conjunction glued to a word: Hebrew ו ("וכוס"), Arabic و ("وكوب")
+const glued = (w) => !!w && (w[0] === 'ו' || (w[0] === 'و' && w.length > 2));
+const unitOf = (w) => UNIT_OF.get(w) || (glued(w) ? UNIT_OF.get(w.slice(1)) : undefined);
 const NEEDS_NUMBER = new Set(['g', 'ml']);
 const nzSet = (list) => new Set(list.map((w) => normalizeText(w)));
-const HEAPED = nzSet(['גדושה', 'גדושות', 'heaped', 'heaping']);
+const withPack = (set, key) => { for (const w of PACK.lists[key]) set.add(normalizeText(w)); return set; };
+const HEAPED = withPack(nzSet(['גדושה', 'גדושות', 'heaped', 'heaping']), 'heaped');
 
-const SANDWICH_WORDS = nzSet(['סנדוויץ', 'סנדויץ', 'sandwich', 'כריך']);
-const DESCRIPTOR_WORDS = nzSet([
+const SANDWICH_WORDS = withPack(nzSet(['סנדוויץ', 'סנדויץ', 'sandwich', 'כריך']), 'sandwich');
+const DESCRIPTOR_WORDS = withPack(nzSet([
   'אפוי', 'אפויה', 'אפויים', 'צלוי', 'צלויה', 'צלויים', 'מוקפץ', 'מוקפצים', 'מאודה', 'מאודים', 'חתוך', 'חתוכים', 'הגריל',
   'בקופסה', 'מפורק', 'מלאה', 'מלאים', 'מלא', 'רזה', 'שלמה', 'טריה', 'טרי', 'ירוק', 'ישראלי', 'ביתי', 'בצד', 'שייק',
   'baked', 'grilled', 'roasted', 'steamed', 'boiled', 'fried', 'raw', 'fresh', 'lean', 'whole', 'sliced', 'chopped', 'cooked', 'plain', 'homemade',
-]);
-const FILLER = nzSet(['של', 'of', 'מ', 'מן', 'ה']);
-const STOPWORDS = nzSet(['עם', 'של', 'על', 'את', 'או', 'גם', 'ללא', 'בלי', 'ובלי', 'וללא', 'with', 'and', 'or', 'of', 'the', 'in', 'on', 'without', 'plus', 'w', 'n']);
-const NEGATORS = nzSet(['בלי', 'ללא', 'ובלי', 'וללא', 'without', 'no', 'חוץ', 'except', 'excluding', 'minus']);
-const ALT_CONNECTORS = nzSet(['או', 'or', 'nor']);
-const NEG_CONNECTORS = nzSet(['ו', 'או', 'גם', 'ולא', 'and', 'or', 'nor', 'n']);
-const FRIED = nzSet(['מטוגן', 'מטוגנת', 'מטוגנים', 'מטוגנות', 'בשמן', 'fried', 'deep']);
+]), 'descriptors');
+const FILLER = withPack(nzSet(['של', 'of', 'מ', 'מן', 'ה']), 'of');
+const NEGATORS = withPack(nzSet(['בלי', 'ללא', 'ובלי', 'וללא', 'without', 'no', 'חוץ', 'except', 'excluding', 'minus']), 'negators');
+const ALT_CONNECTORS = withPack(nzSet(['או', 'or', 'nor']), 'alt');
+const NEG_CONNECTORS = withPack(withPack(nzSet(['ו', 'או', 'גם', 'ולא', 'and', 'or', 'nor', 'n']), 'negConnectors'), 'alt');
+const NOT_WORDS = withPack(nzSet(['לא', 'not']), 'notWords');
+const NEG_POST = withPack(new Set(), 'negPost');
+// a number written as a word in one of the packs is never the start of a food (Urdu "تین" is three, whatever a name says)
+const PACK_NUMBERS = new Set(Object.keys(PACK.maps.numbers).map((w) => normalizeText(w)));
+const WITH_WORDS = withPack(nzSet(['עם', 'with', 'w', 'ועם']), 'with');
+const WITH_POST = withPack(new Set(), 'withPost');
+// words that never start a food: "with", "and", "of", "the", "without", "or" of every language
+const STOPWORDS = withPack(withPack(withPack(withPack(withPack(withPack(nzSet(['עם', 'של', 'על', 'את', 'או', 'גם', 'ללא', 'בלי', 'ובלי', 'וללא', 'with', 'and', 'or', 'of', 'the', 'in', 'on', 'without', 'plus', 'w', 'n']), 'stopwords'), 'with'), 'of'), 'alt'), 'negConnectors'), 'negators');
+const FRIED = withPack(nzSet(['מטוגן', 'מטוגנת', 'מטוגנים', 'מטוגנות', 'בשמן', 'fried', 'deep']), 'fried');
+// "and a half": a glued word ("וחצי", "ونصف") or two words ("y medio", "et demi"); the first word of a pair -> the second ones
+const ANDHALF = withPack(nzSet(['וחצי']), 'andHalf');
+const ANDHALF_PAIRS = new Map([['ו', new Set(['חצי'])]]);
+for (const pair of PACK.lists.andHalfPairs) {
+  const [a, b] = normalizeText(pair).split(' ');
+  if (!ANDHALF_PAIRS.has(a)) ANDHALF_PAIRS.set(a, new Set());
+  ANDHALF_PAIRS.get(a).add(b);
+}
+const ANDHALF_SECONDS = new Set([...ANDHALF_PAIRS.values()].flatMap((x) => [...x]));
 
 // lexicon (normalised the same way as the text)
 const nz = (w) => normalizeText(w);
-const LEX_WORDS = new Set([...LEX.verbs, ...LEX.time, ...LEX.places, ...LEX.connectors, ...LEX.fillers, ...LEX.states].flatMap((w) => nz(w).split(' ')));
-const SIZE_OF = new Map(Object.entries(LEX.sizes).map(([w, k]) => [nz(w), k]));
-const AMOUNT_OF = new Map(Object.entries(LEX.amounts).map(([w, k]) => [nz(w), k]));
-const NEG_VERBS = new Set(LEX.negationVerbs.map(nz));
-const NEG_ENDS = new Set(LEX.negationEnds.map(nz));
-const IDIOMS = LEX.idioms.map(nz).sort((a, b) => b.length - a.length);
-const isLexicon = (w) => LEX_WORDS.has(w) || SIZE_OF.has(w) || AMOUNT_OF.has(w) || (HEBREW.test(w) && strippedForms(w).some((s) => LEX_WORDS.has(s) || AMOUNT_OF.has(s) || SIZE_OF.has(s)));
+const PL = PACK.lists;
+const LEX_WORDS = new Set([...LEX.verbs, ...LEX.time, ...LEX.places, ...LEX.connectors, ...LEX.fillers, ...LEX.states,
+  ...PL.verbs, ...PL.time, ...PL.places, ...PL.connectors, ...PL.fillers, ...PL.states].flatMap((w) => nz(w).split(' ')));
+const SIZE_OF = new Map([...Object.entries(LEX.sizes), ...Object.entries(PACK.maps.sizes)].map(([w, k]) => [nz(w), k]));
+const AMOUNT_OF = new Map([...Object.entries(LEX.amounts), ...Object.entries(PACK.maps.amounts)].map(([w, k]) => [nz(w), k]));
+const NEG_VERBS = new Set([...LEX.negationVerbs, ...PL.negVerbs].map(nz));
+const NEG_ENDS = new Set([...LEX.negationEnds, ...PL.negEnds].map(nz));
+const IDIOMS = [...LEX.idioms, ...PL.idioms].map(nz).sort((a, b) => b.length - a.length);
+// words of the time/place lists, for "no" before them (Portuguese "no jantar" = at dinner)
+const TIME_PLACE = new Set([...LEX.time, ...LEX.places, ...PL.time, ...PL.places].flatMap((w) => nz(w).split(' ')));
+// the other written forms of a word (Hebrew prefixes; the case endings, articles and plurals of the other scripts)
+const lexForms = (w) => (HEBREW.test(w) ? strippedForms(w) : formsOf(w));
+const isLexicon = (w) => LEX_WORDS.has(w) || SIZE_OF.has(w) || AMOUNT_OF.has(w) || lexForms(w).some((s) => LEX_WORDS.has(s) || AMOUNT_OF.has(s) || SIZE_OF.has(s));
 // everyday non-food words: never corrected into a food, never reported as "not understood"
-const COMMON = new Set((LEX.commonWords || []).map(nz));
-const isCommon = (w) => COMMON.has(w) || (HEBREW.test(w) && strippedForms(w).some((s) => COMMON.has(s)));
+const COMMON = new Set([...(LEX.commonWords || []), ...PL.commonWords].flatMap((w) => nz(w).split(' ')));
+const isCommon = (w) => COMMON.has(w) || lexForms(w).some((s) => COMMON.has(s));
 const isLexiconWord = (w) => LEX_WORDS.has(w) || SIZE_OF.has(w) || AMOUNT_OF.has(w);
-const sizeOf = (w) => SIZE_OF.get(w) || (w && w.startsWith('ו') ? SIZE_OF.get(w.slice(1)) : undefined);
-const amountOf = (w) => AMOUNT_OF.get(w) || (w && w.startsWith('ו') ? AMOUNT_OF.get(w.slice(1)) : undefined);
+const sizeOf = (w) => SIZE_OF.get(w) || (glued(w) ? SIZE_OF.get(w.slice(1)) : undefined);
+const amountOf = (w) => AMOUNT_OF.get(w) || (glued(w) ? AMOUNT_OF.get(w.slice(1)) : undefined);
 
 function numberOf(tok) {
   if (/^\d+(\u0001\d+)?$/.test(tok)) return parseFloat(tok.replace('\u0001', '.'));
   if (/^\d+\u0002\d+$/.test(tok)) { const [a, b] = tok.split('\u0002').map(Number); return b ? a / b : null; }
   return null;
 }
+
+const PACK_HAN = new Set([
+  ...Object.values(PL).flat(), ...Object.keys(PACK.maps.sizes), ...Object.keys(PACK.maps.amounts), ...Object.keys(PACK.maps.numbers),
+  ...Object.keys(PACK.maps.numberPairs), ...Object.values(PACK.units).flat(),
+].flatMap((w) => normalizeText(w).split(' ')).filter((w) => RE_HAN.test(w)));
 
 // ── measures of one food: data/portions.js first, then what its source record publishes ──
 // Source unit names (Ministry of Health in Hebrew, USDA/FNDDS in English) are sorted into the kinds the
@@ -230,21 +293,61 @@ function servingOf(spec, M, kcal) {
   return null;
 }
 
+// A word that is a negator in English but not in some other language ("no" is Portuguese "in the": "no jantar comi arroz").
+// The pack of that language lists it as notNegators; it stops being a negator in a sentence that has at least one word
+// only that language's pack has ("jantar", "com", "uma").
+const WORD_LANGS = new Map();
+for (const [lang, p] of Object.entries(PACK.packs)) {
+  for (const k of PACK.LISTS) {
+    if (k === 'notNegators') continue;
+    for (const w of (Array.isArray(p[k]) ? p[k] : PACK.words(p[k] || ''))) for (const x of normalizeText(w).split(' ')) {
+      if (!WORD_LANGS.has(x)) WORD_LANGS.set(x, new Set());
+      WORD_LANGS.get(x).add(lang);
+    }
+  }
+}
+const NOT_NEGATORS = Object.entries(PACK.packs).filter(([, p]) => p.notNegators).map(([lang, p]) => ({ lang, words: PACK.words(p.notNegators).map(normalizeText) }));
+function notNegatorsFor(tokens) {
+  const off = new Set();
+  for (const { lang, words } of NOT_NEGATORS) {
+    if (!words.some((w) => tokens.includes(w))) continue;
+    if (tokens.some((t) => { const l = WORD_LANGS.get(t); return t.length >= 3 && l && l.size === 1 && l.has(lang); })) for (const w of words) off.add(w);
+  }
+  return off;
+}
+
 // ── the engine ────────────────────────────────────────────────────────────
 // db: FOOD_DB ({ id, keys, cal, p, c, f, fb }); portions: data/portions.js;
 // options.foods: the full records (foods.json), for the measures their sources publish.
 function createEstimator(db, portions = [], options = {}) {
   const index = new Map();
   const nameToEntry = new Map();
+  const hanWords = new Set();
+  const hanSingle = new Set();
+  const addIndex = (ei, words) => {
+    if (!index.has(words[0])) index.set(words[0], []);
+    index.get(words[0]).push({ ei, words });
+  };
+  // a name as the reader looks for it: as written, and (Russian, Arabic) with the case ending / the article cut
+  const canon = (w) => { const sc = scriptOf(w); return sc === 'cyrillic' ? russianStem(w) : sc === 'arabic' ? stripArabicArticle(w) : w; };
   db.forEach((entry, ei) => {
     for (const key of entry.keys) {
       const words = tokenize(key);
       if (!words.length) continue;
       if (!nameToEntry.has(words.join(' '))) nameToEntry.set(words.join(' '), ei);
-      if (!index.has(words[0])) index.set(words[0], []);
-      index.get(words[0]).push({ ei, words });
+      addIndex(ei, words);
+    }
+    // the names in the ten other languages (docs/food-i18n.md): the same food, so the same grams
+    for (const key of entry.more || []) {
+      const words = tokenize(key);
+      if (!words.length) continue;
+      addIndex(ei, words);
+      const stem = words.map(canon);
+      if (stem.some((w, k) => w !== words[k])) addIndex(ei, stem);
+      for (const w of words) if (RE_HAN.test(w)) { hanWords.add(w); if ([...w].length === 1 && !PACK_HAN.has(w)) hanSingle.add(w); }
     }
   });
+  const segmentHan = hanWords.size ? createSegmenter([...hanWords, ...PACK_HAN], hanSingle) : null;
 
   const specOf = new Array(db.length).fill(null);
   for (const spec of portions) {
@@ -262,7 +365,7 @@ function createEstimator(db, portions = [], options = {}) {
   // first words of food names, by first letter, for the spelling correction
   const firstWords = new Map();
   for (const w of index.keys()) {
-    if (w.length < 3 || numberOf(w) !== null) continue;
+    if (w.length < 3 || numberOf(w) !== null || RE_HAN.test(w)) continue;
     const k = w[0];
     if (!firstWords.has(k)) firstWords.set(k, []);
     firstWords.get(k).push(w);
@@ -297,7 +400,7 @@ function createEstimator(db, portions = [], options = {}) {
   }
   function matchAt(tokens, i) {
     const first = tokens[i];
-    if (first === BREAK || numberOf(first) !== null || STOPWORDS.has(first)) return null;
+    if (first === BREAK || numberOf(first) !== null || PACK_NUMBERS.has(first) || STOPWORDS.has(first)) return null;
     // the word as written wins over its plural/singular relatives ("פירה" is mashed potato, not "פירות"), unless a
     // relative starts a longer food name
     const exact = matchWords(tokens, i, [first]);
@@ -314,8 +417,11 @@ function createEstimator(db, portions = [], options = {}) {
   // it can be. Never a known non-food word, a number, a unit or a connector.
   function fuzzyAt(tokens, i) {
     const w = tokens[i];
-    if (w.length < 4 || numberOf(w) !== null || /\d/.test(w) || STOPWORDS.has(w) || unitOf(w) || isLexicon(w) || isCommon(w) || NEGATORS.has(w)) return null;
-    const max = w.length >= 7 ? 2 : 1;
+    if (RE_HAN.test(w)) return null;
+    const sc = scriptOf(w);
+    const strict = sc === 'arabic' || sc === 'devanagari' || sc === 'bengali'; // folded spellings are exact already: one wrong letter, long words only
+    if (w.length < (strict ? 5 : 4) || numberOf(w) !== null || Object.hasOwn(NUMBER_WORDS, w) || ANDHALF_SECONDS.has(w) || /\d/.test(w) || STOPWORDS.has(w) || unitOf(w) || isLexicon(w) || isCommon(w) || NEGATORS.has(w)) return null;
+    const max = !strict && w.length >= 7 ? 2 : 1;
     let bestD = Infinity; let words = [];
     for (const cand of firstWords.get(w[0]) || []) {
       if (Math.abs(cand.length - w.length) > max) continue;
@@ -329,7 +435,7 @@ function createEstimator(db, portions = [], options = {}) {
     return m ? { ...m, fuzzy: true, written: w } : null;
   }
 
-  function findFoods(tokens) {
+  function findFoods(tokens, noNegator = new Set()) {
     const foods = [];
     const negated = [];
     const taken = new Array(tokens.length).fill(false);
@@ -340,10 +446,29 @@ function createEstimator(db, portions = [], options = {}) {
       if (t === BREAK) { neg = null; i++; continue; }
       if (neg && neg.kind === 'verb' && NEG_ENDS.has(t)) { neg = null; i++; continue; }
       // "לא אכלתי", "didn't have", "did not eat": nothing after it counts until "רק"/"אבל" or the clause ends
-      if ((t === 'לא' || t === 'not') && tokens[i + 1] && NEG_VERBS.has(tokens[i + 1])) { neg = { kind: 'verb' }; taken[i] = true; i += 2; continue; }
+      // negation written AFTER the food (Bengali "চিনি ছাড়া", Hindi "रोटी नहीं"): the food just before it is the one denied,
+      // and the foods joined to it by "and"/"or" ("দুধ বা চিনি ছাড়া")
+      if (NEG_POST.has(t)) {
+        taken[i] = true;
+        let last = foods[foods.length - 1];
+        // "ज़्यादा चावल नहीं" is "not much rice": a small amount (findQuantities), the food stays
+        const lead = last && FILLER.has(tokens[last.start - 1]) ? last.start - 2 : last && last.start - 1;
+        if (last && i - last.end <= 2 && !tokens.slice(last.end, i).includes(BREAK) && amountOf(tokens[lead]) !== 'lot') {
+          for (;;) {
+            foods.pop(); negated.push({ start: last.start, end: last.end, ei: last.ei });
+            const before = foods[foods.length - 1];
+            if (!(before && last.start - before.end === 1 && NEG_CONNECTORS.has(tokens[last.start - 1]))) break;
+            last = before;
+          }
+        }
+        i++; continue;
+      }
+      if (NOT_WORDS.has(t) && tokens[i + 1] && NEG_VERBS.has(tokens[i + 1])) { neg = { kind: 'verb' }; taken[i] = true; i += 2; continue; }
       if (NEG_VERBS.has(t) && /^(didnt|dont|never|havent|didn)$/.test(t)) { neg = { kind: 'verb' }; i++; continue; }
       if (t === 'did' && tokens[i + 1] === 'not') { neg = { kind: 'verb' }; i += 2; continue; }
-      if (NEGATORS.has(t)) { neg = { kind: 'word', first: true, alt: false }; i++; continue; }
+      // "not much rice" is a small amount, not a negation
+      if (NOT_WORDS.has(t) && amountOf(tokens[i + 1]) === 'lot') { i++; continue; }
+      if (NEGATORS.has(t) && !noNegator.has(t) && !(t === 'no' && TIME_PLACE.has(tokens[i + 1]))) { neg = { kind: 'word', first: true, alt: false }; i++; continue; }
       let m = matchAt(tokens, i);
       if (m && m.len === 1 && isLexiconWord(t)) m = null; // "מול", "כפול", "לים": known non-food words are never a food
       if (!m && !isLexicon(t) && !(neg && neg.kind === 'word')) m = fuzzyAt(tokens, i);
@@ -380,14 +505,27 @@ function createEstimator(db, portions = [], options = {}) {
     const groups = [];
     let i = 0;
     const free = (k) => tokens[k] !== undefined && !taken[k] && tokens[k] !== BREAK;
+    // "and a half" at k: how many words it takes (0 = none): "וחצי", "ونصف" (one word), "y medio", "et demi" (two)
+    const halfAt = (k) => {
+      if (!free(k)) return 0;
+      if (ANDHALF.has(tokens[k])) return 1;
+      const seconds = ANDHALF_PAIRS.get(tokens[k]);
+      return seconds && free(k + 1) && seconds.has(tokens[k + 1]) ? 2 : 0;
+    };
     while (i < tokens.length) {
       if (taken[i] || tokens[i] === BREAK) { i++; continue; }
       const tok = tokens[i];
-      if (tok === 'וחצי' && i > 0 && taken[i - 1]) { groups.push({ start: i, end: i + 1, value: 1.5, afterOnly: true }); i++; continue; }
-      const bare = tok.startsWith('ו') && tok.length > 2 ? tok.slice(1) : tok;
+      if (i > 0 && taken[i - 1] && (tok === 'וחצי' || (!HEBREW.test(tok) && halfAt(i) && !taken[i + halfAt(i)]))) { const h = halfAt(i) || 1; groups.push({ start: i, end: i + h, value: 1.5, afterOnly: true }); i += h; continue; }
+      const bare = Object.hasOwn(NUMBER_WORDS, tok) ? tok : ((tok[0] === 'ו' && tok.length > 2) || (tok[0] === 'و' && tok.length > 3) ? tok.slice(1) : tok);
       // "לא הרבה X" is a small amount, not a negation
-      if (tok === 'לא' && free(i + 1) && amountOf(tokens[i + 1]) === 'lot') { groups.push({ start: i, end: i + 2, amount: 'little' }); i += 2; continue; }
-      const amount = amountOf(tok);
+      if (NOT_WORDS.has(tok) && free(i + 1) && amountOf(tokens[i + 1]) === 'lot') { groups.push({ start: i, end: i + 2, amount: 'little' }); i += 2; continue; }
+      let amount = amountOf(tok);
+      if (amount === 'lot') {
+        // "ज़्यादा चावल नहीं": a food between a "much" word and a negation written after it is "not much"
+        let k = i + 1;
+        while (k < tokens.length && tokens[k] !== BREAK && !NEG_POST.has(tokens[k]) && (taken[k] || FILLER.has(tokens[k]))) k++;
+        if (k > i + 1 && NEG_POST.has(tokens[k])) amount = 'little';
+      }
       if (amount) {
         // "כמה ביסים", "קצת חלב": the amount word may lead a unit
         const u = free(i + 1) ? unitOf(tokens[i + 1]) : undefined;
@@ -405,12 +543,19 @@ function createEstimator(db, portions = [], options = {}) {
       }
       if (value !== null) {
         if (!isWord && free(p) && /^\d+\u0002\d+$/.test(tokens[p]) && Number.isInteger(value)) { value += numberOf(tokens[p]); p++; }
-        if (tokens[p] === 'וחצי' && free(p)) { value += 0.5; p++; } else if (tokens[p] === 'ו' && tokens[p + 1] === 'חצי' && free(p) && free(p + 1)) { value += 0.5; p += 2; }
+        const h0 = halfAt(p);
+        if (h0) { value += 0.5; p += h0; }
         let unit = null; let heaped = false;
         if (free(p) && FILLER.has(tokens[p]) && free(p + 1) && unitOf(tokens[p + 1])) p++; // "a cup of", "half a pita" handled below
         if (free(p) && (tokens[p] === 'a' || tokens[p] === 'an') && free(p + 1)) p++;
         const u = free(p) ? unitOf(tokens[p]) : undefined;
-        if (u) { unit = u; p++; if (free(p) && HEAPED.has(tokens[p])) { heaped = true; p++; } }
+        if (u) {
+          unit = u; p++;
+          if (free(p) && HEAPED.has(tokens[p])) { heaped = true; p++; }
+          // "una taza y media", "一杯半", "2 cups and a half": a half after the measure (not for Hebrew: "2 כוסות וחצי" keeps its reading)
+          const h1 = HEBREW.test(tokens[p] || '') ? 0 : halfAt(p);
+          if (h1) { value += 0.5; p += h1; }
+        }
         groups.push({ start: i, end: p, value, unit, heaped, word: isWord });
         i = p;
         continue;
@@ -420,13 +565,14 @@ function createEstimator(db, portions = [], options = {}) {
         // "כף טחינה", "פחית קולה", "צלחת אורז", "ופרוסת לחם" = one of them; "כוס וחצי" = one and a half
         let end = i + 1; let v = 1; let heaped = false;
         if (HEAPED.has(tokens[end]) && free(end)) { heaped = true; end++; }
-        if (tokens[end] === 'וחצי' && free(end)) { v = 1.5; end++; } else if (tokens[end] === 'ו' && tokens[end + 1] === 'חצי' && free(end) && free(end + 1)) { v = 1.5; end += 2; }
+        const h2 = halfAt(end);
+        if (h2) { v = 1.5; end += h2; }
         groups.push({ start: i, end, value: v, unit: u, heaped });
         i = end;
         continue;
       }
       // "פיתה וחצי": a lone "וחצי" right after a food adds half to it
-      if (tok === 'וחצי') { groups.push({ start: i, end: i + 1, value: 1.5, afterOnly: true }); i++; continue; }
+      if (ANDHALF.has(tok)) { groups.push({ start: i, end: i + 1, value: 1.5, afterOnly: true }); i++; continue; }
       i++;
     }
     return groups;
@@ -538,9 +684,16 @@ function createEstimator(db, portions = [], options = {}) {
   function parse(text) {
     let norm = ` ${normalizeText(text)} `;
     for (const id of IDIOMS) norm = norm.split(` ${id} `).join(' ');
-    const tokens = tokenizeText(norm);
+    for (const p of UNIT_PHRASES) {
+      norm = norm.split(` ${p} `).join(` ${p.replace(/ /g, '_')} `);
+      if (/^[؀-ۿ]/.test(p)) norm = norm.split(` و${p} `).join(` و ${p.replace(/ /g, '_')} `);
+    }
+    let tokens = [];
+    for (const w of norm.split(' ')) if (w && !(w === BREAK && (!tokens.length || tokens[tokens.length - 1] === BREAK))) tokens.push(w);
+    while (tokens.length && tokens[tokens.length - 1] === BREAK) tokens.pop();
+    if (segmentHan) tokens = tokens.flatMap((w) => (RE_HAN.test(w) ? segmentHan(w) : [w]));
     if (!tokens.length) return { foods: [], unmatched: [], without: [] };
-    const { foods, taken, negated } = findFoods(tokens);
+    const { foods, taken, negated } = findFoods(tokens, notNegatorsFor(tokens));
     const without = negated.map((f) => tokens.slice(f.start, f.end).join(' '));
     if (!foods.length) return { foods: [], unmatched: [], without };
     const groups = findQuantities(tokens, taken);
@@ -550,9 +703,9 @@ function createEstimator(db, portions = [], options = {}) {
     const inGroup = new Set();
     for (const g of groups) for (let k = g.start; k < g.end; k++) inGroup.add(k);
     for (const f of foods) if (f.sizeAt !== undefined) inGroup.add(f.sizeAt);
-    const unmatched = tokens.filter((w, k) => w !== BREAK && !taken[k] && !inGroup.has(k) && w.length >= 3
+    const unmatched = tokens.filter((w, k) => w !== BREAK && !taken[k] && !inGroup.has(k) && (RE_HAN.test(w) ? w.length >= 2 : w.length >= 3)
       && numberOf(w) === null && !/^\d/.test(w) && !unitOf(w) && !STOPWORDS.has(w) && !FILLER.has(w) && !NEGATORS.has(w)
-      && !SANDWICH_WORDS.has(w) && !DESCRIPTOR_WORDS.has(w) && !FRIED.has(w) && !HEAPED.has(w) && !isLexicon(w) && !isCommon(w));
+      && !NEG_POST.has(w) && !WEAK_NUMBER_WORDS.has(w) && !SANDWICH_WORDS.has(w) && !DESCRIPTOR_WORDS.has(w) && !FRIED.has(w) && !HEAPED.has(w) && !isLexicon(w) && !isCommon(w));
 
     let kept = foods;
     if (eggEntry !== undefined && foods.some((f) => f.ei === eggEntry)) kept = foods.filter((f) => !omeletteEntries.has(f.ei));
@@ -561,8 +714,10 @@ function createEstimator(db, portions = [], options = {}) {
       let g = toGrams(f.qty, f.ei, f.size);
       // "קפה עם חלב": milk in a coffee or tea, with no amount written, is a dash, not a glass
       if (!f.qty && milkEis.has(f.ei)) {
-        const before = kept.some((o) => o !== f && o.end <= f.start && drinkEis.has(o.ei));
-        const withWord = ['עם', 'with', 'w', 'ועם'].includes(tokens[f.start - 1]) || tokens[f.start].startsWith('ו') === false && /^עם/.test(tokens[f.start - 1] || '');
+        const before = kept.some((o) => o !== f && o.end <= f.start && drinkEis.has(o.ei)) || (WITH_POST.has(tokens[f.end]) && kept.some((o) => o.start >= f.end && drinkEis.has(o.ei)));
+        // (Arabic glues "with the" to the food: "شاي بالحليب")
+        const withWord = WITH_WORDS.has(tokens[f.start - 1]) || (WITH_POST.has(tokens[f.end]) && kept.some((o) => o.start >= f.end && drinkEis.has(o.ei))) || tokens[f.start].startsWith('ו') === false && /^עם/.test(tokens[f.start - 1] || '')
+          || /^بال.{2,}$/u.test(tokens[f.start]);
         if (before && withWord) g = { grams: LEX.milkInDrink.grams, assumed: true, basis: 'estimate' };
       }
       return { entry: db[f.ei], ei: f.ei, fried: f.fried, grams: Math.round(g.grams * 10) / 10, quantityAssumed: g.assumed, basis: g.basis, fuzzy: f.fuzzy, written: f.written, name: tokens.slice(f.start, f.end).join(' ') };

@@ -8,6 +8,8 @@
 // reason. Waivers are allowed on legacy entries only, and a waiver whose rule passes is itself an
 // error (stale), so they cannot pile up. See docs/food-sources.md §10.
 const { tokenize } = require('../../utils/foodText');
+const { nameKey, scriptsIn } = require('../../utils/textFold');
+const { NAME_LANGS, SCRIPT, NAME_SOURCES } = require('./langs');
 
 const NUTRIENTS = ['kcal', 'protein', 'carbs', 'fiber', 'sugars', 'fat', 'satFat', 'sodium', 'alcohol'];
 const CONFIDENCE = ['cross-checked', 'single-source', 'derived', 'label', 'unverified'];
@@ -29,6 +31,39 @@ function atwaterOf(v) {
   const fb = isNum(v.fiber) ? v.fiber : 0;
   const alc = isNum(v.alcohol) ? v.alcohol : 0;
   return 4 * v.protein + 4 * (v.carbs - fb) + 2 * fb + 9 * v.fat + 7 * alc;
+}
+
+// Names in the ten translated languages (docs/food-i18n.md): every non-tail food has, for every language,
+// either at least one name (nameSources.<lang> = "translated") or an explicit declaration that the English
+// name is the name in that language ("same-as-en": brands, loan words) or that the food has no name there
+// ("absent"). A name must be written in the language's script (Latin letters are allowed inside a name in
+// any language: brands), and no name may contain Hebrew letters.
+function languageNameFailures(food) {
+  const out = [];
+  const names = food.names || {};
+  const sources = food.nameSources || {};
+  for (const lang of NAME_LANGS) {
+    const list = names[lang];
+    const src = sources[lang];
+    if (!Array.isArray(list)) { out.push(`names.${lang} is missing`); continue; }
+    if (src !== undefined && !NAME_SOURCES.includes(src)) out.push(`nameSources.${lang} is "${src}"`);
+    if (!list.length) {
+      if (src !== 'same-as-en' && src !== 'absent') out.push(`no ${lang} name, and nameSources.${lang} does not declare same-as-en or absent`);
+      continue;
+    }
+    if (src !== 'translated') out.push(`${lang} names without nameSources.${lang} = "translated" (got "${src}")`);
+    const own = SCRIPT[lang];
+    for (const n of list) {
+      if (typeof n !== 'string' || !n.trim()) { out.push(`${lang}: empty name`); continue; }
+      const used = scriptsIn(n);
+      const foreign = [...used].filter((s) => s !== own && s !== 'Latin');
+      if (foreign.length) out.push(`${lang}: "${n}" uses ${foreign.join('/')} letters`);
+      if (own === 'Latin' && used.size === 0) out.push(`${lang}: "${n}" has no letters`);
+    }
+    if (own !== 'Latin' && !scriptsIn(list[0]).has(own)) out.push(`${lang}: the first name "${list[0]}" has no ${own} letters`);
+    if (new Set(list.map(nameKey)).size !== list.length) out.push(`${lang}: the same name twice`);
+  }
+  return out;
 }
 
 // Rules for one food. Returns [{ rule, message }] (empty = passes).
@@ -54,6 +89,7 @@ function foodFailures(food) {
   const names = food.names || {};
   if (!food.tail && (!names.he || !names.he.length)) add('names', 'no Hebrew name');
   if (!food.tail && (!names.en || !names.en.length)) add('names', 'no English name');
+  if (!food.tail) for (const m of languageNameFailures(food)) add('names', m);
   const calc = atwaterOf(v);
   if (isNum(v.kcal) && calc !== null && !(food.atwaterNote || '').trim()) {
     const diff = Math.abs(v.kcal - calc);
@@ -72,8 +108,14 @@ function globalFailures(foods) {
   for (const f of foods) {
     if (ids.has(f.id)) out.push({ id: f.id, rule: 'id', message: `duplicate id ${f.id}` });
     ids.set(f.id, true);
-    for (const n of [...((f.names || {}).he || []), ...((f.names || {}).en || [])]) {
-      const key = tokenize(n).join(' ');
+    // Hebrew and English: the key is what the free-text reader makes of the name; the other languages: the
+    // folded name (accents, Arabic letter variants, digits). One key = one food, across all languages.
+    const all = [
+      ...((f.names || {}).he || []).map((n) => [n, tokenize(n).join(' ')]),
+      ...((f.names || {}).en || []).map((n) => [n, tokenize(n).join(' ')]),
+      ...NAME_LANGS.flatMap((lang) => ((f.names || {})[lang] || []).map((n) => [n, nameKey(n)])),
+    ];
+    for (const [n, key] of all) {
       if (!key) continue;
       if (names.has(key) && names.get(key) !== f.id) out.push({ id: f.id, rule: 'duplicateName', message: `"${n}" also names ${names.get(key)}` });
       else names.set(key, f.id);
@@ -119,4 +161,4 @@ function compare(values, ref) {
   return { diffPct, fails, pass: fails.length === 0 };
 }
 
-module.exports = { NUTRIENTS, CONFIDENCE, STATES, LIMITS, CHECK, atwaterOf, foodFailures, globalFailures, evaluate, compare };
+module.exports = { NUTRIENTS, CONFIDENCE, STATES, LIMITS, CHECK, atwaterOf, foodFailures, languageNameFailures, globalFailures, evaluate, compare };

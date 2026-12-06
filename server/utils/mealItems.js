@@ -18,6 +18,7 @@
 // An item is `estimated: true` when the food is not in FOOD_DB (no nutrition basis); `quantityGuessed` marks a quantity
 // that was not written in the menu line. The UI marks estimated items with "~".
 const { estimator } = require('./calculations');
+const { mealText, mealParts } = require('./mealText');
 
 const MACROS = ['calories', 'protein', 'carbs', 'fat'];
 
@@ -101,13 +102,20 @@ function parseMealItems(meal) {
 }
 
 // Same meal with `items` attached. Never mutates the input (menu plans are shared).
-function withItems(meal) {
-  return { ...meal, items: parseMealItems(meal) };
+// With `lang` (a UI language tag, task 2h) the meal also carries `text`: the line written from the food names and the
+// amounts in that language (utils/mealText.js), and each item's name gets `text` (its part of the line) and `food`
+// (just the food's name). `he` and `en` are unchanged.
+function withItems(meal, lang = null) {
+  const items = parseMealItems(meal);
+  if (!lang) return { ...meal, items };
+  const parts = mealParts(meal, lang);
+  if (parts.length === items.length) items.forEach((it, i) => { it.name = { ...it.name, text: parts[i].text, food: parts[i].name }; });
+  return { ...meal, items, text: mealText(meal, lang) };
 }
 
-function withItemsForMenu(menu) {
+function withItemsForMenu(menu, lang = null) {
   if (!menu || !Array.isArray(menu.meals)) return menu;
-  return { ...menu, meals: menu.meals.map(withItems) };
+  return { ...menu, meals: menu.meals.map((m) => withItems(m, lang)) };
 }
 
 // Recompute a meal's totals from its items (used when the user edits a meal).

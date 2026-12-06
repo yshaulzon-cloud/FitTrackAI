@@ -2,14 +2,19 @@
 // curated.json and the official source files; never edited by hand). See docs/food-sources.md §10
 // and docs/food-db-report.md.
 //
-//   FOODS    the full records: { id, names: { he, en }, per100g, source, checks, confidence, portions, ... }
+//   FOODS    the full records: { id, names: { he, en, zh, hi, es, fr, ar, bn, pt, ru, ur, id }, nameSources,
+//            enDisplay, per100g, source, checks, confidence, portions, ... }
 //   FOOD_DB  the engine's view (utils/foodText.js, /nutrition/search, menus), with the food id:
-//            { keys: [...Hebrew names, ...English names], cal, p, c, f, fb } per 100 g, in file order
-//            (order matters: more specific foods come before generic ones).
+//            { keys: [...Hebrew names, ...English names], more: [...names in the ten other languages],
+//              cal, p, c, f, fb } per 100 g, in file order (order matters: more specific foods come before
+//            generic ones). `keys` is the Hebrew/English reading (audit scripts, portions, englishNameOf);
+//            the free-text reader indexes keys AND more, so one sentence can be in any language
+//            (docs/food-i18n.md).
 //
 // A food is in FOOD_DB only when kcal, protein, carbs and fat are all published; unknown fibre is 0
 // there (the engine needs a number), while FOODS keeps null.
 const data = require('./foods.json');
+const { NAME_LANGS } = require('./langs');
 
 const FOODS = data.foods;
 const usable = (f) => ['kcal', 'protein', 'carbs', 'fat'].every((k) => typeof f.per100g[k] === 'number')
@@ -17,6 +22,7 @@ const usable = (f) => ['kcal', 'protein', 'carbs', 'fat'].every((k) => typeof f.
 const FOOD_DB = FOODS.filter(usable).map((f) => ({
   id: f.id,
   keys: [...f.names.he, ...f.names.en],
+  more: NAME_LANGS.flatMap((lang) => f.names[lang] || []),
   cal: f.per100g.kcal,
   p: f.per100g.protein,
   c: f.per100g.carbs,
@@ -24,4 +30,4 @@ const FOOD_DB = FOODS.filter(usable).map((f) => ({
   fb: f.per100g.fiber ?? 0,
 }));
 
-module.exports = { FOODS, FOOD_DB, sources: data.sources, conventions: data.conventions };
+module.exports = { FOODS, FOOD_DB, sources: data.sources, conventions: data.conventions, nameTranslation: data.nameTranslation };

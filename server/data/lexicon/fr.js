@@ -1,0 +1,62 @@
+'use strict';
+// French words for the free-text reader (data/lexicon/index.js lists the fields). Written by hand at
+// development time, no translation service; `reviewed: false` until a native speaker has read it
+// (docs/food-i18n.md). Accents are folded and the elision "l'huile", "j'ai" is cut at the apostrophe by the reader.
+module.exports = {
+  lang: 'fr',
+  reviewed: false,
+  verbs: `ai as a avons avez ont eu mangé mange manges mangeons mangent mangeais mangeait manger mangeant bu bois boit buvons boivent boire buvant
+    pris prends prend prenons prennent prendre déjeuné dîné soupé goûté goûte grignoté grignote préparé prépare fait fais fait faisons commandé commande
+    acheté cuisiné terminé suis es est sommes sont étais était allé allée allés vais va`,
+  time: `déjeuner dîner souper goûter matin midi soir soirée nuit après aujourd'hui hier maintenant ensuite puis avant pendant repas collation petit-déjeuner
+    journée jour jours semaine fois`,
+  places: 'maison restaurant travail bureau plage salle gym école rue ville cuisine table dehors',
+  connectors: 'et aussi puis encore',
+  fillers: 'seulement juste environ genre type comme peu près ça',
+  commonWords: 'le la les un une des l d j n s c m t qu je tu il elle nous vous ils elles mon ma mes moi me que très bien mal par pour en sur dans si oui ce cette ces',
+  states: 'frit frits rôtie rôties cuit cuite cuits cuites bouilli bouillie cru crue crus crues sec sèche secs sèches au_four à_la_poêle grillé grillée',
+  descriptors: 'rôtie cuit cuite bouilli bouillie cru crue frais fraîche entier entière complet complète nature maison',
+  fried: 'frit frits',
+  heaped: 'bombée bombé comble',
+  sandwich: 'sandwich sandwiche',
+  stopwords: 'avec au aux de du des en dans sur pour par le la les un une et ou ni sans à',
+  of: 'de du des d',
+  with: 'avec au aux',
+  negators: 'sans pas',
+  notWords: 'pas jamais',
+  negVerbs: `mangé mange mangeons bu bois pris prends déjeuné dîné goûté grignoté commandé préparé fait fais goûte grignote ai mangeais mangeait`,
+  negEnds: 'seulement sauf',
+  alt: 'ou ni',
+  negConnectors: 'et ou ni',
+  weak: 'un une',
+  idioms: ["c'est du gâteau", 'la cerise sur le gâteau', 'pain béni', 'bête comme chou', 'raconter des salades', 'ce n est pas du gâteau'],
+  sizes: `petit:small petite:small petits:small petites:small moyen:medium moyenne:medium grand:large grande:large grands:large grandes:large gros:large
+    grosse:large énorme:huge énormes:huge immense:huge géant:huge géante:huge double:double`,
+  amounts: 'peu:little beaucoup:lot plein:lot énormément:lot quelques:few plusieurs:few',
+  numbers: `deux:2 trois:3 quatre:4 cinq:5 sept:7 huit:8 neuf:9 dix:10 onze:11 douze:12 demi:0.5 demie:0.5 moitié:0.5 quart:0.25 tiers:1/3 paire:2 couple:2 douzaine:12`,
+  numberPairs: 'trois_quarts:0.75 un_quart:0.25 un_demi:0.5 une_demie:0.5 deux_tiers:2/3 une_douzaine:12 une_demi:0.5',
+  andHalfPairs: 'et_demi et_demie',
+  units: {
+    g: 'g gr gramme grammes',
+    kg: 'kg kilo kilos kilogramme kilogrammes',
+    ml: 'ml millilitre millilitres',
+    l: 'l litre litres',
+    tbsp: 'cuillère_à_soupe cuillères_à_soupe cuillerée_à_soupe cuillerées_à_soupe',
+    tsp: 'cuillère_à_café cuillères_à_café cuillerée_à_café cuillerées_à_café',
+    cup: 'tasse tasses verre verres',
+    slice: 'tranche tranches rondelle rondelles',
+    cube: 'cube cubes',
+    handful: 'poignée poignées',
+    scoop: 'boule boules',
+    plate: 'assiette assiettes',
+    bowl: 'bol bols',
+    serving: 'portion portions',
+    can: 'canette canettes boîte boîtes',
+    bottle: 'bouteille bouteilles',
+    bag: 'sachet sachets sac sacs',
+    pack: 'paquet paquets',
+    bite: 'bouchée bouchées',
+    sip: 'gorgée gorgées',
+    piece: 'morceau morceaux pièce pièces unité unités',
+  },
+};

@@ -214,16 +214,22 @@ const r1 = (x) => Math.round(x);
 function computeMeal(m) {
   const texts = m.parts.map(partText);
   const sum = { calories: 0, protein: 0, carbs: 0, fat: 0 };
-  for (const t of texts) {
-    for (const f of estimator.parse(t.he).foods) {
+  // `parts`: the same meal as data — which food, how many grams (or ml) — so the line can be written in any language
+  // from the food names of the database (utils/mealText.js); `he` and `en` stay as they were for the apps that read them
+  const parts = [];
+  m.parts.forEach((part, i) => {
+    const foods = estimator.parse(texts[i].he).foods;
+    for (const f of foods) {
       const k = f.grams / 100;
       sum.calories += f.entry.cal * k; sum.protein += f.entry.p * k; sum.carbs += f.entry.c * k; sum.fat += f.entry.f * k;
     }
-  }
+    parts.push({ id: foods.length ? foods[0].entry.id : null, amount: part[0], unit: part[3] === 'ml' ? 'ml' : 'g' });
+  });
   return {
     type: m.type,
     he: texts.map((t) => t.he).join(' + '),
     en: texts.map((t) => t.en).join(' + '),
+    parts,
     calories: r1(sum.calories), protein: r1(sum.protein), carbs: r1(sum.carbs), fat: r1(sum.fat),
   };
 }

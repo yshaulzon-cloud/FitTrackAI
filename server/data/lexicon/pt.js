@@ -1,0 +1,63 @@
+'use strict';
+// Portuguese words for the free-text reader (data/lexicon/index.js lists the fields). Written by hand at
+// development time, no translation service; `reviewed: false` until a native speaker has read it
+// (docs/food-i18n.md). Brazilian and European forms both; accents and "ã" are folded by the reader.
+// "no" is English "no" (a negator) and Portuguese "em + o" ("no jantar"): see notNegators.
+module.exports = {
+  lang: 'pt',
+  reviewed: false,
+  notNegators: 'no',
+  verbs: `comi comeu comemos comeram comes come como comendo comer bebi bebeu bebemos beberam bebo bebe bebendo beber tomei tomou tomamos tomo toma tomando
+    tomar almocei almoçou almoçamos jantei jantou jantamos lanchei lanchou belisquei beliscou provei provou preparei preparou fiz fez fizemos pedi pediu
+    pedimos comprei cozinhei terminei acabei tenho tem temos tive teve estou está estamos fui foi fomos vou vamos`,
+  time: 'almoço jantar janta lanche manhã tarde noite hoje ontem agora depois antes durante então refeição dia dias semana vez vezes',
+  places: 'casa restaurante trabalho escritório praia academia escola rua cidade cozinha mesa fora',
+  connectors: 'e também além',
+  fillers: 'só somente apenas aproximadamente cerca tipo como uns umas',
+  commonWords: 'o a os as um uma ao aos à do da dos das no na nos nas eu meu minha meus me que muito bem mal por para em sobre se sim mas',
+  states: 'frito assado assada assados assadas cozido cozida cozidos cozidas fervido fervida cru crua crus cruas seco seca secos secas',
+  descriptors: 'assado assada cozido cozida cru crua fresco fresca inteiro inteira integral natural caseiro caseira',
+  fried: 'frito',
+  heaped: 'cheia cheias cheio',
+  sandwich: 'sanduíche sanduiche sandwich',
+  stopwords: 'com de do da dos das em no na nos nas por para a ao aos o os as e ou nem sem',
+  of: 'de do da dos das',
+  with: 'com',
+  negators: 'sem',
+  notWords: 'não nunca jamais',
+  negVerbs: `comi bebi tomei almocei jantei lanchei belisquei provei pedi comemos bebemos tomamos como bebo tomo comer beber tomar comeu bebeu tomou preparei fiz`,
+  negEnds: 'mas só somente exceto apenas',
+  alt: 'ou nem',
+  negConnectors: 'e ou nem',
+  weak: 'um uma',
+  idioms: ['café da manhã', 'pequeno almoço', 'pão pão queijo queijo', 'a cereja do bolo', 'o pão nosso de cada dia', 'é moleza'],
+  sizes: `pequeno:small pequena:small pequenos:small pequenas:small médio:medium média:medium grande:large grandes:large enorme:huge enormes:huge
+    gigante:huge gigantes:huge duplo:double dupla:double`,
+  amounts: 'pouco:little pouca:little poucos:few poucas:few muito:lot muita:lot muitos:lot muitas:lot bastante:lot vários:few várias:few alguns:few algumas:few',
+  numbers: `dois:2 duas:2 três:3 quatro:4 cinco:5 seis:6 sete:7 oito:8 nove:9 dez:10 onze:11 doze:12 meio:0.5 meia:0.5 metade:0.5 quarto:0.25 terço:1/3 par:2 dúzia:12`,
+  numberPairs: 'três_quartos:0.75 um_quarto:0.25 meia_dúzia:6 uma_dúzia:12',
+  andHalfPairs: 'e_meio e_meia',
+  units: {
+    g: 'g gr grama gramas',
+    kg: 'kg quilo quilos quilograma quilogramas',
+    ml: 'ml mililitro mililitros',
+    l: 'l litro litros',
+    tbsp: 'colher_de_sopa colheres_de_sopa',
+    tsp: 'colher_de_chá colheres_de_chá colher_de_café colheres_de_café',
+    cup: 'xícara xícaras chávena chávenas copo copos taça taças',
+    slice: 'fatia fatias rodela rodelas',
+    cube: 'cubo cubos cubinho cubinhos',
+    handful: 'punhado punhados',
+    scoop: 'bola bolas concha scoop',
+    plate: 'prato pratos',
+    bowl: 'tigela tigelas',
+    serving: 'porção porções',
+    can: 'lata latas',
+    bottle: 'garrafa garrafas',
+    bag: 'saco sacos saquinho',
+    pack: 'pacote pacotes caixa caixas embalagem',
+    bite: 'mordida mordidas bocado bocados',
+    sip: 'gole goles',
+    piece: 'peças unidade unidades pedaço pedaços',
+  },
+};

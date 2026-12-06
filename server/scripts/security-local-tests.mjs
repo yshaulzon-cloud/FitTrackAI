@@ -308,6 +308,9 @@ const nosql = [
 rec('input', 'NoSQL operators in login / forgot / reset → 400/401 (never 200 or 500)', nosql.every((r) => r.status === 400 || r.status === 401 || r.status === 429), nosql.map((r) => r.status).join(','));
 const qinj = [
   await call('GET', '/nutrition/search?q[$ne]=x', { token: A.token }),
+  await call('GET', '/nutrition/search?q=a&lang[$ne]=x', { token: A.token }),
+  await call('GET', '/nutrition/search?q=a&lang=..%2F..%2Fetc', { token: A.token }),
+  await call('GET', `/nutrition/search?q=a&lang=${'x'.repeat(40)}`, { token: A.token }),
   await call('GET', '/workout/list?limit[$gt]=1&before[$ne]=1', { token: A.token }),
   await call('GET', '/workout/list?limit=1e9', { token: A.token }),
   await call('GET', '/workout/list?limit=-5', { token: A.token }),
@@ -319,6 +322,8 @@ const qinj = [
 rec('input', 'query-string operators / out-of-range limit, cursor, weeks, excludeId → 400 (never 500)', qinj.every((r) => r.status === 400), qinj.map((r) => r.status).join(','));
 const okList = await call('GET', '/workout/list?limit=50', { token: A.token });
 rec('input', 'limit=50 is accepted (control)', okList.status === 200, String(okList.status));
+const okLang = await call('GET', '/nutrition/search?q=rice&strong=1&lang=es', { token: A.token });
+rec('input', 'search lang=es is accepted and names the result in Spanish (control)', okLang.status === 200 && okLang.json && okLang.json.results && okLang.json.results[0] && okLang.json.results[0].name === 'arroz', String(okLang.status));
 const big = await Promise.all([
   call('POST', '/auth/register', { body: { email: 'a'.repeat(5000) + '@x.com', password: PW } }),
   call('POST', '/auth/register', { body: { email: `big-${Date.now()}@areto.local`, password: 'a1'.repeat(200000) } }),

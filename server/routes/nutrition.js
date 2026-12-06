@@ -127,7 +127,11 @@ router.post('/log', auth, strictBody(['description', 'nutrition']), [
     // `meal` also carries what the engine read (items, quantityAssumed, unmatched) so the
     // app can say "assumed 100 g" / "didn't recognise X". target / remaining / dayType
     // tell the app where the day stands against today's target (null if no target).
-    res.status(201).json({ meal, daily, ...feedbackFor(daily, targets), xp: xpResults });
+    // The id the database gave the new meal (the plain `meal` object above never gets one): the app uses it to
+    // take that exact entry back ("undo", "change amount") right after a one-tap add.
+    const saved = nutritionLog.meals[nutritionLog.meals.length - 1];
+    const mealOut = saved && saved._id ? { ...meal, _id: saved._id } : meal;
+    res.status(201).json({ meal: mealOut, daily, ...feedbackFor(daily, targets), xp: xpResults });
   } catch (error) {
     logError('Nutrition log error:', error);
     res.status(500).json({ message: 'Error saving meal', messageHe: 'שגיאה בשמירת הארוחה' });
@@ -263,18 +267,34 @@ router.get('/history', auth, async (req, res) => {
 // type list. Values are per 100 g exactly as stored. `serving` is the weight of one
 // natural portion (an egg, a pita, a glass of milk) when the portions table knows it,
 // else null — the app starts its quantity picker there (100 g when null) and works
-// out the numbers for the chosen weight itself.
+// out the numbers for the chosen weight itself. `units` = grams of the household measures the
+// portions table knows for the food ({ unit, slice, tbsp, tsp, cup }) or null.
+//   &strong=1  only strong matches (never "inside another word"), curated foods first; empty when none
+//   &limit=N   1-20, default 8
+//   &lang=xx   the app's UI language tag (he, en, en-US, en-GB, en-AU, zh, hi, es, fr, ar, bn, pt, ru, ur, id): the
+//              name of each result comes back in that language (English when the food has none). The search itself
+//              always covers the names of ALL languages. Validated, used for this request only, never stored or logged.
+// All are optional: apps installed before them call it without and get the older list.
 router.get(
   '/search',
   auth,
-  [query('q').isString().trim().isLength({ min: 1, max: 60 })],
+  [
+    query('q').isString().trim().isLength({ min: 1, max: 60 }),
+    query('limit').optional().isInt({ min: 1, max: 20 }),
+    query('strong').optional().isIn(['0', '1']),
+    // a language tag: "es", "zh", "en-GB". A well-formed tag we do not know is English (resolveLang); anything else is a 400
+    query('lang').optional().isString().trim().matches(/^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/),
+  ],
   async (req, res) => {
     if (fail(req, res)) return;
     const q = (req.query.q || '').toString().trim();
     if (!q) return res.json({ results: [] });
+    const limit = req.query.limit ? Number(req.query.limit) : 8;
+    const strong = req.query.strong === '1';
+    const lang = req.query.lang ? String(req.query.lang).trim() : null;
     // utils/foodSearch.js: curated foods and the whole catalog, exact > starts-with > word-start > inside,
     // common and Israeli foods first. Each result also says its source and how sure the value is.
-    const results = searchFoods(q, { foodDb: FOOD_DB, portionOf: estimator.portionOf, limit: 8 });
+    const results = searchFoods(q, { foodDb: FOOD_DB, portionOf: estimator.portionOf, limit, strong, lang });
     res.json({ results });
   },
 );
@@ -306,7 +326,11 @@ router.get('/day-type', auth, async (req, res) => {
   }
 });
 
-router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, max: 1000000 })], async (req, res) => {
+// the app's UI language tag: the meals of a menu come back with their line written in that language (utils/mealText.js)
+const langQuery = query('lang').optional().isString().trim().matches(/^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/);
+const langOf = (req) => (req.query.lang ? String(req.query.lang).trim() : null);
+
+router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, max: 1000000 }), langQuery], async (req, res) => {
   if (fail(req, res)) return;
   try {
     const user = await User.findById(req.userId);
@@ -330,7 +354,7 @@ router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, m
     // gap to it and notices when it stops applying (new day, new target).
     res.json({
       menu: {
-        ...withItemsForMenu(menu),
+        ...withItemsForMenu(menu, langOf(req)),
         target: { calories: t.today.calories, protein: t.today.protein, carbs: t.today.carbs, fat: t.today.fat },
       },
       calorieTarget: t.today.calories,
@@ -345,7 +369,8 @@ router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, m
 });
 
 // GET /nutrition/weekly-menu - Get a suggested 7-day menu based on calorie target
-router.get('/weekly-menu', auth, async (req, res) => {
+router.get('/weekly-menu', auth, [langQuery], async (req, res) => {
+  if (fail(req, res)) return;
   try {
     const user = await User.findById(req.userId);
     if (!user?.profile || !user.onboardingComplete) {
@@ -374,7 +399,7 @@ router.get('/weekly-menu', auth, async (req, res) => {
       dayType: { type: w.dayType.type, deltaPct: w.dayType.deltaPct },
     }));
     res.json({
-      days: days.map((d, i) => ({ ...withItemsForMenu(d), dayTarget: dayTargets[i] })),
+      days: days.map((d, i) => ({ ...withItemsForMenu(d, langOf(req)), dayTarget: dayTargets[i] })),
       calorieTarget: week[0].today.calories,
       baseCalorieTarget: week[0].base.calories,
       proteinTarget: week[0].today.protein,
@@ -390,6 +415,7 @@ router.get('/weekly-menu', auth, async (req, res) => {
 router.get('/swap-meal', auth, [
   query(['type', 'excludeText']).optional().isString(),
   query(['calories', 'dayTotal', 'target']).optional().isNumeric(),
+  langQuery,
 ], async (req, res) => {
   if (fail(req, res)) return;
   try {
@@ -419,7 +445,7 @@ router.get('/swap-meal', auth, [
       return res.status(404).json({ message: 'No alternative meal found' });
     }
 
-    res.json({ meal: withItems(meal) });
+    res.json({ meal: withItems(meal, langOf(req)) });
   } catch (error) {
     logError('Swap meal error:', error);
     res.status(500).json({ message: 'Error swapping meal' });
