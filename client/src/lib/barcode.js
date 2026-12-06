@@ -1,34 +1,7 @@
-// Barcode scan + Open Food Facts product lookup.
-// On web, scanBarcode() returns null. lookupBarcode() works on both platforms.
-
-function isNative() {
-  try {
-    return typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.() === true;
-  } catch { return false; }
-}
-
-export async function scanBarcode() {
-  if (!isNative()) return null;
-  const { BarcodeScanner } = await import('@capacitor-mlkit/barcode-scanning');
-
-  // MLKit ships its module separately on Android; install if missing.
-  const moduleAvailable = await BarcodeScanner.isGoogleBarcodeScannerModuleAvailable()
-    .catch(() => ({ available: true }));
-  if (moduleAvailable && moduleAvailable.available === false) {
-    await BarcodeScanner.installGoogleBarcodeScannerModule().catch(() => {});
-  }
-
-  const perm = await BarcodeScanner.requestPermissions();
-  if (perm.camera !== 'granted' && perm.camera !== 'limited') {
-    throw new Error('Camera permission denied');
-  }
-
-  const { barcodes } = await BarcodeScanner.scan({
-    formats: ['EAN_13', 'EAN_8', 'UPC_A', 'UPC_E', 'CODE_128', 'CODE_39'],
-  });
-  if (!barcodes || barcodes.length === 0) return null;
-  return barcodes[0].rawValue || barcodes[0].displayValue || null;
-}
+// Open Food Facts product lookup. No screen imports this file (see docs/food-sources.md).
+// The camera scan half (scanBarcode, over @capacitor-mlkit/barcode-scanning) was removed in 1.5.1: it was
+// never wired to a screen, and the plugin's native libraries made Google Play warn about missing native
+// debug symbols. Bringing a scanner back means re-adding a plugin and a CAMERA entry in the privacy texts.
 
 // Open Food Facts — free, no key. Returns the localized product name.
 export async function lookupBarcode(code, lang = 'he') {

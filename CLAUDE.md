@@ -107,7 +107,7 @@ Express API, CommonJS modules. MongoDB via Mongoose.
 
 Capacitor shell wrapping `client/dist/`. Release signing uses `client/android/key.properties` (gitignored — see `key.properties.example`). SDK compiled against the version in `client/android/variables.gradle`.
 
-Capacitor plugins in use: `SplashScreen`, `StatusBar`, `App` (back-button handler), `LocalNotifications`, `@capacitor-mlkit/barcode-scanning`, `@codetrix-studio/capacitor-google-auth`.
+Capacitor plugins in use: `SplashScreen`, `StatusBar`, `App` (back-button handler), `LocalNotifications`, `Share`, `@codetrix-studio/capacitor-google-auth`. (The ML Kit barcode scanner was removed in 1.5.1: nothing used it, and its native libraries made Play warn about missing native debug symbols; the app now ships no native code of its own.)
 
 Local notifications are scheduled via `client/src/lib/notifications.js` — no-ops on web, active on Android.
 
