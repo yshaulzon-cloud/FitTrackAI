@@ -7,6 +7,8 @@
 // and PROGRAM (profile response). The client never recomputes program state
 // (block / week / deload); it only lays out the numbers the server sent.
 
+import { fmtDate } from './format.mjs';
+
 // Same as server/utils/strength.js EPLEY_MAX_REPS (D4): e1RM is only computed for
 // sets of up to 12 reps; above that the server sends e1rm: null.
 export const EPLEY_MAX_REPS = 12;
@@ -255,20 +257,21 @@ export function validMilestones(list) {
     .sort((a, b) => ms(a.date) - ms(b.date));
 }
 
-// "d/m" in the device's local time (weekStart is the user's local Sunday 00:00).
-export function shortDate(iso) {
+// A short day/month in the device's local time (weekStart is the user's local Sunday 00:00), in the
+// order of the language in use: "29/11" (day first) or "11/29" (en-US).
+export function shortDate(iso, locale) {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '';
-  return `${d.getDate()}/${d.getMonth() + 1}`;
+  return fmtDate(d, { day: 'numeric', month: 'numeric' }, locale);
 }
 
-// "5 בדצמ׳" / "Dec 5" (with the year when it is not the current one).
-export function longDate(iso, isHe, now = new Date()) {
+// "5 בדצמ׳" / "Dec 5" / "5 дек." (with the year when it is not the current one), in the language in use.
+export function longDate(iso, now = new Date(), locale) {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '';
   const o = { day: 'numeric', month: 'short' };
   if (d.getFullYear() !== new Date(now).getFullYear()) o.year = 'numeric';
-  return d.toLocaleDateString(isHe ? 'he-IL' : 'en-US', o);
+  return fmtDate(d, o, locale);
 }
 
 // Kilograms for display: one decimal only when needed.

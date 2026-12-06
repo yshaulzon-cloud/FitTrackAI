@@ -1,10 +1,11 @@
 import { useState, useEffect, Component } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import { useLang, readSavedLang } from './context/LanguageContext';
+import { useLang, getEffectiveLang } from './context/LanguageContext';
 import Login from './pages/Login';
 import OnboardingFlow from './pages/OnboardingFlow';
 import Dashboard from './pages/Dashboard';
+import { handleBack } from './lib/backStack.mjs';
 
 const INTRO_FLAG = 'areto:intro-seen';
 
@@ -21,7 +22,7 @@ class ErrorBoundary extends Component {
   componentDidCatch(err) { console.error('App error:', err); }
   render() {
     if (this.state.hasError) {
-      const isHe = readSavedLang() !== 'en';
+      const isHe = getEffectiveLang() === 'he';
       return (
         <div style={{ padding: '2rem', textAlign: 'center', fontFamily: 'Heebo, sans-serif' }}>
           <p style={{ fontSize: 16, color: '#e2e8f0' }}>
@@ -51,6 +52,9 @@ function SplashScreen({ onDone }) {
   }, [onDone]);
 
   const tagline = lang === 'he' ? 'תזונה · אימונים · תוצאות' : 'Nutrition · Training · Results';
+  // Wide letter-spacing and capitals are a Latin / Cyrillic look: they would break the joined letters of
+  // Arabic and Urdu and mean nothing in Chinese, Hindi or Bengali.
+  const spacedCaps = ['en', 'es', 'fr', 'pt', 'id', 'ru'].includes(lang);
 
   return (
     <div style={{
@@ -113,8 +117,8 @@ function SplashScreen({ onDone }) {
         position: 'relative',
         fontSize: 14,
         color: '#7e879d',
-        letterSpacing: lang === 'he' ? '0.04em' : '0.18em',
-        textTransform: lang === 'he' ? 'none' : 'uppercase',
+        letterSpacing: spacedCaps ? '0.18em' : (lang === 'he' ? '0.04em' : 'normal'),
+        textTransform: spacedCaps ? 'uppercase' : 'none',
         fontWeight: 600,
       }}>
         {tagline}
@@ -221,6 +225,10 @@ export default function App() {
         await SplashScreen.hide().catch(() => {});
 
         backHandler = await NativeApp.addListener('backButton', ({ canGoBack }) => {
+          // First the app's own layers: an open sheet / dialog, a Settings sub-screen, the previous
+          // tab (lib/backStack.mjs). Only when none of them has anything to step back from does the
+          // button do what it always did: leave the app (or go back a page on the login screens).
+          if (handleBack()) return;
           if (canGoBack) window.history.back();
           else NativeApp.exitApp();
         });

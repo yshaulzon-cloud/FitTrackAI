@@ -1,0 +1,4 @@
+{
+  "nutritionTracker.splittingGProteinPerMeal": "Splitting ~{proteinPerMeal}g protein per meal across {v1} meals (every {v2}h) maximises muscle protein synthesis.",
+  "t.fiber": "Fibre"
+}

@@ -148,3 +148,46 @@
 .ad-next__what { flex: none; max-width: 55%; text-align: end; font-weight: 600; color: var(--text-2); }
 .ad-next__row--increase .ad-next__what,
 .ad-next__row--harder .ad-next__what { color: var(--accent); }
+
+/* ── Progress against the previous workout (live set tags + summary lines) ──
+   Up = accent; flat / down are deliberately calm: a lower number is information, not a failure. */
+.ws-pct {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ws-pct--up { color: var(--accent); background: var(--accent-glow); }
+.ws-pct--flat,
+.ws-pct--down { color: var(--text-3); background: color-mix(in srgb, var(--text-3) 12%, transparent); }
+
+.ws-live__progress {
+  margin-top: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.ws-live__progress--up { color: var(--accent); }
+.ws-live__progress--flat,
+.ws-live__progress--down { color: var(--text-3); }
+
+/* Finish screen: the one-line comparison with the previous workout, under the three stats */
+.ws-done__progress {
+  margin-top: 12px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.5;
+}
+.ws-done__progress--up { color: var(--accent); background: var(--accent-glow); }
+.ws-done__progress--flat,
+.ws-done__progress--down,
+.ws-done__progress--first {
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--text-3) 10%, transparent);
+}

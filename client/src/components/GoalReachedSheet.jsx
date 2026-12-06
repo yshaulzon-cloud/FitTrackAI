@@ -1,11 +1,14 @@
 import { useState, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackHandler } from '../lib/useBackStack';
 import { goalSheetContent, isSuggestionOff, setSuggestionOff } from '../lib/goalSuggestion.mjs';
+import { useLang } from '../context/LanguageContext';
 
 // Bottom sheet shown when the user tries to train past the workout goal: from
 // "Extra workout", and when the server refuses a save with weeklyLimitReached.
 // Wording and rules live in lib/goalSuggestion.mjs.
 export default function GoalReachedSheet({ done, goal, known = true, loggedToday, saveFailed, userId, isHe, onClose, onOpenSettings }) {
+  const { isRtl } = useLang();
   // Read once, when the sheet opens: ticking the box does not change the open
   // sheet, so it can still be unticked before closing.
   const [suggestionOff] = useState(() => isSuggestionOff(userId));
@@ -23,6 +26,8 @@ export default function GoalReachedSheet({ done, goal, known = true, loggedToday
   leaveRef.current = leave;
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // Phone back is one more way out: same as Escape.
+  useBackHandler(true, () => { leaveRef.current(closeRef.current); });
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -45,7 +50,7 @@ export default function GoalReachedSheet({ done, goal, known = true, loggedToday
         aria-modal="true"
         aria-labelledby={`${checkboxId}-title`}
         tabIndex={-1}
-        dir={isHe ? 'rtl' : 'ltr'}
+        dir={isRtl ? 'rtl' : 'ltr'}
         style={{
           position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 10061, maxWidth: 520, margin: '0 auto',
           maxHeight: '90vh', overflowY: 'auto', outline: 'none',

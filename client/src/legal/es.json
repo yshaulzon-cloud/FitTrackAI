@@ -1,0 +1,112 @@
+{
+  "lang": "es",
+  "status": "draft",
+  "translation": { "kind": "translated", "by": "Claude (Anthropic) at development time, no translation service in the app", "date": "2026-12-06", "reviewed": false, "legalReview": false, "from": "the English texts of LegalModal.jsx, privacy.html and delete-account.html (December 2026)" },
+  "ui": {
+    "banner": "Borrador de traducción, pendiente de revisión legal y humana. El texto vinculante es el inglés.",
+    "notice": "El texto vinculante de este documento es el inglés. Aún no hay una traducción aprobada.",
+    "showDraft": "Ver el borrador de la traducción",
+    "showEnglish": "Ver el texto en inglés (vinculante)",
+    "tldrLabel": "En breve",
+    "footer": "Areto · Nutrición. Entrenamiento. Resultados."
+  },
+  "privacy": {
+    "title": "Política de privacidad",
+    "updated": "Última actualización: diciembre de 2026",
+    "tldr": [
+      "Recopilamos datos de perfil y de actividad (nutrición, entrenamientos, sueño)",
+      "No vendemos tus datos; sin anuncios y sin IA. Los proveedores de infraestructura solo reciben lo necesario para que la app funcione",
+      "Puedes eliminar tu cuenta en cualquier momento: todos los datos se borran de nuestro servidor"
+    ],
+    "sections": [
+      { "h": "1. Qué datos recopilamos", "p": ["Para crear un plan personalizado, recopilamos:"], "list": [
+        "Cuenta: correo electrónico y contraseña (con hash bcrypt).",
+        "Perfil: nombre, edad, género, estatura, peso, % de grasa corporal (opcional), ciudad (opcional), zona horaria, nivel de experiencia.",
+        "Objetivos: objetivo de entrenamiento y número de entrenamientos por semana.",
+        "Registros de actividad: comidas que registras, entrenamientos, registros de sueño, medidas corporales y pesajes con fecha (se guardan cuando actualizas tu peso a un valor nuevo).",
+        "Metadatos básicos de uso: fechas de inicio de sesión y acciones dentro de la app."
+      ] },
+      { "h": "2. Cómo los usamos", "p": ["Tus datos se usan solo para:"], "list": [
+        "Calcular objetivos de calorías, macros y previsiones de peso personalizados para ti.",
+        "Generar un plan de entrenamiento y un menú diario recomendado.",
+        "Mostrar tu progreso a lo largo del tiempo, incluido el cambio de peso en el resumen de cada bloque de entrenamiento.",
+        "Autenticarte y mantener tus datos seguros."
+      ] },
+      { "h": "3. Estimación de comidas", "p": ["El registro de comidas se hace con una base de datos de alimentos local almacenada en el servidor. Cada comida que introduces se identifica y se calcula con los valores de esa base de datos. No se envían consultas a ningún servicio externo de IA para estimar la nutrición."] },
+      { "h": "4. Almacenamiento y seguridad", "p": [
+        "Los datos se almacenan en MongoDB Atlas con conexiones cifradas. Las contraseñas nunca se guardan en texto plano, solo como hash. El acceso al servidor está controlado con JWT.",
+        "Por seguridad y para evitar abusos, nuestro proveedor de alojamiento (Render) conserva durante un tiempo limitado un registro técnico de acciones de la cuenta, como iniciar sesión, cambiar la contraseña, exportar datos y eliminar la cuenta. Contiene un identificador interno de usuario, una dirección IP abreviada y una etiqueta codificada en lugar de tu correo electrónico, sin contraseñas y sin ningún dato de tus entrenamientos, nutrición o cuerpo. Las entradas existentes permanecen hasta que termine ese plazo, incluso después de eliminar la cuenta."
+      ] },
+      { "h": "5. Servicios de terceros", "p": ["No vendemos tus datos y la app no tiene anuncios, analítica ni informes de fallos de terceros. Los servicios externos con los que interactuamos son:"], "list": [
+        "MongoDB Atlas: almacenamiento de tus datos en la nube.",
+        "Render: alojamiento del servidor de la app.",
+        "Wangus: alojamiento del sitio web y de los archivos estáticos.",
+        "Resend: envía los códigos para restablecer la contraseña (recibe tu correo electrónico y el código).",
+        "Google Sign-In: solo si decides iniciar sesión con Google (recibimos tu correo y tu nombre).",
+        "Google Fonts: carga de fuentes (Google recibe la dirección IP del dispositivo)."
+      ] },
+      { "h": "6. Tus derechos", "p": ["En cualquier momento puedes:"], "list": [
+        "Editar tu perfil desde Ajustes.",
+        "Restablecer tu historial de actividad con «Restablecer todos los datos».",
+        "Eliminar tu cuenta de forma permanente con «Eliminar cuenta»: es irreversible y borra todos los datos."
+      ] },
+      { "h": "7. Cookies y almacenamiento local", "p": ["Usamos el localStorage del navegador para guardar tu token de autenticación y tus preferencias (idioma, tema, notificaciones). No usamos cookies de seguimiento."] },
+      { "h": "8. Edad mínima", "p": ["El servicio está dirigido a personas de 13 años o más. No recopilamos a sabiendas datos de menores de 13 años."] },
+      { "h": "9. Cambios en esta política", "p": ["Actualizaremos este documento si cambia algo importante. La fecha de «última actualización» aparece al principio."] },
+      { "h": "10. Contacto", "p": ["¿Preguntas sobre privacidad? Escríbenos a bodysync11@gmail.com."] }
+    ]
+  },
+  "terms": {
+    "title": "Términos de servicio",
+    "updated": "Última actualización: mayo de 2026",
+    "tldr": [
+      "Areto es una herramienta de fitness, no asesoramiento médico",
+      "Consulta a un profesional antes de hacer cambios importantes en tu entrenamiento o dieta",
+      "Prohibido atacar, vulnerar o recopilar datos de otros usuarios"
+    ],
+    "sections": [
+      { "h": "1. Aceptación", "p": ["Al usar Areto, aceptas estos términos. Si no estás de acuerdo, no uses el servicio."] },
+      { "h": "2. El servicio", "p": ["Areto es una app personal de seguimiento de fitness que calcula objetivos de nutrición y entrenamiento a partir de los datos que proporcionas. El servicio se ofrece «tal cual»."] },
+      { "h": "3. No es asesoramiento médico", "p": ["Los planes, recomendaciones y cálculos de la app son solo ilustrativos y de orientación personal. No constituyen asesoramiento médico, nutricional ni de medicina deportiva. Consulta a un médico, dietista o entrenador cualificado antes de hacer cambios importantes en tu entrenamiento o dieta."] },
+      { "h": "4. Tu cuenta", "p": ["Eres responsable de la exactitud de los datos que introduces (estatura, peso, edad, objetivos, etc.). Los cálculos de calorías y macros dependen de esos datos: si no son exactos, los objetivos tampoco lo serán. Eres responsable de mantener segura tu contraseña."] },
+      { "h": "5. Uso aceptable", "p": ["Areto es de uso personal. No puedes:"], "list": [
+        "Intentar eludir, atacar o vulnerar nuestros servidores.",
+        "Crear cuentas falsas de forma masiva.",
+        "Recopilar datos de otros usuarios.",
+        "Hacer scraping comercial del contenido."
+      ] },
+      { "h": "6. Estimaciones nutricionales", "p": ["Los valores nutricionales de las comidas se calculan con una base de datos de alimentos local. Son estimaciones, no mediciones exactas: tómalas como aproximaciones, no como mediciones de laboratorio."] },
+      { "h": "7. Cambios e interrupción del servicio", "p": ["Podemos actualizar o modificar las funciones en cualquier momento. Si dejamos de ofrecer el servicio, te avisaremos y te permitiremos descargar tus datos."] },
+      { "h": "8. Limitación de responsabilidad", "p": ["Areto, sus fundadores y colaboradores no son responsables de ningún daño directo o indirecto derivado del uso del servicio, incluidos los cambios en tu estado físico o de salud basados en las recomendaciones de la app."] },
+      { "h": "9. Terminación", "p": ["Puedes eliminar tu cuenta en cualquier momento desde Ajustes. Podemos suspender las cuentas que infrinjan estos términos."] },
+      { "h": "10. Ley aplicable", "p": ["Estos términos se rigen por las leyes del Estado de Israel. Los tribunales competentes de Tel Aviv tienen jurisdicción exclusiva."] }
+    ]
+  },
+  "deleteAccount": {
+    "title": "Eliminar la cuenta y los datos",
+    "updated": "Última actualización: diciembre de 2026",
+    "intro": "Esta página explica cómo eliminar tu cuenta de Areto y todos los datos asociados. Puedes hacerlo directamente en la app o escribiéndonos por correo electrónico.",
+    "sections": [
+      { "h": "Eliminar desde la app", "p": ["Para eliminar tu cuenta de forma permanente:"], "steps": [
+        "Abre la app e inicia sesión en tu cuenta.",
+        "Ve a <strong>Ajustes</strong> → la categoría <strong>Privacidad y datos</strong>.",
+        "Desplázate hasta la zona <strong>Eliminar cuenta</strong> y pulsa <strong>«Eliminar cuenta»</strong>.",
+        "Escribe <code>DELETE</code> en el cuadro de confirmación y pulsa <strong>«Eliminar definitivamente»</strong>.",
+        "Tu cuenta y todos los datos se eliminan de inmediato del servidor y se cierra tu sesión."
+      ] },
+      { "h": "Eliminar por correo electrónico", "p": ["Si no puedes acceder a la app, envía una solicitud de eliminación a bodysync11@gmail.com desde la dirección de correo registrada en tu cuenta. Tramitaremos la solicitud en un plazo máximo de 30 días."] },
+      { "h": "Borrar los datos sin eliminar la cuenta", "p": ["Si solo quieres borrar tu historial de actividad (nutrición, entrenamientos, sueño y medidas) y conservar tu cuenta, ve a <strong>Ajustes</strong> → <strong>Privacidad y datos</strong> → <strong>«Restablecer todos los datos»</strong>. Esto elimina todo el historial del servidor, pero mantiene tu cuenta activa."] },
+      { "h": "Qué datos se eliminan", "p": ["Al eliminar tu cuenta se borra de forma permanente del servidor todo lo siguiente:"], "list": [
+        "Datos de la cuenta (correo electrónico, contraseña con hash) y perfil personal (nombre, edad, género, estatura, peso).",
+        "Todos los registros de nutrición y comidas.",
+        "Todos los entrenamientos y su historial.",
+        "Registros de sueño y medidas corporales.",
+        "Datos de progresión, puntos de experiencia (XP) y logros."
+      ] },
+      { "h": "Periodo de conservación", "p": [
+        "La eliminación desde la app es inmediata: después no se conserva ninguna copia de tus datos. Las solicitudes por correo se tramitan en un plazo de 30 días. La acción es irreversible.",
+        "Sin embargo, un registro técnico de seguridad (tipo de acción, identificador interno y dirección IP abreviada, sin el contenido de tus datos) se conserva durante un tiempo limitado tras la eliminación para evitar abusos."
+      ] }
+    ]
+  }
+}

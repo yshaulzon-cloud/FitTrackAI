@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
+import { fmtDate } from '../lib/format.mjs';
 
 const goalLabels = { bulk: 'עלייה במסה', cut: 'חיטוב', maintain: 'שמירה', recomp: 'Recomp' };
 const goalLabelsEn = { bulk: 'Bulk', cut: 'Cut', maintain: 'Maintain', recomp: 'Recomp' };
@@ -149,7 +150,7 @@ export default function AdminPanel({ api }) {
                   )}
                 </div>
                 <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  {t.joinDate}: {new Date(u.createdAt).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US')}
+                  {t.joinDate}: {fmtDate(u.createdAt)}
                 </span>
               </div>
 
@@ -193,7 +194,7 @@ export default function AdminPanel({ api }) {
                 </span>
                 <span style={{ color: 'var(--text-muted)' }}>
                   {t.lastWorkoutDate}: {u.lastWorkout
-                    ? new Date(u.lastWorkout).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US')
+                    ? fmtDate(u.lastWorkout)
                     : t.noWorkoutsYet}
                 </span>
               </div>

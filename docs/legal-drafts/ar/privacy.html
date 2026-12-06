@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Areto · سياسة الخصوصية (draft)</title>
+<style>
+  :root { --bg:#0a0e1a; --surface:#121826; --border:#243044; --t1:#f1f5f9; --t2:#cbd5e1; --t3:#94a3b8; --accent:#2dd4bf; --danger:#ef4444; --warn:#f59e0b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--t2); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans SC', sans-serif; line-height:1.7; font-size:16px; }
+  .wrap { max-width:760px; margin:0 auto; padding:40px 22px 80px; }
+  .brand { font-size:28px; font-weight:800; letter-spacing:-0.02em; color:var(--t1); }
+  h1 { font-size:24px; margin:18px 0 4px; color:var(--t1); }
+  .updated { font-size:13px; color:var(--t3); }
+  .draft { margin:20px 0; padding:14px 16px; border-radius:10px; background:rgba(245,158,11,.10); border:1px solid rgba(245,158,11,.35); color:var(--t1); font-size:14px; }
+  .box { padding:16px 18px; margin:22px 0; border-radius:12px; background:rgba(45,212,191,.08); border:1px solid rgba(45,212,191,.22); color:var(--t1); }
+  .box b { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin-bottom:8px; }
+  .box ul { margin:0; padding-inline-start:20px; }
+  h2 { font-size:18px; color:var(--t1); margin:30px 0 8px; }
+  p { margin:0 0 10px; }
+  ul, ol { padding-inline-start:22px; margin:6px 0 0; }
+  li { margin-bottom:6px; }
+  ol li { color:var(--t1); margin-bottom:10px; }
+  code { background:rgba(239,68,68,.12); color:var(--danger); padding:2px 8px; border-radius:6px; font-weight:700; letter-spacing:.05em; }
+  footer { margin-top:48px; padding-top:20px; border-top:1px solid var(--border); font-size:13px; color:var(--t3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="brand">Areto</div>
+<h1>سياسة الخصوصية</h1>
+<div class="updated">آخر تحديث: ديسمبر 2026</div>
+<div class="draft" role="note">مسودة ترجمة بانتظار المراجعة القانونية والبشرية. النص الملزم هو النص الإنجليزي.<br /><small dir="ltr" style="display:block;margin-top:6px;color:var(--t3)">Draft translation pending legal and human review. The English text is the binding one. Not published.</small></div>
+<aside class="box"><b>باختصار</b><ul><li>نجمع بيانات الملف الشخصي والنشاط (التغذية، التمارين، النوم)</li><li>لا نبيع بياناتك؛ لا إعلانات ولا ذكاء اصطناعي. يتلقى مزوّدو البنية التحتية فقط ما يلزم لتشغيل التطبيق</li><li>يمكنك حذف حسابك في أي وقت — تُحذف جميع البيانات من خادمنا</li></ul></aside>
+<section><h2>1. ما الذي نجمعه</h2><p>لإعداد خطة مخصّصة لك، نجمع ما يلي:</p><ul><li>الحساب: البريد الإلكتروني وكلمة المرور (مخزّنة بعد تشفيرها بالتجزئة bcrypt).</li><li>الملف الشخصي: الاسم، العمر، الجنس، الطول، الوزن، نسبة الدهون في الجسم (اختياري)، المدينة (اختياري)، المنطقة الزمنية، مستوى الخبرة.</li><li>الأهداف: هدف التدريب وعدد التمارين في الأسبوع.</li><li>سجلات النشاط: الوجبات التي تسجّلها، التمارين، سجلات النوم، قياسات الجسم، وعمليات الوزن المؤرّخة (تُحفظ عند تحديث وزنك إلى قيمة جديدة).</li><li>بيانات الاستخدام الأساسية: أوقات تسجيل الدخول والإجراءات داخل التطبيق.</li></ul></section>
+<section><h2>2. كيف نستخدمها</h2><p>تُستخدم بياناتك فقط من أجل:</p><ul><li>حساب أهداف السعرات والعناصر الغذائية الكبرى وتوقعات الوزن المخصّصة لك.</li><li>إنشاء خطة تمارين وقائمة طعام يومية مقترحة.</li><li>عرض تقدّمك عبر الزمن، بما في ذلك تغيّر وزنك في ملخّص كل كتلة تدريبية.</li><li>التحقق من هويتك والحفاظ على أمان بياناتك.</li></ul></section>
+<section><h2>3. تقدير قيم الوجبات</h2><p>يتم تسجيل الوجبات اعتمادًا على قاعدة بيانات أغذية محلية مخزّنة على الخادم. تُطابَق كل وجبة تُدخلها وتُحسب بالقيم الموجودة في تلك القاعدة. لا تُرسل أي استعلامات إلى خدمة ذكاء اصطناعي خارجية لتقدير القيم الغذائية.</p></section>
+<section><h2>4. التخزين والأمان</h2><p>تُخزَّن البيانات في MongoDB Atlas عبر اتصالات مشفّرة. لا تُحفظ كلمات المرور أبدًا كنص صريح، بل في صورة تجزئة فقط. يخضع الوصول إلى الخادم للتحقق عبر JWT.</p><p>لأغراض الأمان ومنع إساءة الاستخدام، يُحتفظ لمدة محدودة لدى مزوّد الاستضافة (Render) بسجل تقني لإجراءات الحساب مثل تسجيل الدخول وتغيير كلمة المرور وتصدير البيانات وحذف الحساب. يحتوي السجل على معرّف داخلي للمستخدم وعنوان IP مختصر ووسم مشفّر بدلًا من بريدك الإلكتروني، دون كلمات مرور ودون أي بيانات عن تمارينك أو تغذيتك أو جسمك. تبقى السجلات الموجودة إلى حين انتهاء هذه المدة، حتى بعد حذف الحساب.</p></section>
+<section><h2>5. خدمات الأطراف الثالثة</h2><p>لا نبيع بياناتك، ولا يحتوي التطبيق على إعلانات أو تحليلات أو تقارير أعطال من أطراف ثالثة. الخدمات الخارجية التي نتعامل معها هي:</p><ul><li>MongoDB Atlas — تخزين بياناتك سحابيًا.</li><li>Render — استضافة خادم التطبيق.</li><li>Wangus — استضافة الموقع الإلكتروني والملفات الثابتة.</li><li>Resend — إرسال رموز إعادة تعيين كلمة المرور (تتلقى بريدك الإلكتروني والرمز).</li><li>Google Sign-In — فقط إذا اخترت تسجيل الدخول عبر Google (نتلقى بريدك الإلكتروني واسمك).</li><li>Google Fonts — تحميل الخطوط (تتلقى Google عنوان IP الخاص بالجهاز).</li></ul></section>
+<section><h2>6. حقوقك</h2><p>يمكنك في أي وقت:</p><ul><li>تعديل ملفك الشخصي من خلال الإعدادات.</li><li>إعادة تعيين سجل نشاطك عبر «إعادة تعيين كل البيانات».</li><li>حذف حسابك نهائيًا عبر «حذف الحساب» — لا يمكن التراجع عن ذلك، وتُحذف جميع البيانات.</li></ul></section>
+<section><h2>7. ملفات تعريف الارتباط والتخزين المحلي</h2><p>نستخدم localStorage في المتصفح لحفظ رمز المصادقة الخاص بك وتفضيلاتك (اللغة، السمة، الإشعارات). لا نستخدم ملفات تعريف ارتباط للتتبع.</p></section>
+<section><h2>8. الحد الأدنى للعمر</h2><p>الخدمة موجّهة للمستخدمين الذين يبلغون 13 عامًا فأكثر. لا نجمع عن علم بيانات من هم دون 13 عامًا.</p></section>
+<section><h2>9. التغييرات على هذه السياسة</h2><p>سنحدّث هذه الوثيقة إذا تغيّر أي أمر جوهري. يظهر تاريخ «آخر تحديث» في أعلاها.</p></section>
+<section><h2>10. التواصل</h2><p>هل لديك أسئلة عن الخصوصية؟ راسلنا على bodysync11@gmail.com.</p></section>
+<footer>Areto · تغذية. تمرين. نتائج.</footer>
+</div>
+</body>
+</html>

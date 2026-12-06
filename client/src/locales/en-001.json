@@ -1,0 +1,6 @@
+{
+  "nutritionTracker.splittingGProteinPerMeal": "Splitting ~{proteinPerMeal}g protein per meal across {v1} meals (every {v2}h) maximises muscle protein synthesis.",
+  "t.fiber": "Fibre",
+  "workoutPlan.yourLongTermProgramStarts": "Your long-term programme starts on {v1}. Until then, train as usual.",
+  "workoutPlan.yourLongTermProgramStarts2": "Your long-term programme starts with your first workout."
+}

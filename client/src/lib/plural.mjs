@@ -1,27 +1,13 @@
-// Singular / plural for day counts. "1 ימים" / "1 days" read as bugs.
-// Hebrew: 1 → "יום", anything else (including 0 and 2) → "ימים".
-// English: 1 → "day", anything else → "days".
+// Day counts and streak phrases. The words live in the catalogs as plural entries (`plural.*` in src/locales/*.json):
+// each language lists the forms its own rules need (one / few / many / other…), picked by Intl.PluralRules from
+// `count`, so "1 ימים" / "1 days" / "5 день" never appear. `tr` is the translator from useLang().
+//
+//   daysWord(5, tr)          "days"            / "ימים"
+//   daysLabel(1, tr)         "1 day"           / "1 יום"
+//   streakHeadline(5, tr)    "5-day streak"    / "רצף של 5 ימים"      (headline form)
+//   streakChip(5, tr)        "5-day streak"    / "5 ימים ברצף"        (chip form)
 
-export function daysWord(n, isHe) {
-  const one = Number(n) === 1;
-  return isHe ? (one ? 'יום' : 'ימים') : (one ? 'day' : 'days');
-}
-
-// "5 ימים" / "1 יום" / "5 days" / "1 day"
-export function daysLabel(n, isHe) {
-  return `${n} ${daysWord(n, isHe)}`;
-}
-
-// Streak phrases used on chips and aria-labels.
-//   he: "רצף של יום" / "רצף של 5 ימים"      (headline form)
-//   he (short): "יום ברצף" / "5 ימים ברצף"   (chip form)
-//   en: "1-day streak" / "5-day streak"
-export function streakHeadline(n, isHe) {
-  if (!isHe) return `${n}-day streak`;
-  return Number(n) === 1 ? 'רצף של יום' : `רצף של ${n} ימים`;
-}
-
-export function streakChip(n, isHe) {
-  if (!isHe) return `${n}-day streak`;
-  return `${n} ${daysWord(n, true)} ברצף`;
-}
+export const daysWord = (n, tr) => tr('plural.daysWord', { count: Number(n) });
+export const daysLabel = (n, tr) => tr('plural.daysCount', { count: Number(n) });
+export const streakHeadline = (n, tr) => tr('plural.streakHeadline', { count: Number(n) });
+export const streakChip = (n, tr) => tr('plural.streakChip', { count: Number(n) });

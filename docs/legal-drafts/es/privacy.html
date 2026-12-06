@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Areto · Política de privacidad (draft)</title>
+<style>
+  :root { --bg:#0a0e1a; --surface:#121826; --border:#243044; --t1:#f1f5f9; --t2:#cbd5e1; --t3:#94a3b8; --accent:#2dd4bf; --danger:#ef4444; --warn:#f59e0b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--t2); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans SC', sans-serif; line-height:1.7; font-size:16px; }
+  .wrap { max-width:760px; margin:0 auto; padding:40px 22px 80px; }
+  .brand { font-size:28px; font-weight:800; letter-spacing:-0.02em; color:var(--t1); }
+  h1 { font-size:24px; margin:18px 0 4px; color:var(--t1); }
+  .updated { font-size:13px; color:var(--t3); }
+  .draft { margin:20px 0; padding:14px 16px; border-radius:10px; background:rgba(245,158,11,.10); border:1px solid rgba(245,158,11,.35); color:var(--t1); font-size:14px; }
+  .box { padding:16px 18px; margin:22px 0; border-radius:12px; background:rgba(45,212,191,.08); border:1px solid rgba(45,212,191,.22); color:var(--t1); }
+  .box b { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin-bottom:8px; }
+  .box ul { margin:0; padding-inline-start:20px; }
+  h2 { font-size:18px; color:var(--t1); margin:30px 0 8px; }
+  p { margin:0 0 10px; }
+  ul, ol { padding-inline-start:22px; margin:6px 0 0; }
+  li { margin-bottom:6px; }
+  ol li { color:var(--t1); margin-bottom:10px; }
+  code { background:rgba(239,68,68,.12); color:var(--danger); padding:2px 8px; border-radius:6px; font-weight:700; letter-spacing:.05em; }
+  footer { margin-top:48px; padding-top:20px; border-top:1px solid var(--border); font-size:13px; color:var(--t3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="brand">Areto</div>
+<h1>Política de privacidad</h1>
+<div class="updated">Última actualización: diciembre de 2026</div>
+<div class="draft" role="note">Borrador de traducción, pendiente de revisión legal y humana. El texto vinculante es el inglés.<br /><small dir="ltr" style="display:block;margin-top:6px;color:var(--t3)">Draft translation pending legal and human review. The English text is the binding one. Not published.</small></div>
+<aside class="box"><b>En breve</b><ul><li>Recopilamos datos de perfil y de actividad (nutrición, entrenamientos, sueño)</li><li>No vendemos tus datos; sin anuncios y sin IA. Los proveedores de infraestructura solo reciben lo necesario para que la app funcione</li><li>Puedes eliminar tu cuenta en cualquier momento: todos los datos se borran de nuestro servidor</li></ul></aside>
+<section><h2>1. Qué datos recopilamos</h2><p>Para crear un plan personalizado, recopilamos:</p><ul><li>Cuenta: correo electrónico y contraseña (con hash bcrypt).</li><li>Perfil: nombre, edad, género, estatura, peso, % de grasa corporal (opcional), ciudad (opcional), zona horaria, nivel de experiencia.</li><li>Objetivos: objetivo de entrenamiento y número de entrenamientos por semana.</li><li>Registros de actividad: comidas que registras, entrenamientos, registros de sueño, medidas corporales y pesajes con fecha (se guardan cuando actualizas tu peso a un valor nuevo).</li><li>Metadatos básicos de uso: fechas de inicio de sesión y acciones dentro de la app.</li></ul></section>
+<section><h2>2. Cómo los usamos</h2><p>Tus datos se usan solo para:</p><ul><li>Calcular objetivos de calorías, macros y previsiones de peso personalizados para ti.</li><li>Generar un plan de entrenamiento y un menú diario recomendado.</li><li>Mostrar tu progreso a lo largo del tiempo, incluido el cambio de peso en el resumen de cada bloque de entrenamiento.</li><li>Autenticarte y mantener tus datos seguros.</li></ul></section>
+<section><h2>3. Estimación de comidas</h2><p>El registro de comidas se hace con una base de datos de alimentos local almacenada en el servidor. Cada comida que introduces se identifica y se calcula con los valores de esa base de datos. No se envían consultas a ningún servicio externo de IA para estimar la nutrición.</p></section>
+<section><h2>4. Almacenamiento y seguridad</h2><p>Los datos se almacenan en MongoDB Atlas con conexiones cifradas. Las contraseñas nunca se guardan en texto plano, solo como hash. El acceso al servidor está controlado con JWT.</p><p>Por seguridad y para evitar abusos, nuestro proveedor de alojamiento (Render) conserva durante un tiempo limitado un registro técnico de acciones de la cuenta, como iniciar sesión, cambiar la contraseña, exportar datos y eliminar la cuenta. Contiene un identificador interno de usuario, una dirección IP abreviada y una etiqueta codificada en lugar de tu correo electrónico, sin contraseñas y sin ningún dato de tus entrenamientos, nutrición o cuerpo. Las entradas existentes permanecen hasta que termine ese plazo, incluso después de eliminar la cuenta.</p></section>
+<section><h2>5. Servicios de terceros</h2><p>No vendemos tus datos y la app no tiene anuncios, analítica ni informes de fallos de terceros. Los servicios externos con los que interactuamos son:</p><ul><li>MongoDB Atlas: almacenamiento de tus datos en la nube.</li><li>Render: alojamiento del servidor de la app.</li><li>Wangus: alojamiento del sitio web y de los archivos estáticos.</li><li>Resend: envía los códigos para restablecer la contraseña (recibe tu correo electrónico y el código).</li><li>Google Sign-In: solo si decides iniciar sesión con Google (recibimos tu correo y tu nombre).</li><li>Google Fonts: carga de fuentes (Google recibe la dirección IP del dispositivo).</li></ul></section>
+<section><h2>6. Tus derechos</h2><p>En cualquier momento puedes:</p><ul><li>Editar tu perfil desde Ajustes.</li><li>Restablecer tu historial de actividad con «Restablecer todos los datos».</li><li>Eliminar tu cuenta de forma permanente con «Eliminar cuenta»: es irreversible y borra todos los datos.</li></ul></section>
+<section><h2>7. Cookies y almacenamiento local</h2><p>Usamos el localStorage del navegador para guardar tu token de autenticación y tus preferencias (idioma, tema, notificaciones). No usamos cookies de seguimiento.</p></section>
+<section><h2>8. Edad mínima</h2><p>El servicio está dirigido a personas de 13 años o más. No recopilamos a sabiendas datos de menores de 13 años.</p></section>
+<section><h2>9. Cambios en esta política</h2><p>Actualizaremos este documento si cambia algo importante. La fecha de «última actualización» aparece al principio.</p></section>
+<section><h2>10. Contacto</h2><p>¿Preguntas sobre privacidad? Escríbenos a bodysync11@gmail.com.</p></section>
+<footer>Areto · Nutrición. Entrenamiento. Resultados.</footer>
+</div>
+</body>
+</html>

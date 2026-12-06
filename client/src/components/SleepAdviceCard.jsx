@@ -24,7 +24,7 @@ const linkBtn = {
 // (approve / skip); 'note' is one quiet line; anything else renders nothing.
 // `adaptOff` = the user switched workout suggestions off, so there is no load to ease.
 export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = false, compact = false }) {
-  const { lang } = useLang();
+  const { lang, tr } = useLang();
   const isHe = lang === 'he';
   if (!advice || advice.level === 'none') return null;
   const text = isHe ? advice.he : advice.en;
@@ -44,7 +44,7 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
   return (
     <div
       role="group"
-      aria-label={isHe ? 'המלצה לפי השינה' : 'Sleep-based suggestion'}
+      aria-label={tr('sleepAdviceCard.sleepBasedSuggestion')}
       style={{
         marginTop: compact ? 0 : 14, padding: compact ? '12px 14px' : '14px 16px', borderRadius: 16,
         background: 'rgba(143,138,247,.08)', border: '1px solid rgba(143,138,247,.28)',
@@ -53,7 +53,7 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
         <MoonIcon />
         <span style={{ fontSize: 13, fontWeight: 800, color: '#8F8AF7' }}>
-          {isHe ? 'המלצה לפי השינה שלך' : 'Based on your sleep'}
+          {tr('sleepAdviceCard.basedOnYourSleep')}
         </span>
       </div>
 
@@ -62,10 +62,10 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
           <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-2)' }}>{text}</div>
           <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
             <button type="button" style={btn(true)} onClick={() => onChoose('accepted')}>
-              {isHe ? 'אשר' : 'Approve'}
+              {tr('sleepAdviceCard.approve')}
             </button>
             <button type="button" style={btn(false)} onClick={() => onChoose('skipped')}>
-              {isHe ? 'דלג' : 'Skip'}
+              {tr('common.skip')}
             </button>
           </div>
         </>
@@ -75,11 +75,11 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
         <>
           <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-2)' }}>
             {adaptOff
-              ? (isHe ? 'אושר. הצעות המשקל כבויות בהגדרות, ולכן אין מה להקל. אפשר להתחיל קל יותר לפי התחושה.' : 'Approved. Weight suggestions are switched off in Settings, so there is nothing to lower. Start lighter by feel if you like.')
-              : (isHe ? 'אושר. הצעות המשקל באימון יהיו צעד אחד קלות יותר מהרגיל. שום משקל לא משתנה בלי שתלחץ עליו.' : 'Approved. Weight suggestions in your workout will be one step lighter than usual. No weight changes until you tap it.')}
+              ? (tr('sleepAdviceCard.approvedWeightSuggestionsAreSwitched'))
+              : (tr('sleepAdviceCard.approvedWeightSuggestionsInYour'))}
           </div>
           <div style={{ marginTop: 8 }}>
-            <button type="button" style={linkBtn} onClick={() => onChoose(null)}>{isHe ? 'בטל' : 'Undo'}</button>
+            <button type="button" style={linkBtn} onClick={() => onChoose(null)}>{tr('common.undo')}</button>
           </div>
         </>
       )}
@@ -87,10 +87,10 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
       {skipped && (
         <>
           <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--text-3)' }}>
-            {isHe ? 'דילגת על ההמלצה. התוכנית נשארת כפי שהיא.' : 'Skipped. Your plan stays as it is.'}
+            {tr('sleepAdviceCard.skippedYourPlanStaysAs')}
           </div>
           <div style={{ marginTop: 8 }}>
-            <button type="button" style={linkBtn} onClick={() => onChoose(null)}>{isHe ? 'חזור להמלצה' : 'Show it again'}</button>
+            <button type="button" style={linkBtn} onClick={() => onChoose(null)}>{tr('sleepAdviceCard.showItAgain')}</button>
           </div>
         </>
       )}

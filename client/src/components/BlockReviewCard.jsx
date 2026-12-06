@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import LevelUpgradeSheet, { levelName } from './LevelUpgradeSheet';
+import { useUnits } from '../context/UnitsContext';
 import { weeklyAverage, weeklyTargetText, formatSignedKg } from '../lib/bodyWeightReview.mjs';
 import '../styles/program-plan.css';
+import { useLang } from '../context/LanguageContext';
 
 // Task 10: "Block N summary". Contract C12:
 //   <BlockReviewCard review={REVIEW} upgrade={PROGRAM.upgrade} isHe
@@ -29,15 +31,13 @@ const signed = (n, digits = 1) => {
 // nextBlock.changes codes (server/utils/blockReview.js NEXT_BLOCK_CHANGES) → a
 // line. 'deloadPlanned' is not worded here: the light-week line below is
 // derived from nextBlock.deloadPlanned itself. Unknown codes are skipped.
-function changeLine(code, nb, isHe) {
+function changeLine(code, nb, tr) {
   switch (code) {
     case 'baseVolume': // D3
-      return isHe
-        ? 'הסטים חוזרים לבסיס, ומשבוע 3 נוסף סט לתרגיל הראשון של כל שריר'
-        : 'Sets go back to base, and from week 3 the first exercise of each muscle gets one more set';
+      return tr('blockReviewCard.setsBackToBase');
     case 'levelUp': // task 9: from the next block
       return nb?.experience
-        ? (isHe ? `התוכנית מותאמת לרמת ${levelName(nb.experience, true)}` : `The plan is set for the ${levelName(nb.experience, false)} level`)
+        ? tr('blockReviewCard.planSetForLevel', { level: levelName(nb.experience, tr) })
         : null;
     default:
       return null;
@@ -45,19 +45,21 @@ function changeLine(code, nb, isHe) {
 }
 
 export default function BlockReviewCard({ review, upgrade, isHe, onDismiss, onUpgradeAccept, onUpgradeLater, onUpdateBody, compact = false }) {
+  const { tr } = useLang();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dismissing, setDismissing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const u = useUnits();
   if (!review) return null;
 
-  const kg = isHe ? 'ק״ג' : 'kg';
   const done = review.workoutsDone || 0;
   const planned = review.workoutsPlanned || 0;
   const pct = isNum(review.adherencePct) ? Math.round(review.adherencePct) : (planned ? Math.round((done / planned) * 100) : 0);
   const lifts = (review.mainLifts || []).slice(0, 3).filter((l) => isNum(l?.startE1rm) && isNum(l?.endE1rm));
   const bw = review.bodyWeight;
   const weekAvg = weeklyAverage(bw);
-  const targetText = weeklyTargetText(bw?.weeklyTarget);
+  const rate = u.bodyWeightRate;
+  const targetText = weeklyTargetText(bw?.weeklyTarget, rate.scale);
   const nb = review.nextBlock;
   const showUpgrade = !!(upgrade?.show && upgrade?.to && onUpgradeAccept);
 
@@ -71,50 +73,48 @@ export default function BlockReviewCard({ review, upgrade, isHe, onDismiss, onUp
   const nextLines = [];
   if (nb) {
     if (isNum(nb.blockLength)) {
-      nextLines.push(isHe
-        ? `בלוק ${nb.blockIndex ?? (review.blockIndex + 1)}: ${nb.blockLength} שבועות`
-        : `Block ${nb.blockIndex ?? (review.blockIndex + 1)}: ${nb.blockLength} weeks`);
+      nextLines.push(tr('blockReviewCard.blockWeeks', { v1: nb.blockIndex ?? (review.blockIndex + 1), blockLength: nb.blockLength }));
     }
     if (typeof nb.deloadPlanned === 'boolean') {
       nextLines.push(nb.deloadPlanned
-        ? (isHe ? 'בסוף הבלוק מתוכנן שבוע קל להתאוששות (R5)' : 'A planned light week for recovery at the end of the block (R5)')
-        : (isHe ? 'שבוע קל רק אם ההתקדמות נעצרת' : 'A light week only if progress stalls'));
+        ? (tr('blockReviewCard.aPlannedLightWeekFor'))
+        : (tr('blockReviewCard.aLightWeekOnlyIf')));
     }
     for (const code of nb.changes || []) {
-      const line = changeLine(code, nb, isHe);
+      const line = changeLine(code, nb, tr);
       if (line && !nextLines.includes(line)) nextLines.push(line);
     }
   }
 
   return (
-    <section className={'pp-review' + (compact ? ' pp-review--compact' : '')} aria-label={isHe ? `סיכום בלוק ${review.blockIndex}` : `Block ${review.blockIndex} summary`}>
+    <section className={'pp-review' + (compact ? ' pp-review--compact' : '')} aria-label={tr('blockReviewCard.blockSummary', { blockIndex: review.blockIndex })}>
       <div className="pp-review-head">
         <div>
-          <h2 className="pp-review-title">{isHe ? `סיכום בלוק ${review.blockIndex}` : `Block ${review.blockIndex} summary`}</h2>
+          <h2 className="pp-review-title">{tr('blockReviewCard.blockSummary', { blockIndex: review.blockIndex })}</h2>
           {isNum(review.weeks) && (
-            <div className="pp-review-sub">{isHe ? `${review.weeks} שבועות אימון` : `${review.weeks} training weeks`}</div>
+            <div className="pp-review-sub">{tr('blockReviewCard.trainingWeeks', { weeks: review.weeks })}</div>
           )}
         </div>
         {onDismiss && (
-          <button type="button" className="pp-x" onClick={dismiss} disabled={dismissing} aria-label={isHe ? 'סגור את הסיכום' : 'Close the summary'}>×</button>
+          <button type="button" className="pp-x" onClick={dismiss} disabled={dismissing} aria-label={tr('blockReviewCard.closeTheSummary')}>×</button>
         )}
       </div>
 
       <div className="pp-stats">
         <div className="pp-stat">
           <div className="pp-stat-val" dir="ltr">{done}/{planned}</div>
-          <div className="pp-stat-label">{isHe ? `אימונים (${pct}%)` : `workouts (${pct}%)`}</div>
+          <div className="pp-stat-label">{tr('blockReviewCard.workouts', { pct })}</div>
           <div className="pp-bar" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} /></div>
         </div>
         <div className="pp-stat">
           <div className="pp-stat-val">{review.weightIncreases || 0}</div>
-          <div className="pp-stat-label">{isHe ? 'תרגילים שעלו במשקל' : 'exercises went up in weight'}</div>
+          <div className="pp-stat-label">{tr('blockReviewCard.exercisesWentUpInWeight')}</div>
         </div>
       </div>
 
       {lifts.length > 0 && (
         <div className="pp-section">
-          <div className="pp-section-title">{isHe ? 'כוח מוערך (1RM) בתרגילים המרכזיים' : 'Estimated 1RM, main lifts'}</div>
+          <div className="pp-section-title">{tr('blockReviewCard.estimatedRmMainLifts')}</div>
           <div className="pp-rows">
             {lifts.map((l) => {
               const ch = isNum(l.changePct) ? l.changePct : (l.startE1rm ? ((l.endE1rm - l.startE1rm) / l.startE1rm) * 100 : 0);
@@ -122,7 +122,7 @@ export default function BlockReviewCard({ review, upgrade, isHe, onDismiss, onUp
               return (
                 <div key={l.name} className="pp-row">
                   <span className="pp-row-name">{isHe ? hebrewPart(l.name) : englishPart(l.name)}</span>
-                  <span className="pp-row-val" dir="ltr">{round1(l.startE1rm)} → {round1(l.endE1rm)} {kg}</span>
+                  <span className="pp-row-val" dir="ltr">{u.lift(round1(l.startE1rm), { withUnit: false })} → {u.lift(round1(l.endE1rm))}</span>
                   <span className={cls} dir="ltr">{signed(ch)}%</span>
                 </div>
               );
@@ -133,22 +133,22 @@ export default function BlockReviewCard({ review, upgrade, isHe, onDismiss, onUp
 
       {bw && isNum(bw.start) && isNum(bw.end) && (
         <div className="pp-section">
-          <div className="pp-section-title">{isHe ? 'משקל גוף' : 'Body weight'}</div>
+          <div className="pp-section-title">{tr('common.bodyWeight')}</div>
           <div className="pp-rows">
             <div className="pp-row">
-              <span className="pp-row-name">{isHe ? 'שקילה ראשונה ואחרונה' : 'First and last weigh-in'}</span>
-              <span className="pp-row-val" dir="ltr">{round1(bw.start)} → {round1(bw.end)} {kg}</span>
+              <span className="pp-row-name">{tr('blockReviewCard.firstAndLastWeighIn')}</span>
+              <span className="pp-row-val" dir="ltr">{u.bodyWeight(bw.start)} → {u.bodyWeight(bw.end)}</span>
             </div>
             {weekAvg != null && (
               <div className="pp-row">
-                <span className="pp-row-name">{isHe ? 'בממוצע לשבוע' : 'Average per week'}</span>
-                <span className="pp-row-val" dir="ltr">{formatSignedKg(weekAvg)} {kg}</span>
+                <span className="pp-row-name">{tr('blockReviewCard.averagePerWeek')}</span>
+                <span className="pp-row-val" dir="ltr">{formatSignedKg(weekAvg, rate.scale)} {rate.label}</span>
               </div>
             )}
             {weekAvg != null && targetText && (
               <div className="pp-row">
-                <span className="pp-row-name">{isHe ? 'הטווח לשבוע לפי המטרה' : 'Weekly range for your goal'}</span>
-                <span className="pp-row-val" dir="ltr">{targetText} {kg}</span>
+                <span className="pp-row-name">{tr('blockReviewCard.weeklyRangeForYourGoal')}</span>
+                <span className="pp-row-val" dir="ltr">{targetText} {rate.label}</span>
               </div>
             )}
           </div>
@@ -157,7 +157,7 @@ export default function BlockReviewCard({ review, upgrade, isHe, onDismiss, onUp
 
       {nextLines.length > 0 && (
         <div className="pp-section">
-          <div className="pp-section-title">{isHe ? 'בבלוק הבא' : 'Next block'}</div>
+          <div className="pp-section-title">{tr('blockReviewCard.nextBlock')}</div>
           <ul className="pp-list">
             {nextLines.map((line) => <li key={line}>{line}</li>)}
           </ul>
@@ -166,32 +166,30 @@ export default function BlockReviewCard({ review, upgrade, isHe, onDismiss, onUp
 
       {showUpgrade && (
         <div className="pp-offer">
-          <span className="pp-note-title">{isHe ? 'נראה שאתה מוכן לרמה הבאה' : 'You may be ready for the next level'}</span>
-          {isHe
-            ? `אפשר לעבור לתוכנית של רמת ${levelName(upgrade.to, true)}. לפני שמחליטים, אפשר לראות בדיוק מה ישתנה.`
-            : `You can move to the ${levelName(upgrade.to, false)} plan. Before deciding, see exactly what changes.`}
+          <span className="pp-note-title">{tr('blockReviewCard.youMayBeReadyFor')}</span>
+          {tr('blockReviewCard.youCanMoveToThe', { level: levelName(upgrade.to, tr) })}
           <div className="pp-note-actions">
             <button type="button" className="pp-btn pp-btn--violet" onClick={() => setSheetOpen(true)}>
-              {isHe ? 'מה ישתנה?' : 'What changes?'}
+              {tr('blockReviewCard.whatChanges')}
             </button>
           </div>
         </div>
       )}
 
       {failed && (
-        <div role="alert" className="pp-error">{isHe ? 'לא הצלחנו לסגור. אפשר לנסות שוב.' : "Couldn't close it. Try again."}</div>
+        <div role="alert" className="pp-error">{tr('blockReviewCard.couldnTCloseItTry')}</div>
       )}
 
       {(onUpdateBody || onDismiss) && (
         <div className="pp-review-actions">
           {onUpdateBody && (
             <button type="button" className="pp-btn pp-btn--block" onClick={onUpdateBody}>
-              {isHe ? 'עדכן משקל ומדידות' : 'Update weight & measurements'}
+              {tr('blockReviewCard.updateWeightMeasurements')}
             </button>
           )}
           {onDismiss && (
             <button type="button" className="pp-btn pp-btn--ghost pp-btn--block" onClick={dismiss} disabled={dismissing}>
-              {dismissing ? '…' : (isHe ? 'הבנתי' : 'Got it')}
+              {dismissing ? '…' : (tr('common.gotIt'))}
             </button>
           )}
         </div>

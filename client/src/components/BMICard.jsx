@@ -1,7 +1,10 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
+import { fmtNumber } from '../lib/format.mjs';
+import { useUnits } from '../context/UnitsContext';
 import { daysLabel } from '../lib/plural.mjs';
 import { historyTargetFor } from '../lib/dayTarget.mjs';
+import { useBackHandler } from '../lib/useBackStack';
 
 // Small line-icon set matching the app's nav-icon style (see StIc in
 // Dashboard.jsx / ObIcon in OnboardingFlow.jsx) — used in place of the
@@ -57,6 +60,8 @@ function bmiToWeight(bmi, heightCm) {
 // user is right now. Reads `initialWeightDelta` from /progression/status —
 // that field is set on first stat calculation and never goes back up.
 function JourneyChart({ startWeight, currentWeight, targetWeight, isHe }) {
+  const { tr } = useLang();
+  const u = useUnits();
   // Layout: current pin labeled ABOVE the track, start/target labeled BELOW.
   // This guarantees the three labels never sit at the same y-coordinate
   // even when the user is right at the starting line.
@@ -109,29 +114,29 @@ function JourneyChart({ startWeight, currentWeight, targetWeight, isHe }) {
       {/* ── Start cap (label + value BELOW the track) ── */}
       <circle cx={xStart} cy={TRACK_Y} r="9" fill="var(--bg-0)" stroke="#8F8AF7" strokeWidth="2.5" />
       <text x={xStart} y={TRACK_Y + 28} textAnchor="middle" fontFamily="Heebo" fontSize="11" fontWeight="700" fill="#93A0B4" letterSpacing="0.06em">
-        {isHe ? 'התחלה' : 'START'}
+        {tr('bMICard.start')}
       </text>
       <text x={xStart} y={TRACK_Y + 46} textAnchor="middle" fontFamily="Heebo" fontSize="14" fontWeight="800" fill="var(--text-1)">
-        {startWeight} {isHe ? 'ק״ג' : 'kg'}
+        {u.bodyWeight(startWeight)}
       </text>
       {/* If the user is at the start, mark the start cap with an "אתה כאן" pill BELOW the value */}
       {overlapsStart && (
         <text x={xStart} y={TRACK_Y + 64} textAnchor="middle" fontFamily="Heebo" fontSize="10" fontWeight="700" fill="var(--accent)" letterSpacing="0.08em">
-          {isHe ? '· אתה כאן ·' : '· You are here ·'}
+          {tr('bMICard.youAreHere')}
         </text>
       )}
 
       {/* ── Target cap (label + value BELOW the track) ── */}
       <circle cx={xTarget} cy={TRACK_Y} r="9" fill="var(--bg-0)" stroke="#22c55e" strokeWidth="2.5" />
       <text x={xTarget} y={TRACK_Y + 28} textAnchor="middle" fontFamily="Heebo" fontSize="11" fontWeight="700" fill="#22c55e" letterSpacing="0.06em">
-        {isHe ? 'יעד' : 'TARGET'}
+        {tr('bMICard.target')}
       </text>
       <text x={xTarget} y={TRACK_Y + 46} textAnchor="middle" fontFamily="Heebo" fontSize="14" fontWeight="800" fill="var(--success)">
-        {targetWeight} {isHe ? 'ק״ג' : 'kg'}
+        {u.bodyWeight(targetWeight)}
       </text>
       {overlapsTarget && (
         <text x={xTarget} y={TRACK_Y + 64} textAnchor="middle" fontFamily="Heebo" fontSize="10" fontWeight="700" fill="var(--accent)" letterSpacing="0.08em">
-          {isHe ? '· הגעת ·' : '· You made it ·'}
+          {tr('bMICard.youMadeIt')}
         </text>
       )}
 
@@ -142,19 +147,17 @@ function JourneyChart({ startWeight, currentWeight, targetWeight, isHe }) {
           <circle r="10" fill="var(--bg-0)" stroke="#2FE3C2" strokeWidth="3" />
           <circle r="3"  fill="#2FE3C2" />
           <text y={-30} textAnchor="middle" fontFamily="Heebo" fontSize="11" fontWeight="700" fill="var(--accent)" letterSpacing="0.06em">
-            {isHe ? 'אתה כאן' : 'You are here'}
+            {tr('bMICard.youAreHere2')}
           </text>
           <text y={-14} textAnchor="middle" fontFamily="Heebo" fontSize="14" fontWeight="800" fill="var(--accent)">
-            {currentWeight} {isHe ? 'ק״ג' : 'kg'}
+            {u.bodyWeight(currentWeight)}
           </text>
         </g>
       )}
 
       {/* Bottom legend with stats — sits at the very bottom */}
       <text x={W / 2} y={H - 8} textAnchor="middle" fontFamily="Assistant" fontSize="12" fill="#93A0B4">
-        {isHe
-          ? `עברת ${covered.toFixed(1)} ק״ג · נשארו ${remaining.toFixed(1)} ק״ג · ${pct}% הושלם`
-          : `${covered.toFixed(1)} kg covered · ${remaining.toFixed(1)} kg to go · ${pct}% complete`}
+        {tr('bMICard.coveredToGoComplete', { v1: u.bodyWeightDiff(covered), v2: u.bodyWeightDiff(remaining), pct })}
       </text>
     </svg>
   );
@@ -165,6 +168,8 @@ function JourneyChart({ startWeight, currentWeight, targetWeight, isHe }) {
 // the middle. Labels sit beside their markers so nothing overlaps even on
 // narrow phones.
 function JourneyChartVertical({ startWeight, currentWeight, targetWeight, isHe }) {
+  const { tr } = useLang();
+  const u = useUnits();
   // All labels use text-anchor="middle" centered on a fixed column so SVG
   // bidi reordering (RTL Hebrew + emoji) can never push text over the
   // markers. Track is centred; start/target labels stack above/below their
@@ -174,7 +179,6 @@ function JourneyChartVertical({ startWeight, currentWeight, targetWeight, isHe }
   const TRACK_X = W / 2;
   const PIN_LABEL_X = TRACK_X + 80; // side column for the current-pin label
   const innerH = H - PAD_T - PAD_B;
-  const kg = isHe ? 'ק״ג' : 'kg';
 
   const total = Math.abs(targetWeight - startWeight) || 0.01;
   const covered = Math.max(0, Math.min(total, Math.abs(currentWeight - startWeight)));
@@ -212,28 +216,28 @@ function JourneyChartVertical({ startWeight, currentWeight, targetWeight, isHe }
       {/* Target cap — labels ABOVE the circle, centred */}
       {overlapsTarget && (
         <text x={TRACK_X} y={yTarget - 68} textAnchor="middle" fontFamily="Heebo" fontSize="11" fontWeight="700" fill="var(--accent)" letterSpacing="0.06em">
-          {isHe ? '· הגעת ·' : '· You made it ·'}
+          {tr('bMICard.youMadeIt')}
         </text>
       )}
       <text x={TRACK_X} y={yTarget - 42} textAnchor="middle" fontFamily="Heebo" fontSize="12" fontWeight="700" fill="#22c55e" letterSpacing="0.04em">
-        {isHe ? 'יעד' : 'TARGET'}
+        {tr('bMICard.target')}
       </text>
       <text x={TRACK_X} y={yTarget - 20} textAnchor="middle" fontFamily="Heebo" fontSize="16" fontWeight="800" fill="var(--success)">
-        {targetWeight} {kg}
+        {u.bodyWeight(targetWeight)}
       </text>
       <circle cx={TRACK_X} cy={yTarget} r="10" fill="var(--bg-0)" stroke="#22c55e" strokeWidth="2.5" />
 
       {/* Start cap — labels BELOW the circle, centred */}
       <circle cx={TRACK_X} cy={yStart} r="10" fill="var(--bg-0)" stroke="#8F8AF7" strokeWidth="2.5" />
       <text x={TRACK_X} y={yStart + 32} textAnchor="middle" fontFamily="Heebo" fontSize="12" fontWeight="700" fill="#8F8AF7" letterSpacing="0.04em">
-        {isHe ? 'התחלה' : 'START'}
+        {tr('bMICard.start')}
       </text>
       <text x={TRACK_X} y={yStart + 54} textAnchor="middle" fontFamily="Heebo" fontSize="16" fontWeight="800" fill="var(--text-1)">
-        {startWeight} {kg}
+        {u.bodyWeight(startWeight)}
       </text>
       {overlapsStart && (
         <text x={TRACK_X} y={yStart + 76} textAnchor="middle" fontFamily="Heebo" fontSize="11" fontWeight="700" fill="var(--accent)" letterSpacing="0.06em">
-          {isHe ? '· אתה כאן ·' : '· You are here ·'}
+          {tr('bMICard.youAreHere')}
         </text>
       )}
 
@@ -244,10 +248,10 @@ function JourneyChartVertical({ startWeight, currentWeight, targetWeight, isHe }
           <circle r="10" fill="var(--bg-0)" stroke="#2FE3C2" strokeWidth="3" />
           <circle r="3"  fill="#2FE3C2" />
           <text x={PIN_LABEL_X - TRACK_X} y={-3} textAnchor="middle" fontFamily="Heebo" fontSize="11" fontWeight="700" fill="var(--accent)" letterSpacing="0.04em">
-            {isHe ? 'אתה כאן' : 'You are here'}
+            {tr('bMICard.youAreHere2')}
           </text>
           <text x={PIN_LABEL_X - TRACK_X} y={15} textAnchor="middle" fontFamily="Heebo" fontSize="15" fontWeight="800" fill="var(--accent)">
-            {currentWeight} {kg}
+            {u.bodyWeight(currentWeight)}
           </text>
         </g>
       )}
@@ -263,6 +267,8 @@ function JourneyChartVertical({ startWeight, currentWeight, targetWeight, isHe }
 //   • maintain: |delta| < 200 = teal,   |delta| >= 200 = orange
 // Days with no logged meals show as muted dashes at the zero line.
 function BalanceChart({ days, goal, isHe }) {
+  const { tr } = useLang();
+  const u = useUnits();
   const W = 720, H = 220;
   const PAD_L = 56, PAD_R = 24, PAD_T = 22, PAD_B = 36;
   const innerW = W - PAD_L - PAD_R;
@@ -285,7 +291,7 @@ function BalanceChart({ days, goal, isHe }) {
   // Y ticks at -maxAbs, -maxAbs/2, 0, +maxAbs/2, +maxAbs
   const yTicks = [maxAbs, maxAbs / 2, 0, -maxAbs / 2, -maxAbs].map(v => ({
     v, y: yFor(v),
-    label: (v > 0 ? '+' : '') + Math.round(v),
+    label: u.energy(v, { signed: true, withUnit: false }),
   }));
 
   function colorFor(balance, hasData) {
@@ -325,7 +331,7 @@ function BalanceChart({ days, goal, isHe }) {
               {d.isToday && (
                 <text x={xFor(i) + barW / 2} y={H - 22} textAnchor="middle" fontFamily="Heebo"
                       fontSize="10" fontWeight="700" fill="var(--accent)">
-                  {isHe ? 'היום' : 'today'}
+                  {tr('bMICard.today')}
                 </text>
               )}
               <text x={xFor(i) + barW / 2} y={H - 8} textAnchor="middle" fontFamily="Assistant"
@@ -344,7 +350,7 @@ function BalanceChart({ days, goal, isHe }) {
             {d.isToday && (
               <text x={xFor(i) + barW / 2} y={H - 22} textAnchor="middle" fontFamily="Heebo"
                     fontSize="10" fontWeight="700" fill="var(--accent)">
-                {isHe ? 'היום' : 'today'}
+                {tr('bMICard.today')}
               </text>
             )}
             <text x={xFor(i) + barW / 2} y={H - 8} textAnchor="middle" fontFamily="Assistant"
@@ -359,7 +365,8 @@ function BalanceChart({ days, goal, isHe }) {
 }
 
 export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTargetProp, baseCalorieTarget, api, onUpdate, heroOnly = false }) {
-  const { t, lang } = useLang();
+  const { t, lang, isRtl, tr } = useLang();
+  const u = useUnits();
   const isHe = lang === 'he';
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState(false);
@@ -376,6 +383,8 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
   const [showNewGoalModal, setShowNewGoalModal] = useState(false);
   const [newGoalChoice, setNewGoalChoice] = useState(null);
   const [savingNewGoal, setSavingNewGoal] = useState(false);
+  // Phone / browser back closes the new-goal dialog (not while it is saving).
+  useBackHandler(showNewGoalModal, () => { if (!savingNewGoal) setShowNewGoalModal(false); });
   const [newGoalError, setNewGoalError] = useState('');
 
   async function handleSetNewGoal() {
@@ -391,7 +400,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
       setNewGoalChoice(null);
       if (onUpdate) onUpdate();
     } catch (err) {
-      setNewGoalError(err.message || (isHe ? 'שגיאה בעדכון היעד' : 'Failed to update goal'));
+      setNewGoalError(err.message || (tr('bMICard.failedToUpdateGoal')));
     } finally {
       setSavingNewGoal(false);
     }
@@ -553,39 +562,37 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
     ? Math.round(loggedDays.reduce((s, d) => s + d.balance, 0) / loggedDays.length)
     : 0;
 
-  const heroEyebrow = isHe ? 'מאזן אנרגטי · 14 ימים' : 'Energy balance · 14 days';
+  const heroEyebrow = tr('bMICard.energyBalanceDays');
   let heroTitle, heroSub;
   const goalDir = profile?.goal === 'cut' ? 'cut' : profile?.goal === 'bulk' ? 'bulk' : 'maintain';
 
   if (loggedDays.length === 0) {
-    heroTitle = isHe ? 'עדיין אין נתוני תזונה' : 'No nutrition data yet';
-    heroSub = isHe
-      ? 'התחל לרשום ארוחות כדי לראות את המאזן הקלוריות מול היעד.'
-      : 'Log meals to see how your daily intake compares to your target.';
+    heroTitle = tr('bMICard.noNutritionDataYet');
+    heroSub = tr('bMICard.logMealsToSeeHow');
   } else if (goalDir === 'cut') {
     const aligned = avgBalance < 0;
     heroTitle = aligned
-      ? (isHe ? `בגירעון ממוצע ${Math.abs(avgBalance)} קלוריות ביום` : `Average deficit of ${Math.abs(avgBalance)} kcal/day`)
-      : (isHe ? `מעל היעד ב-${avgBalance} קלוריות ביום בממוצע` : `Averaging ${avgBalance} kcal/day over target`);
+      ? (tr('bMICard.averageDeficitOfDay', { v1: u.energy(Math.abs(avgBalance), { long: true }), v2: u.energy(Math.abs(avgBalance)) }))
+      : (tr('bMICard.averagingDayOverTarget', { v1: u.energy(avgBalance, { long: true }), v2: u.energy(avgBalance) }));
     heroSub = aligned
-      ? (isHe ? 'הקצב הזה תומך בירידה במשקל. תמשיך.' : 'This pace supports weight loss. Keep it up.')
-      : (isHe ? 'כדי לרדת במשקל צריך גירעון. הקטן מנות או הוסף אימון.' : 'You need a deficit to lose weight. Smaller portions or an extra workout.');
+      ? (tr('bMICard.thisPaceSupportsWeightLoss'))
+      : (tr('bMICard.youNeedADeficitTo'));
   } else if (goalDir === 'bulk') {
     const aligned = avgBalance > 0;
     heroTitle = aligned
-      ? (isHe ? `בעודף ממוצע ${avgBalance} קלוריות ביום` : `Average surplus of ${avgBalance} kcal/day`)
-      : (isHe ? `מתחת ליעד ב-${Math.abs(avgBalance)} קלוריות ביום בממוצע` : `Averaging ${Math.abs(avgBalance)} kcal/day under target`);
+      ? (tr('bMICard.averageSurplusOfDay', { v1: u.energy(avgBalance, { long: true }), v2: u.energy(avgBalance) }))
+      : (tr('bMICard.averagingDayUnderTarget', { v1: u.energy(Math.abs(avgBalance), { long: true }), v2: u.energy(Math.abs(avgBalance)) }));
     heroSub = aligned
-      ? (isHe ? 'הקצב הזה תומך בעלייה במסה. תמשיך.' : 'This pace supports muscle gain. Keep it up.')
-      : (isHe ? 'בלי עודף לא תעלה במסה. הוסף ארוחה או חטיף עתיר חלבון.' : 'Without a surplus, you won\'t gain mass. Add a meal or protein-rich snack.');
+      ? (tr('bMICard.thisPaceSupportsMuscleGain'))
+      : (tr('bMICard.withoutASurplusYouWon'));
   } else {
     const aligned = Math.abs(avgBalance) < 200;
     heroTitle = aligned
-      ? (isHe ? `יציב ביעד · ממוצע ${avgBalance > 0 ? '+' : ''}${avgBalance} קלוריות` : `Holding at target · average ${avgBalance > 0 ? '+' : ''}${avgBalance} kcal`)
-      : (isHe ? `סטייה של ${Math.abs(avgBalance)} קלוריות מהיעד` : `Off target by ${Math.abs(avgBalance)} kcal`);
+      ? (tr('bMICard.holdingAtTargetAverage', { v1: u.energy(avgBalance, { signed: true, long: true }), v2: u.energy(avgBalance, { signed: true }) }))
+      : (tr('bMICard.offTargetBy', { v1: u.energy(Math.abs(avgBalance), { long: true }), v2: u.energy(Math.abs(avgBalance)) }));
     heroSub = aligned
-      ? (isHe ? 'אתה שומר על המשקל. שמור על הקצב.' : 'You\'re maintaining your weight. Keep this pace.')
-      : (isHe ? 'נסה להישאר קרוב יותר ליעד היומי.' : 'Try to stay closer to your daily target.');
+      ? (tr('bMICard.youReMaintainingYourWeight'))
+      : (tr('bMICard.tryToStayCloserTo'));
   }
 
   return (
@@ -602,21 +609,19 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
         <div className="forecast-card__header">
           <div>
             <div className="forecast-card__eyebrow">
-              {isHe ? 'המסלול ליעד' : 'Path to your goal'}
+              {tr('bMICard.pathToYourGoal')}
             </div>
             <h2 className="forecast-card__title">
               {Math.abs(profile.weight - targetWeight) < 0.5
-                ? (isHe ? 'הגעת ליעד 🎉' : 'You hit your goal 🎉')
+                ? (tr('bMICard.youHitYourGoal'))
                 : journeyPct >= 50
-                ? (isHe ? `יותר מחצי הדרך · ${journeyPct}%` : `More than halfway · ${journeyPct}%`)
+                ? (tr('bMICard.moreThanHalfway', { journeyPct }))
                 : journeyPct > 0
-                ? (isHe ? `${journeyPct}% מהדרך` : `${journeyPct}% of the way`)
-                : (isHe ? 'נקודת ההתחלה' : 'Starting point')}
+                ? (tr('bMICard.ofTheWay', { journeyPct }))
+                : (tr('bMICard.startingPoint'))}
             </h2>
             <div className="forecast-card__sub">
-              {isHe
-                ? `עברת ${journeyCovered.toFixed(1)} ק״ג · נשארו ${(journeyTotal - journeyCovered).toFixed(1)} ק״ג ל-${targetWeight} ק״ג`
-                : `${journeyCovered.toFixed(1)} kg covered · ${(journeyTotal - journeyCovered).toFixed(1)} kg left to ${targetWeight} kg`}
+              {tr('bMICard.coveredLeftTo', { v1: u.bodyWeightDiff(journeyCovered), v2: u.bodyWeightDiff(journeyTotal - journeyCovered), v3: u.bodyWeight(targetWeight) })}
             </div>
           </div>
         </div>
@@ -642,13 +647,11 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
               marginBottom: 6,
             }}>
               {Math.abs(profile.weight - targetWeight) < 0.5
-                ? (isHe ? 'הגעת ליעד שלך 🎉' : 'You hit your goal 🎉')
-                : (isHe ? 'היעד שלך: שמירה על המשקל הנוכחי' : 'Your goal: maintain current weight')}
+                ? (tr('bMICard.youHitYourGoal2'))
+                : (tr('bMICard.yourGoalMaintainCurrentWeight'))}
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-3)', marginBottom: 16 }}>
-              {isHe
-                ? `המשקל הנוכחי: ${Math.round(profile.weight * 10) / 10} ק״ג. רוצה להמשיך הלאה?`
-                : `Current weight: ${Math.round(profile.weight * 10) / 10} kg. Ready for what's next?`}
+              {tr('bMICard.currentWeightReadyForWhat', { v1: u.bodyWeight(profile.weight) })}
             </div>
             <button
               type="button"
@@ -657,7 +660,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
               onClick={() => { setNewGoalChoice(null); setShowNewGoalModal(true); }}
             >
               <Ic type="target" />
-              {isHe ? 'בחר יעד חדש' : 'Pick a new goal'}
+              {tr('bMICard.pickANewGoal')}
             </button>
           </div>
         ) : (
@@ -683,9 +686,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
         )}
         {!progressionData?.initialWeightDelta && (
           <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 6, fontStyle: 'italic', textAlign: 'center' }}>
-            {isHe
-              ? 'נקודת ההתחלה תיקבע מהפעם הראשונה שהנתונים שלך יחושבו.'
-              : 'Starting point locks in once your stats are first computed.'}
+            {tr('bMICard.startingPointLocksInOnce')}
           </div>
         )}
       </div>
@@ -706,26 +707,24 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
             <div className="forecast-legend__item">
               <span className="forecast-legend__swatch" style={{ background: '#2FE3C2' }} />
               {goalDir === 'cut'
-                ? (isHe ? 'גירעון' : 'deficit')
+                ? (tr('bMICard.deficit'))
                 : goalDir === 'bulk'
-                ? (isHe ? 'עודף' : 'surplus')
-                : (isHe ? 'יציב' : 'on target')}
+                ? (tr('bMICard.surplus'))
+                : (tr('bMICard.onTarget'))}
             </div>
             <div className="forecast-legend__item">
               <span className="forecast-legend__swatch" style={{ background: '#f59e0b' }} />
-              {isHe ? 'מחוץ ליעד' : 'off-target'}
+              {tr('bMICard.offTarget')}
             </div>
             <div className="forecast-legend__item">
               <span className="forecast-legend__swatch" style={{ background: 'rgba(125,125,125,0.4)' }} />
-              {isHe ? 'אין נתונים' : 'no data'}
+              {tr('bMICard.noData')}
             </div>
           </div>
         </div>
         <BalanceChart days={balanceDays} goal={goalDir} isHe={isHe} />
         <div style={{ fontSize: 11, color: 'var(--text-4)', marginTop: 8, fontStyle: 'italic' }}>
-          {isHe
-            ? `${calorieTarget > 0 ? `יעד יומי: ${calorieTarget.toLocaleString()} קלוריות` : 'היעד לא נטען'} · נתונים מ-${daysLabel(loggedDays.length, true)} שתועדו.`
-            : `${calorieTarget > 0 ? `Daily target: ${calorieTarget.toLocaleString()} kcal` : 'Target not loaded'} · based on ${daysLabel(loggedDays.length, false)} logged.`}
+          {tr('bMICard.basedOnLogged', { target: calorieTarget > 0 ? tr('bMICard.dailyTargetLine', { energy: u.energy(calorieTarget, { long: isHe }) }) : tr('dashboard.targetNotLoaded'), days: daysLabel(loggedDays.length, tr) })}
         </div>
       </div>
 
@@ -763,19 +762,19 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
           <div style={{ padding: 14, background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--r-md)', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--text-1)' }}>
-              {profile.weight} {t.kg}
+              {u.bodyWeight(profile.weight)}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t.currentWeight}</div>
           </div>
           <div style={{ padding: 14, background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--r-md)', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--accent)' }}>
-              {targetWeight} {t.kg}
+              {u.bodyWeight(targetWeight)}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t.targetWeight}</div>
           </div>
           <div style={{ padding: 14, background: 'rgba(255,255,255,0.03)', borderRadius: 'var(--r-md)', border: '1px solid var(--border-subtle)', textAlign: 'center' }}>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: 'var(--text-2)' }}>
-              {healthyRange.min}–{healthyRange.max} {t.kg}
+              {u.bodyWeightRange(healthyRange.min, healthyRange.max)}
             </div>
             <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{t.healthyWeightRange}</div>
           </div>
@@ -788,7 +787,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
               textAlign: 'center',
             }}>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: needsLoss ? 'var(--danger)' : 'var(--success)' }}>
-                {Math.abs(weightDelta)} {t.kg}
+                {u.bodyWeightDiff(weightDelta)}
               </div>
               <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 2, textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                 {needsLoss ? t.weightToLose : t.weightToGain}
@@ -827,7 +826,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
           </div>
           {isSimulating && (
             <span style={{ fontSize: 12, color: 'var(--violet)' }}>
-              ({t.simulatedWeight}: {simWeight} {t.kg})
+              ({t.simulatedWeight}: {u.bodyWeight(simWeight)})
             </span>
           )}
         </div>
@@ -911,7 +910,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
                 fontSize: 11,
               }}
             >
-              {isHe ? 'חזור למשקל הנוכחי' : 'Reset to current weight'}
+              {tr('bMICard.resetToCurrentWeight')}
             </button>
           </div>
         )}
@@ -925,7 +924,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border-subtle)' }}>
               <span style={{ fontSize: 13, color: 'var(--text-3)' }}>{t.weeklyRate}</span>
               <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 700, color: 'var(--violet)' }}>
-                {weeklyRate} {t.kgPerWeekRate}
+                {u.bodyWeightDiff(weeklyRate)}{tr('bMICard.week')}
               </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--border-subtle)' }}>
@@ -939,7 +938,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
                 {needsLoss ? t.dailyDeficit : t.dailySurplus}
               </span>
               <span style={{ fontFamily: 'var(--font-display)', fontSize: 14, fontWeight: 700, color: needsLoss ? 'var(--danger)' : 'var(--success)' }}>
-                {needsLoss ? '-' : '+'}{dailyCalorieAdjustment} {t.kcal}
+                {u.energy(needsLoss ? -dailyCalorieAdjustment : dailyCalorieAdjustment, { signed: true, long: true })}
               </span>
             </div>
           </div>
@@ -953,7 +952,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={isHe ? 'בחר יעד חדש' : 'Pick a new goal'}
+          aria-label={tr('bMICard.pickANewGoal')}
           onClick={() => !savingNewGoal && setShowNewGoalModal(false)}
           style={{
             position: 'fixed', inset: 0,
@@ -980,12 +979,10 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
               fontSize: 24, fontWeight: 700, margin: '0 0 6px',
               letterSpacing: '-0.02em',
             }}>
-              {isHe ? 'מה הלאה?' : 'What’s next?'}
+              {tr('bMICard.whatSNext')}
             </h2>
             <p style={{ fontSize: 14, color: 'var(--text-3)', margin: '0 0 20px', lineHeight: 1.55 }}>
-              {isHe
-                ? 'הגעת ליעד הנוכחי שלך. בחר את הכיוון הבא. נחדש את חישוב הקלוריות, המאקרו והתוכנית.'
-                : 'You reached your current goal. Pick your next direction. We’ll update your calories, macros, and plan.'}
+              {tr('bMICard.youReachedYourCurrentGoal')}
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1010,7 +1007,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
                       boxShadow: sel ? `0 0 0 3px ${g.accent}22` : 'none',
                       color: 'var(--text-1)',
                       cursor: 'pointer',
-                      textAlign: isHe ? 'right' : 'left',
+                      textAlign: isRtl ? 'right' : 'left',
                       fontFamily: 'inherit',
                       minHeight: 60,
                       transition: 'all 0.15s',
@@ -1039,7 +1036,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
                 disabled={savingNewGoal}
                 style={{ flex: '0 0 auto' }}
               >
-                {isHe ? 'ביטול' : 'Cancel'}
+                {tr('t.cancel')}
               </button>
               <button
                 type="button"
@@ -1049,8 +1046,8 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
                 style={{ flex: 1 }}
               >
                 {savingNewGoal
-                  ? (isHe ? 'מעדכן…' : 'Updating…')
-                  : (isHe ? 'אשר ועדכן את התוכנית' : 'Confirm and update plan')}
+                  ? (tr('bMICard.updating'))
+                  : (tr('bMICard.confirmAndUpdatePlan'))}
               </button>
             </div>
           </div>

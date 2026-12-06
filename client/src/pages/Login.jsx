@@ -84,21 +84,22 @@ function heroFeatures(isHe) {
 // swaps the step titles: 'email' for the code-by-email flow, 'google' for
 // the verify-with-Google-then-set-password recovery flow.
 function ResetStepIndicator({ current, isHe, variant = 'email' }) {
+  const { tr } = useLang();
   const title = variant === 'google'
     ? (current === 1
-        ? (isHe ? 'אמת עם Google' : 'Verify with Google')
-        : (isHe ? 'קבע סיסמה חדשה' : 'Set new password'))
+        ? (tr('login.verifyWithGoogle'))
+        : (tr('login.setNewPassword')))
     : (current === 1
-        ? (isHe ? 'הזן אימייל' : 'Enter email')
-        : (isHe ? 'אמת קוד וסיסמה חדשה' : 'Verify code & new password'));
+        ? (tr('login.enterEmail'))
+        : (tr('login.verifyCodeNewPassword')));
   return (
-    <div className="reset-step-indicator" aria-label={isHe ? `שלב ${current} מתוך 2` : `Step ${current} of 2`}>
+    <div className="reset-step-indicator" aria-label={tr('login.stepOf', { current })}>
       <div className="reset-step-indicator__bars" aria-hidden="true">
         <span className={current >= 1 ? 'is-done' : ''} />
         <span className={current >= 2 ? 'is-done' : ''} />
       </div>
       <span className="reset-step-indicator__label">
-        {isHe ? `שלב ${current} מתוך 2` : `Step ${current} of 2`}
+        {tr('login.stepOf', { current })}
         {' · '}
         <span className="reset-step-indicator__title">{title}</span>
       </span>
@@ -116,16 +117,6 @@ export default function Login() {
   const [fieldError, setFieldError] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const reason = sessionStorage.getItem('logoutReason');
-    if (reason) {
-      sessionStorage.removeItem('logoutReason');
-      if (reason === 'session_expired') {
-        setError(isHe ? 'ההתחברות פגה. התחבר שוב.' : 'Your session expired. Please log in again.');
-      }
-    }
-  }, []);
   const [resetMode, setResetMode] = useState(null);
   const [resetEmail, setResetEmail] = useState('');
   const [resetCode, setResetCode] = useState('');
@@ -160,8 +151,20 @@ export default function Login() {
   const [recoveryAuth, setRecoveryAuth] = useState(null);
   const { login, loginWithGoogle, commitAuth } = useAuth();
   const navigate = useNavigate();
-  const { t, lang } = useLang();
+  const { t, lang, isRtl, tr } = useLang();
   const { openPrivacy, openTerms } = useLegal();
+
+  // After a forced logout the reason is shown once. This effect has to sit AFTER useLang(): `tr` is in its
+  // dependency list, which is read while the component renders (reading it above its declaration crashes the page).
+  useEffect(() => {
+    const reason = sessionStorage.getItem('logoutReason');
+    if (reason) {
+      sessionStorage.removeItem('logoutReason');
+      if (reason === 'session_expired') {
+        setError(tr('login.yourSessionExpiredPleaseLog'));
+      }
+    }
+  }, [tr]);
 
   const isHe = lang === 'he';
 
@@ -174,11 +177,11 @@ export default function Login() {
     setError('');
     setFieldError(null);
     if (!email.trim()) {
-      setFieldError({ field: 'email', msg: isHe ? 'צריך להזין אימייל.' : 'Enter your email.' });
+      setFieldError({ field: 'email', msg: tr('login.enterYourEmail') });
       return;
     }
     if (!password.trim()) {
-      setFieldError({ field: 'password', msg: isHe ? 'צריך להזין סיסמה.' : 'Enter your password.' });
+      setFieldError({ field: 'password', msg: tr('login.enterYourPassword') });
       return;
     }
     setLoading(true);
@@ -206,7 +209,7 @@ export default function Login() {
       if (data.user.onboardingComplete) navigate('/dashboard');
       else navigate('/onboarding');
     } catch (err) {
-      setError(err.message || (isHe ? 'התחברות עם Google נכשלה' : 'Google login failed'));
+      setError(err.message || (tr('common.googleLoginFailed')));
     } finally {
       setGoogleLoading(false);
     }
@@ -222,7 +225,7 @@ export default function Login() {
       setRecoveryAuth({ token: data.token, user: data.user });
       setResetMode('setpw');
     } catch (err) {
-      setError(err.message || (isHe ? 'התחברות עם Google נכשלה' : 'Google login failed'));
+      setError(err.message || (tr('common.googleLoginFailed')));
     } finally {
       setGoogleLoading(false);
     }
@@ -285,9 +288,7 @@ export default function Login() {
       // The server answers the same way whether or not the address has an
       // account (so it can't be probed), so the note says "if" and points to
       // the spam folder and to Google as the fallback.
-      setMessage(isHe
-        ? 'אם יש חשבון עם האימייל הזה, נשלח אליו קוד. לא הגיע? בדוק בספאם או אמת עם Google.'
-        : 'If an account exists for this email, we sent it a code. Nothing yet? Check spam, or verify with Google.');
+      setMessage(tr('login.ifAnAccountExistsFor'));
       setResetMode('code');
       setResendIn(45);
     } catch (err) {
@@ -371,10 +372,10 @@ export default function Login() {
         <div className="auth-form-shell">
           <div className="welcome-pill">
             <span className="welcome-pill__dot" />
-            {isHe ? 'ברוך שובך' : 'Welcome back'}
+            {tr('common.welcomeBack')}
           </div>
 
-          <h2>{isHe ? 'טוב לראות אותך שוב' : 'Good to see you again'}</h2>
+          <h2>{tr('login.goodToSeeYouAgain')}</h2>
           <p className="helper">
             {t.noAccount}{' '}
             <Link to="/register" style={{ color: 'var(--accent)', fontWeight: 600 }}>
@@ -417,8 +418,8 @@ export default function Login() {
                 </svg>
                 <span>
                   {googleLoading
-                    ? (isHe ? 'מתחבר…' : 'Logging in…')
-                    : (isHe ? 'המשך עם Google' : 'Continue with Google')}
+                    ? (tr('t.loggingIn'))
+                    : (tr('common.continueWithGoogle'))}
                 </span>
               </button>
               <div style={{
@@ -430,7 +431,7 @@ export default function Login() {
                 fontSize: 12,
               }}>
                 <span style={{ flex: 1, height: 1, background: 'var(--border, rgba(255,255,255,0.12))' }} />
-                <span>{isHe ? 'או' : 'or'}</span>
+                <span>{tr('common.or')}</span>
                 <span style={{ flex: 1, height: 1, background: 'var(--border, rgba(255,255,255,0.12))' }} />
               </div>
             </>
@@ -450,7 +451,7 @@ export default function Login() {
               inputMode="email"
               autoFocus
               aria-invalid={badEmail || undefined}
-              style={{ direction: 'ltr', textAlign: isHe ? 'right' : 'left' }}
+              style={{ direction: 'ltr', textAlign: isRtl ? 'right' : 'left' }}
             />
             {fieldError?.field === 'email' && <FieldError msg={fieldError.msg} />}
 
@@ -467,7 +468,7 @@ export default function Login() {
                 }}
                 style={{ cursor: 'pointer' }}
               >
-                {isHe ? 'שכחת סיסמה?' : 'Forgot password?'}
+                {tr('t.forgotPassword')}
               </a>
             </div>
             <div style={{ position: 'relative', marginTop: 8 }}>
@@ -480,7 +481,7 @@ export default function Login() {
                 dir="ltr"
                 autoComplete="current-password"
                 aria-invalid={badPassword || undefined}
-                style={{ direction: 'ltr', textAlign: isHe ? 'right' : 'left', paddingInlineEnd: 52 }}
+                style={{ direction: 'ltr', textAlign: isRtl ? 'right' : 'left', paddingInlineEnd: 52 }}
               />
               <span
                 onClick={() => setShowPassword(!showPassword)}
@@ -497,8 +498,8 @@ export default function Login() {
                 }}
               >
                 {showPassword
-                  ? (isHe ? 'הסתר' : 'Hide')
-                  : (isHe ? 'הצג' : 'Show')}
+                  ? (tr('common.hide'))
+                  : (tr('common.show'))}
               </span>
             </div>
 
@@ -507,7 +508,7 @@ export default function Login() {
             )}
 
             <button type="submit" className="btn-primary-cta" disabled={loading}>
-              <span>{loading ? t.loggingIn : (isHe ? 'התחבר' : 'Log in')}</span>
+              <span>{loading ? t.loggingIn : (tr('common.logIn'))}</span>
             </button>
           </form>
 
@@ -538,9 +539,7 @@ export default function Login() {
             )}
           </h1>
           <p className="hero-sub">
-            {isHe
-              ? 'תוכניות אימון ותזונה שמתעדכנות לפי ההתקדמות שלך.'
-              : 'Workout and nutrition plans that adapt to your progress.'}
+            {tr('login.workoutAndNutritionPlansThat')}
           </p>
         </div>
 
@@ -571,7 +570,7 @@ export default function Login() {
             type="button"
             className="reset-sheet__scrim"
             onClick={goBackToLogin}
-            aria-label={isHe ? 'סגור' : 'Close'}
+            aria-label={tr('t.close')}
           />
           <div className="reset-sheet__panel">
             <div className="reset-sheet__handle" aria-hidden="true" />
@@ -580,14 +579,14 @@ export default function Login() {
                 type="button"
                 onClick={goBackToLogin}
                 className="reset-sheet__close"
-                aria-label={isHe ? 'סגור' : 'Close'}
+                aria-label={tr('t.close')}
               >
                 ✕
               </button>
               <div className="reset-sheet__head-text">
                 <div className="reset-sheet__eyebrow">
                   {(resetMode === 'google' || resetMode === 'setpw')
-                    ? (isHe ? 'שחזור סיסמה' : 'Password recovery')
+                    ? (tr('login.passwordRecovery'))
                     : t.resetPassword}
                 </div>
               </div>
@@ -607,26 +606,20 @@ export default function Login() {
             {resetMode === 'google' && (
               <>
                 <p className="reset-sheet__body">
-                  {isHe
-                    ? 'כדי לאפס סיסמה בבטחה נאמת שזה אתה דרך Google, עם אותו אימייל שנרשמת איתו. אחר כך תבחר סיסמה חדשה.'
-                    : 'To reset your password securely we’ll verify it’s you through Google, using the email you signed up with. Then you’ll choose a new password.'}
+                  {tr('login.toResetYourPasswordSecurely')}
                 </p>
                 <div className="reset-note">
                   <GoogleMark />
                   <span>
-                    {isHe
-                      ? 'שחזור החשבון עובר דרך Google. אין צורך לחכות למייל.'
-                      : 'Account recovery goes through Google. No waiting for an email.'}
+                    {tr('login.accountRecoveryGoesThroughGoogle')}
                   </span>
                 </div>
                 <button type="button" className="ob-google" onClick={handleGoogleRecovery} disabled={googleLoading} style={{ marginTop: 16 }}>
                   <GoogleMark />
-                  <span>{googleLoading ? (isHe ? 'מאמת…' : 'Verifying…') : (isHe ? 'אמת עם Google' : 'Verify with Google')}</span>
+                  <span>{googleLoading ? (tr('login.verifying')) : (tr('login.verifyWithGoogle'))}</span>
                 </button>
                 <p style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 14, lineHeight: 1.5, textAlign: 'center' }}>
-                  {isHe
-                    ? 'נרשמת עם אימייל שאינו Google, או שאין לך גישה לחשבון Google שלו?'
-                    : 'Signed up with a non-Google email, or can’t use Google for it?'}
+                  {tr('login.signedUpWithANon')}
                 </p>
                 <button
                   type="button"
@@ -634,7 +627,7 @@ export default function Login() {
                   onClick={() => { setError(''); setMessage(''); setResetMode('email'); }}
                   style={{ marginTop: 6, width: '100%', justifyContent: 'center' }}
                 >
-                  <span>{isHe ? 'שלח לי קוד לאימייל' : 'Email me a reset code'}</span>
+                  <span>{tr('login.emailMeAResetCode')}</span>
                 </button>
               </>
             )}
@@ -643,9 +636,7 @@ export default function Login() {
             {resetMode === 'setpw' && (
               <>
                 <p className="reset-sheet__body">
-                  {isHe
-                    ? 'זהותך אומתה ✓ עכשיו בחר סיסמה חדשה לחשבון.'
-                    : 'Identity verified ✓ Now choose a new password for your account.'}
+                  {tr('login.identityVerifiedNowChooseA')}
                 </p>
                 <form onSubmit={handleSetNewPassword}>
                   <label className="field-label">{t.newPassword}</label>
@@ -659,7 +650,7 @@ export default function Login() {
                       dir="ltr"
                       autoComplete="new-password"
                       autoFocus
-                      style={{ direction: 'ltr', textAlign: isHe ? 'right' : 'left', paddingInlineEnd: 52 }}
+                      style={{ direction: 'ltr', textAlign: isRtl ? 'right' : 'left', paddingInlineEnd: 52 }}
                     />
                     <span
                       onClick={() => setShowNewPassword(v => !v)}
@@ -669,14 +660,14 @@ export default function Login() {
                         cursor: 'pointer', fontWeight: 500, userSelect: 'none',
                       }}
                     >
-                      {showNewPassword ? (isHe ? 'הסתר' : 'Hide') : (isHe ? 'הצג' : 'Show')}
+                      {showNewPassword ? (tr('common.hide')) : (tr('common.show'))}
                     </span>
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 6 }}>
-                    {isHe ? 'לפחות 8 תווים, כולל ספרה אחת' : 'At least 8 characters, including a digit'}
+                    {tr('common.atLeastCharactersIncludingA')}
                   </div>
                   <button type="submit" className="btn-primary-cta" disabled={loading || newPassword.length < 8} style={{ marginTop: 16 }}>
-                    <span>{loading ? (isHe ? 'שומר…' : 'Saving…') : (isHe ? 'קבע סיסמה והתחבר' : 'Set password & log in')}</span>
+                    <span>{loading ? (tr('t.saving')) : (tr('login.setPasswordLogIn'))}</span>
                     <ArrowIcon />
                   </button>
                 </form>
@@ -686,9 +677,7 @@ export default function Login() {
             {resetMode === 'email' && (
               <>
                 <p className="reset-sheet__body">
-                  {isHe
-                    ? 'הזן את האימייל ונשלח לך קוד תוך 30 שניות.'
-                    : 'Enter your email and we’ll send you a reset code within 30 seconds.'}
+                  {tr('login.enterYourEmailAndWe')}
                 </p>
                 <form onSubmit={handleSendCode}>
                   <label className="field-label">{t.email}</label>
@@ -702,7 +691,7 @@ export default function Login() {
                     autoComplete="email"
                     inputMode="email"
                     autoFocus
-                    style={{ direction: 'ltr', textAlign: isHe ? 'right' : 'left' }}
+                    style={{ direction: 'ltr', textAlign: isRtl ? 'right' : 'left' }}
                   />
                   <button type="submit" className="btn-primary-cta" disabled={loading || !resetEmail.trim()} style={{ marginTop: 16 }}>
                     <span>{loading ? t.sendingCode : t.sendCode}</span>
@@ -717,7 +706,7 @@ export default function Login() {
                     color: 'var(--accent)', fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
                   }}
                 >
-                  {isHe ? 'מעדיף לאמת עם Google' : 'Verify with Google instead'}
+                  {tr('login.verifyWithGoogleInstead')}
                 </button>
               </>
             )}
@@ -725,9 +714,7 @@ export default function Login() {
             {resetMode === 'code' && (
               <>
                 <p className="reset-sheet__body">
-                  {isHe
-                    ? 'הזן את הקוד שנשלח לאימייל ובחר סיסמה חדשה.'
-                    : 'Enter the code we sent and choose a new password.'}
+                  {tr('login.enterTheCodeWeSent')}
                 </p>
                 <form onSubmit={handleResetPassword}>
                   <label className="field-label">{t.enterCode}</label>
@@ -760,8 +747,8 @@ export default function Login() {
                     }}
                   >
                     {resendIn > 0
-                      ? (isHe ? `לא הגיע קוד? שליחה חוזרת בעוד ${resendIn} שנ׳` : `No code? Resend in ${resendIn}s`)
-                      : (isHe ? 'לא הגיע קוד? שלח שוב' : "Didn't get a code? Resend")}
+                      ? (tr('login.noCodeResendInS', { resendIn }))
+                      : (tr('login.didnTGetACode'))}
                   </button>
                   <label className="field-label" style={{ marginTop: 14 }}>{t.newPassword}</label>
                   <div style={{ position: 'relative' }}>
@@ -773,7 +760,7 @@ export default function Login() {
                       onChange={(e) => setNewPassword(e.target.value)}
                       dir="ltr"
                       autoComplete="new-password"
-                      style={{ direction: 'ltr', textAlign: isHe ? 'right' : 'left', paddingInlineEnd: 52 }}
+                      style={{ direction: 'ltr', textAlign: isRtl ? 'right' : 'left', paddingInlineEnd: 52 }}
                     />
                     <span
                       onClick={() => setShowNewPassword(v => !v)}
@@ -789,11 +776,11 @@ export default function Login() {
                         userSelect: 'none',
                       }}
                     >
-                      {showNewPassword ? (isHe ? 'הסתר' : 'Hide') : (isHe ? 'הצג' : 'Show')}
+                      {showNewPassword ? (tr('common.hide')) : (tr('common.show'))}
                     </span>
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--text-3)', marginTop: 6 }}>
-                    {isHe ? 'לפחות 8 תווים, כולל ספרה אחת' : 'At least 8 characters, including a digit'}
+                    {tr('common.atLeastCharactersIncludingA')}
                   </div>
                   <button type="submit" className="btn-primary-cta" disabled={loading || resetCode.length < 6} style={{ marginTop: 16 }}>
                     <span>{loading ? t.resetting : t.resetBtn}</span>

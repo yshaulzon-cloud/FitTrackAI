@@ -1,0 +1,112 @@
+{
+  "lang": "id",
+  "status": "draft",
+  "translation": { "kind": "translated", "by": "Claude (Anthropic) at development time, no translation service in the app", "date": "2026-12-06", "reviewed": false, "legalReview": false, "from": "the English texts of LegalModal.jsx, privacy.html and delete-account.html (December 2026)" },
+  "ui": {
+    "banner": "Draf terjemahan, menunggu tinjauan hukum dan tinjauan manusia. Teks yang mengikat adalah teks bahasa Inggris.",
+    "notice": "Teks yang mengikat untuk dokumen ini adalah teks bahasa Inggris. Belum ada terjemahan yang disetujui.",
+    "showDraft": "Lihat draf terjemahan",
+    "showEnglish": "Lihat teks bahasa Inggris (mengikat)",
+    "tldrLabel": "Ringkasnya",
+    "footer": "Areto · Nutrisi. Latihan. Hasil."
+  },
+  "privacy": {
+    "title": "Kebijakan Privasi",
+    "updated": "Terakhir diperbarui: Desember 2026",
+    "tldr": [
+      "Kami mengumpulkan data profil dan aktivitas (nutrisi, latihan, tidur)",
+      "Kami tidak menjual data Anda; tanpa iklan dan tanpa AI. Penyedia infrastruktur hanya menerima yang diperlukan agar aplikasi berjalan",
+      "Anda dapat menghapus akun kapan saja — semua data dihapus dari server kami"
+    ],
+    "sections": [
+      { "h": "1. Data yang kami kumpulkan", "p": ["Untuk menyusun rencana yang dipersonalisasi, kami mengumpulkan:"], "list": [
+        "Akun: email dan kata sandi (di-hash dengan bcrypt).",
+        "Profil: nama, usia, jenis kelamin, tinggi badan, berat badan, persentase lemak tubuh (opsional), kota (opsional), zona waktu, tingkat pengalaman.",
+        "Tujuan: tujuan latihan dan jumlah latihan per minggu.",
+        "Catatan aktivitas: makanan yang Anda catat, latihan, catatan tidur, ukuran tubuh, dan penimbangan bertanggal (disimpan saat Anda memperbarui berat badan ke nilai baru).",
+        "Metadata penggunaan dasar: waktu masuk dan tindakan di dalam aplikasi."
+      ] },
+      { "h": "2. Cara kami menggunakannya", "p": ["Data Anda hanya digunakan untuk:"], "list": [
+        "Menghitung target kalori, makro, dan perkiraan berat badan yang dipersonalisasi untuk Anda.",
+        "Membuat rencana latihan dan menu harian yang direkomendasikan.",
+        "Menampilkan kemajuan Anda dari waktu ke waktu, termasuk perubahan berat badan dalam ringkasan setiap blok latihan.",
+        "Mengautentikasi Anda dan menjaga keamanan data Anda."
+      ] },
+      { "h": "3. Perkiraan makanan", "p": ["Pencatatan makanan dilakukan terhadap basis data makanan lokal yang tersimpan di server. Setiap makanan yang Anda masukkan dicocokkan dan dihitung menggunakan nilai di basis data tersebut. Tidak ada kueri yang dikirim ke layanan AI eksternal untuk memperkirakan nutrisi."] },
+      { "h": "4. Penyimpanan dan keamanan", "p": [
+        "Data disimpan di MongoDB Atlas melalui koneksi terenkripsi. Kata sandi tidak pernah disimpan sebagai teks biasa, hanya dalam bentuk hash. Akses ke server dikendalikan dengan JWT.",
+        "Demi keamanan dan untuk mencegah penyalahgunaan, log teknis tindakan akun seperti masuk, ganti kata sandi, ekspor data, dan penghapusan akun disimpan untuk waktu terbatas di penyedia hosting kami (Render). Log ini berisi ID pengguna internal, alamat IP yang dipersingkat, dan label berkode sebagai pengganti alamat email Anda, tanpa kata sandi dan tanpa data latihan, nutrisi, atau tubuh Anda. Entri log yang sudah ada tetap tersimpan sampai masa tersebut berakhir, bahkan setelah akun dihapus."
+      ] },
+      { "h": "5. Layanan pihak ketiga", "p": ["Kami tidak menjual data Anda, dan aplikasi ini tidak memiliki iklan, analitik, atau pelaporan error dari pihak ketiga. Layanan eksternal yang kami gunakan adalah:"], "list": [
+        "MongoDB Atlas — penyimpanan data Anda di cloud.",
+        "Render — hosting server aplikasi.",
+        "Wangus — hosting situs web dan file statis.",
+        "Resend — mengirim kode reset kata sandi (menerima alamat email Anda dan kodenya).",
+        "Google Sign-In — hanya jika Anda memilih masuk dengan Google (kami menerima email dan nama Anda).",
+        "Google Fonts — pemuatan font (Google menerima alamat IP perangkat)."
+      ] },
+      { "h": "6. Hak Anda", "p": ["Kapan saja, Anda dapat:"], "list": [
+        "Mengedit profil melalui Pengaturan.",
+        "Mereset riwayat aktivitas melalui “Atur ulang semua data”.",
+        "Menghapus akun secara permanen melalui “Hapus akun” — tindakan ini tidak dapat dibatalkan dan menghapus semua data."
+      ] },
+      { "h": "7. Cookie dan penyimpanan lokal", "p": ["Kami menggunakan localStorage peramban untuk menyimpan token autentikasi dan preferensi Anda (bahasa, tema, notifikasi). Tidak ada cookie pelacak."] },
+      { "h": "8. Usia minimum", "p": ["Layanan ini ditujukan bagi pengguna berusia 13 tahun ke atas. Kami tidak dengan sengaja mengumpulkan data dari pengguna di bawah 13 tahun."] },
+      { "h": "9. Perubahan kebijakan ini", "p": ["Kami akan memperbarui dokumen ini jika ada perubahan penting. Tanggal “terakhir diperbarui” ditampilkan di bagian atas."] },
+      { "h": "10. Kontak", "p": ["Ada pertanyaan tentang privasi? Kirim email ke bodysync11@gmail.com."] }
+    ]
+  },
+  "terms": {
+    "title": "Ketentuan Layanan",
+    "updated": "Terakhir diperbarui: Mei 2026",
+    "tldr": [
+      "Areto adalah alat kebugaran, bukan nasihat medis",
+      "Konsultasikan dengan profesional sebelum mengubah latihan atau pola makan secara signifikan",
+      "Dilarang menyerang, menerobos, atau mengambil data pengguna lain"
+    ],
+    "sections": [
+      { "h": "1. Persetujuan", "p": ["Dengan menggunakan Areto, Anda menyetujui ketentuan ini. Jika Anda tidak setuju, jangan gunakan layanan ini."] },
+      { "h": "2. Layanan", "p": ["Areto adalah aplikasi pelacak kebugaran pribadi yang menghitung target nutrisi dan latihan berdasarkan data yang Anda berikan. Layanan ini disediakan “apa adanya”."] },
+      { "h": "3. Bukan nasihat medis", "p": ["Rencana, rekomendasi, dan perhitungan di dalam aplikasi hanya bersifat ilustrasi dan panduan pribadi. Semua itu bukan nasihat medis, gizi, atau kedokteran olahraga. Konsultasikan dengan dokter, ahli gizi, atau pelatih yang berkualifikasi sebelum mengubah latihan atau pola makan Anda secara signifikan."] },
+      { "h": "4. Akun Anda", "p": ["Anda bertanggung jawab atas keakuratan data yang Anda masukkan (tinggi badan, berat badan, usia, tujuan, dan lain-lain). Perhitungan kalori dan makro bergantung pada data ini — data yang tidak akurat menghasilkan target yang tidak akurat. Anda bertanggung jawab menjaga keamanan kata sandi Anda."] },
+      { "h": "5. Penggunaan yang diperbolehkan", "p": ["Areto untuk penggunaan pribadi. Anda tidak boleh:"], "list": [
+        "Mencoba menghindari, menyerang, atau menerobos server kami.",
+        "Membuat akun palsu secara massal.",
+        "Mengambil data dari pengguna lain.",
+        "Melakukan scraping komersial terhadap konten."
+      ] },
+      { "h": "6. Perkiraan nutrisi", "p": ["Nilai nutrisi makanan dihitung terhadap basis data makanan lokal. Nilai tersebut adalah perkiraan, bukan pengukuran yang tepat — anggaplah sebagai nilai pendekatan, bukan hasil pengukuran laboratorium."] },
+      { "h": "7. Perubahan dan penghentian", "p": ["Kami dapat memperbarui atau mengubah fitur kapan saja. Jika kami menghentikan layanan, kami akan memberi tahu Anda dan memungkinkan Anda mengunduh data Anda."] },
+      { "h": "8. Batasan tanggung jawab", "p": ["Areto, para pendirinya, dan para kontributornya tidak bertanggung jawab atas kerugian langsung maupun tidak langsung yang timbul dari penggunaan layanan, termasuk perubahan kondisi fisik atau kesehatan Anda berdasarkan rekomendasi di dalam aplikasi."] },
+      { "h": "9. Penghentian akun", "p": ["Anda dapat menghapus akun kapan saja melalui Pengaturan. Kami dapat menangguhkan akun yang melanggar ketentuan ini."] },
+      { "h": "10. Hukum yang berlaku", "p": ["Ketentuan ini diatur oleh hukum Negara Israel. Pengadilan yang berwenang di Tel Aviv memiliki yurisdiksi eksklusif."] }
+    ]
+  },
+  "deleteAccount": {
+    "title": "Hapus Akun dan Data",
+    "updated": "Terakhir diperbarui: Desember 2026",
+    "intro": "Halaman ini menjelaskan cara menghapus akun Areto Anda beserta semua data terkait. Anda dapat melakukannya langsung di dalam aplikasi, atau dengan menghubungi kami lewat email.",
+    "sections": [
+      { "h": "Hapus dari dalam aplikasi", "p": ["Untuk menghapus akun Anda secara permanen:"], "steps": [
+        "Buka aplikasi dan masuk ke akun Anda.",
+        "Buka <strong>Pengaturan</strong> → kategori <strong>Privasi & data</strong>.",
+        "Gulir ke area <strong>Hapus akun</strong> dan ketuk <strong>“Hapus akun”</strong>.",
+        "Ketik <code>DELETE</code> di kotak konfirmasi dan ketuk <strong>“Hapus permanen”</strong>.",
+        "Akun dan semua data Anda langsung dihapus dari server dan Anda keluar dari akun."
+      ] },
+      { "h": "Hapus lewat email", "p": ["Jika Anda tidak dapat mengakses aplikasi, kirim permintaan penghapusan ke bodysync11@gmail.com dari alamat email yang terdaftar pada akun Anda. Kami akan memproses permintaan tersebut paling lambat dalam 30 hari."] },
+      { "h": "Hapus data tanpa menghapus akun", "p": ["Jika Anda hanya ingin menghapus riwayat aktivitas (nutrisi, latihan, tidur, dan ukuran tubuh) dan tetap mempertahankan akun, buka <strong>Pengaturan</strong> → <strong>Privasi & data</strong> → <strong>“Atur ulang semua data”</strong>. Tindakan ini menghapus seluruh riwayat dari server, tetapi akun Anda tetap aktif."] },
+      { "h": "Data apa saja yang dihapus", "p": ["Menghapus akun Anda akan menghapus semua hal berikut dari server secara permanen:"], "list": [
+        "Data akun (email, kata sandi yang di-hash) dan profil pribadi (nama, usia, jenis kelamin, tinggi badan, berat badan).",
+        "Semua catatan nutrisi dan makanan.",
+        "Semua latihan beserta riwayatnya.",
+        "Catatan tidur dan ukuran tubuh.",
+        "Data progres, poin XP, dan pencapaian."
+      ] },
+      { "h": "Masa penyimpanan", "p": [
+        "Penghapusan di dalam aplikasi berlangsung seketika — tidak ada salinan data Anda yang disimpan setelahnya. Permintaan lewat email diproses dalam 30 hari. Tindakan ini tidak dapat dibatalkan.",
+        "Namun, log keamanan teknis (jenis tindakan, ID internal, dan alamat IP yang dipersingkat, tanpa isi data Anda) disimpan untuk waktu terbatas setelah penghapusan, untuk mencegah penyalahgunaan."
+      ] }
+    ]
+  }
+}

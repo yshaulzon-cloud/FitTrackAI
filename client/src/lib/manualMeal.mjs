@@ -4,6 +4,8 @@
 // The server accepts the numbers as body.nutrition with source 'manual' and applies
 // the same ranges (server/utils/mealEstimate.js) — keep LIMITS in step with it.
 
+import { fmtNumber } from './format.mjs';
+
 export const MANUAL_LIMITS = { calories: 3000, protein: 400, carbs: 600, fat: 300 };
 
 const FIELDS = ['calories', 'protein', 'carbs', 'fat'];
@@ -46,7 +48,8 @@ export function validateManualMeal({ name, calories, protein, carbs, fat }) {
 }
 
 // The sentence for one field's error, in the user's language.
-export function manualErrorText(field, code, isHe) {
+// `fmtEnergy` (optional, kcal → text with unit): the calorie limit is written in the chosen energy unit.
+export function manualErrorText(field, code, isHe, fmtEnergy) {
   const names = {
     name: isHe ? 'שם הארוחה' : 'The meal name',
     calories: isHe ? 'קלוריות' : 'Calories',
@@ -58,7 +61,7 @@ export function manualErrorText(field, code, isHe) {
   if (code === 'required') return isHe ? `${names[field]}: חובה למלא` : `${names[field]} is required`;
   if (code === 'too-long') return isHe ? 'השם ארוך מדי (עד 500 תווים)' : 'The name is too long (500 characters at most)';
   if (code === 'too-big' && MANUAL_LIMITS[field] !== undefined) {
-    const max = `${MANUAL_LIMITS[field].toLocaleString('en-US')} ${unit}`;
+    const max = field === 'calories' && typeof fmtEnergy === 'function' ? fmtEnergy(MANUAL_LIMITS[field]) : `${fmtNumber(MANUAL_LIMITS[field])} ${unit}`;
     return isHe ? `${names[field]}: עד ${max}` : `${names[field]}: ${max} at most`;
   }
   return isHe ? `${names[field]}: הזן מספר` : `${names[field]}: enter a number`;

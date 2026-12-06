@@ -3,6 +3,7 @@ import { useLang } from '../context/LanguageContext';
 import { updateReminderState } from '../lib/notifications';
 import { notifySleepChanged, SLEEP_CHANGED_EVENT } from '../lib/useSleepAdvice';
 import { sleepWeek, nightsLabel } from '../lib/sleepWeek.mjs';
+import { useBackHandler } from '../lib/useBackStack';
 
 // Prototype sleep sheet: a fixed set of hour chips rather than a drag gauge.
 // '9+' logs 9 — the server only needs the qualifying threshold, and a single
@@ -35,7 +36,7 @@ function MoonIcon({ size = 17, color = '#8F8AF7' }) {
 }
 
 export default function SleepTracker({ api, showXP }) {
-  const { t, lang } = useLang();
+  const { t, lang, isRtl, tr } = useLang();
   const isHe = lang === 'he';
   const [todaySleep, setTodaySleep] = useState(null);
   const [recommendation, setRecommendation] = useState(null);
@@ -44,6 +45,8 @@ export default function SleepTracker({ api, showXP }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(false);
+  // Phone / browser back closes the sleep sheet (like Escape).
+  useBackHandler(open, () => { setOpen(false); });
   // Last 30 days from /sleep/history (null until it loads, and if it never does:
   // the weekly card then simply is not shown).
   const [history, setHistory] = useState(null);
@@ -150,27 +153,27 @@ export default function SleepTracker({ api, showXP }) {
           width: '100%', marginTop: 14, background: 'var(--surface)',
           border: '1px solid var(--border-faint)', borderRadius: 18,
           padding: '15px 18px', display: 'flex', alignItems: 'center', gap: 13,
-          cursor: 'pointer', fontFamily: 'inherit', textAlign: isHe ? 'right' : 'left',
+          cursor: 'pointer', fontFamily: 'inherit', textAlign: isRtl ? 'right' : 'left',
         }}
       >
         <span style={{ width: 34, height: 34, borderRadius: 11, background: 'rgba(143,138,247,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
           <MoonIcon />
         </span>
         <span style={{ flex: 1 }}>
-          <span style={{ fontSize: 14.5, fontWeight: 500, color: 'var(--text-1)' }}>{isHe ? 'שינה ' : 'Sleep '}</span>
+          <span style={{ fontSize: 14.5, fontWeight: 500, color: 'var(--text-1)' }}>{tr('sleepTracker.sleep')}</span>
           {todaySleep ? (
             <span style={{ fontSize: 14.5, color: '#93A0B4' }}>
-              · {todaySleep.hours} {isHe ? 'שעות' : 'h'} · {qLabel(todaySleep.quality)}
+              · {todaySleep.hours} {tr('common.h')} · {qLabel(todaySleep.quality)}
             </span>
           ) : (
-            <span style={{ fontSize: 14.5, color: '#93A0B4' }}>· {isHe ? 'טרם נרשמה' : 'not logged yet'}</span>
+            <span style={{ fontSize: 14.5, color: '#93A0B4' }}>· {tr('sleepTracker.notLoggedYet')}</span>
           )}
         </span>
         {todaySleep && (
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2FE3C2" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
         )}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6B7E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d={isHe ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} />
+          <path d={isRtl ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} />
         </svg>
       </button>
 
@@ -179,7 +182,7 @@ export default function SleepTracker({ api, showXP }) {
       {week && week.nights > 0 && (
         <div
           role="group"
-          aria-label={isHe ? 'סיכום שינה שבועי' : 'Weekly sleep summary'}
+          aria-label={tr('sleepTracker.weeklySleepSummary')}
           style={{
             marginTop: 14, background: 'var(--surface)',
             border: '1px solid var(--border-faint)', borderRadius: 18,
@@ -187,22 +190,22 @@ export default function SleepTracker({ api, showXP }) {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, fontSize: 12.5, color: 'var(--text-3)' }}>
-            <span style={{ fontWeight: 600 }}>{isHe ? 'השבוע האחרון' : 'Last 7 days'}</span>
+            <span style={{ fontWeight: 600 }}>{tr('sleepTracker.lastDays')}</span>
             <span>{nightsLabel(week.nights, isHe)}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 12 }}>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--text-1)', lineHeight: 1.2 }}>
                 {week.avgHours}
-                <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-3)' }}>{' '}{isHe ? 'שעות' : 'h'}</span>
+                <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--text-3)' }}>{' '}{tr('common.h')}</span>
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>{isHe ? 'ממוצע שעות שינה' : 'Average sleep'}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>{tr('sleepTracker.averageSleep')}</div>
             </div>
             <div style={{ minWidth: 0, borderInlineStart: '1px solid var(--border-faint)', paddingInlineStart: 18 }}>
               <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--text-1)', lineHeight: 1.2 }}>
                 {qLabel(week.avgQuality)}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>{isHe ? 'איכות שינה ממוצעת' : 'Average quality'}</div>
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 3 }}>{tr('sleepTracker.averageQuality')}</div>
             </div>
           </div>
         </div>
@@ -220,8 +223,8 @@ export default function SleepTracker({ api, showXP }) {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label={isHe ? 'רישום שינה' : 'Log sleep'}
-            dir={isHe ? 'rtl' : 'ltr'}
+            aria-label={tr('sleepTracker.logSleep')}
+            dir={isRtl ? 'rtl' : 'ltr'}
             style={{
               position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 201,
               background: 'var(--surface-elev)', borderRadius: '28px 28px 0 0',
@@ -237,10 +240,10 @@ export default function SleepTracker({ api, showXP }) {
               </div>
               <div>
                 <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-1)' }}>
-                  {isHe ? 'כמה ישנת הלילה?' : 'How long did you sleep?'}
+                  {tr('sleepTracker.howLongDidYouSleep')}
                 </div>
                 <div style={{ fontSize: 12.5, color: '#7C8798', marginTop: 2 }}>
-                  {isHe ? `מומלץ: ${rec.min}–${rec.max} שעות` : `Recommended: ${rec.min}–${rec.max} hours`}
+                  {tr('sleepTracker.recommendedHours', { min: rec.min, max: rec.max })}
                 </div>
               </div>
             </div>
@@ -254,7 +257,7 @@ export default function SleepTracker({ api, showXP }) {
             </div>
 
             <div style={{ fontSize: 13.5, color: '#93A0B4', margin: '20px 0 10px' }}>
-              {isHe ? 'איך הייתה השינה?' : 'How was it?'}
+              {tr('sleepTracker.howWasIt')}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               {QUALITY_OPTIONS.map((q) => (
@@ -274,7 +277,7 @@ export default function SleepTracker({ api, showXP }) {
                 fontFamily: 'inherit', cursor: saving ? 'wait' : 'pointer', marginTop: 22, opacity: saving ? 0.7 : 1,
               }}
             >
-              {saving ? t.saving : (isHe ? 'עדכן שינה' : 'Save sleep')}
+              {saving ? t.saving : (tr('sleepTracker.saveSleep'))}
             </button>
           </div>
         </>

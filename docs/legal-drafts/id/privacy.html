@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Areto · Kebijakan Privasi (draft)</title>
+<style>
+  :root { --bg:#0a0e1a; --surface:#121826; --border:#243044; --t1:#f1f5f9; --t2:#cbd5e1; --t3:#94a3b8; --accent:#2dd4bf; --danger:#ef4444; --warn:#f59e0b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--t2); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Noto Sans Arabic', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans SC', sans-serif; line-height:1.7; font-size:16px; }
+  .wrap { max-width:760px; margin:0 auto; padding:40px 22px 80px; }
+  .brand { font-size:28px; font-weight:800; letter-spacing:-0.02em; color:var(--t1); }
+  h1 { font-size:24px; margin:18px 0 4px; color:var(--t1); }
+  .updated { font-size:13px; color:var(--t3); }
+  .draft { margin:20px 0; padding:14px 16px; border-radius:10px; background:rgba(245,158,11,.10); border:1px solid rgba(245,158,11,.35); color:var(--t1); font-size:14px; }
+  .box { padding:16px 18px; margin:22px 0; border-radius:12px; background:rgba(45,212,191,.08); border:1px solid rgba(45,212,191,.22); color:var(--t1); }
+  .box b { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin-bottom:8px; }
+  .box ul { margin:0; padding-inline-start:20px; }
+  h2 { font-size:18px; color:var(--t1); margin:30px 0 8px; }
+  p { margin:0 0 10px; }
+  ul, ol { padding-inline-start:22px; margin:6px 0 0; }
+  li { margin-bottom:6px; }
+  ol li { color:var(--t1); margin-bottom:10px; }
+  code { background:rgba(239,68,68,.12); color:var(--danger); padding:2px 8px; border-radius:6px; font-weight:700; letter-spacing:.05em; }
+  footer { margin-top:48px; padding-top:20px; border-top:1px solid var(--border); font-size:13px; color:var(--t3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="brand">Areto</div>
+<h1>Kebijakan Privasi</h1>
+<div class="updated">Terakhir diperbarui: Desember 2026</div>
+<div class="draft" role="note">Draf terjemahan, menunggu tinjauan hukum dan tinjauan manusia. Teks yang mengikat adalah teks bahasa Inggris.<br /><small dir="ltr" style="display:block;margin-top:6px;color:var(--t3)">Draft translation pending legal and human review. The English text is the binding one. Not published.</small></div>
+<aside class="box"><b>Ringkasnya</b><ul><li>Kami mengumpulkan data profil dan aktivitas (nutrisi, latihan, tidur)</li><li>Kami tidak menjual data Anda; tanpa iklan dan tanpa AI. Penyedia infrastruktur hanya menerima yang diperlukan agar aplikasi berjalan</li><li>Anda dapat menghapus akun kapan saja — semua data dihapus dari server kami</li></ul></aside>
+<section><h2>1. Data yang kami kumpulkan</h2><p>Untuk menyusun rencana yang dipersonalisasi, kami mengumpulkan:</p><ul><li>Akun: email dan kata sandi (di-hash dengan bcrypt).</li><li>Profil: nama, usia, jenis kelamin, tinggi badan, berat badan, persentase lemak tubuh (opsional), kota (opsional), zona waktu, tingkat pengalaman.</li><li>Tujuan: tujuan latihan dan jumlah latihan per minggu.</li><li>Catatan aktivitas: makanan yang Anda catat, latihan, catatan tidur, ukuran tubuh, dan penimbangan bertanggal (disimpan saat Anda memperbarui berat badan ke nilai baru).</li><li>Metadata penggunaan dasar: waktu masuk dan tindakan di dalam aplikasi.</li></ul></section>
+<section><h2>2. Cara kami menggunakannya</h2><p>Data Anda hanya digunakan untuk:</p><ul><li>Menghitung target kalori, makro, dan perkiraan berat badan yang dipersonalisasi untuk Anda.</li><li>Membuat rencana latihan dan menu harian yang direkomendasikan.</li><li>Menampilkan kemajuan Anda dari waktu ke waktu, termasuk perubahan berat badan dalam ringkasan setiap blok latihan.</li><li>Mengautentikasi Anda dan menjaga keamanan data Anda.</li></ul></section>
+<section><h2>3. Perkiraan makanan</h2><p>Pencatatan makanan dilakukan terhadap basis data makanan lokal yang tersimpan di server. Setiap makanan yang Anda masukkan dicocokkan dan dihitung menggunakan nilai di basis data tersebut. Tidak ada kueri yang dikirim ke layanan AI eksternal untuk memperkirakan nutrisi.</p></section>
+<section><h2>4. Penyimpanan dan keamanan</h2><p>Data disimpan di MongoDB Atlas melalui koneksi terenkripsi. Kata sandi tidak pernah disimpan sebagai teks biasa, hanya dalam bentuk hash. Akses ke server dikendalikan dengan JWT.</p><p>Demi keamanan dan untuk mencegah penyalahgunaan, log teknis tindakan akun seperti masuk, ganti kata sandi, ekspor data, dan penghapusan akun disimpan untuk waktu terbatas di penyedia hosting kami (Render). Log ini berisi ID pengguna internal, alamat IP yang dipersingkat, dan label berkode sebagai pengganti alamat email Anda, tanpa kata sandi dan tanpa data latihan, nutrisi, atau tubuh Anda. Entri log yang sudah ada tetap tersimpan sampai masa tersebut berakhir, bahkan setelah akun dihapus.</p></section>
+<section><h2>5. Layanan pihak ketiga</h2><p>Kami tidak menjual data Anda, dan aplikasi ini tidak memiliki iklan, analitik, atau pelaporan error dari pihak ketiga. Layanan eksternal yang kami gunakan adalah:</p><ul><li>MongoDB Atlas — penyimpanan data Anda di cloud.</li><li>Render — hosting server aplikasi.</li><li>Wangus — hosting situs web dan file statis.</li><li>Resend — mengirim kode reset kata sandi (menerima alamat email Anda dan kodenya).</li><li>Google Sign-In — hanya jika Anda memilih masuk dengan Google (kami menerima email dan nama Anda).</li><li>Google Fonts — pemuatan font (Google menerima alamat IP perangkat).</li></ul></section>
+<section><h2>6. Hak Anda</h2><p>Kapan saja, Anda dapat:</p><ul><li>Mengedit profil melalui Pengaturan.</li><li>Mereset riwayat aktivitas melalui “Atur ulang semua data”.</li><li>Menghapus akun secara permanen melalui “Hapus akun” — tindakan ini tidak dapat dibatalkan dan menghapus semua data.</li></ul></section>
+<section><h2>7. Cookie dan penyimpanan lokal</h2><p>Kami menggunakan localStorage peramban untuk menyimpan token autentikasi dan preferensi Anda (bahasa, tema, notifikasi). Tidak ada cookie pelacak.</p></section>
+<section><h2>8. Usia minimum</h2><p>Layanan ini ditujukan bagi pengguna berusia 13 tahun ke atas. Kami tidak dengan sengaja mengumpulkan data dari pengguna di bawah 13 tahun.</p></section>
+<section><h2>9. Perubahan kebijakan ini</h2><p>Kami akan memperbarui dokumen ini jika ada perubahan penting. Tanggal “terakhir diperbarui” ditampilkan di bagian atas.</p></section>
+<section><h2>10. Kontak</h2><p>Ada pertanyaan tentang privasi? Kirim email ke bodysync11@gmail.com.</p></section>
+<footer>Areto · Nutrisi. Latihan. Hasil.</footer>
+</div>
+</body>
+</html>

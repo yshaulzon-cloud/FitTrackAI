@@ -1,7 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useLang, readSavedLang, detectDeviceLang } from '../context/LanguageContext';
+import { useLang, readSavedLang, getEffectiveVariant } from '../context/LanguageContext';
+import LanguagePicker from '../components/LanguagePicker';
+import { BodyWeightField, HeightField, useFieldLabels } from '../components/UnitFields';
+import { useUnits } from '../context/UnitsContext';
+import { baseOf } from '../lib/locale.mjs';
 import { useLegal } from '../context/LegalContext';
 import { requestNotificationPermission } from '../lib/notifications';
 import { EQUIPMENT_OPTIONS, GYM_LABEL, toggleEquipment as pickEquipment, toggleGymKit, isGymKitOn } from '../lib/equipmentPick.mjs';
@@ -66,11 +70,12 @@ function getDayLabel(day, isHe) {
     .replace('אירובי קל', 'Light Cardio').replace('ליבה', 'Core');
 }
 
-function ObArrow({ isHe }) {
+function ObArrow() {
+  const { isRtl } = useLang();
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={isHe ? 'M4 12h16M14 6l6 6-6 6' : 'M20 12H4M10 6l-6 6 6 6'} />
+      <path d={isRtl ? 'M4 12h16M14 6l6 6-6 6' : 'M20 12H4M10 6l-6 6 6 6'} />
     </svg>
   );
 }
@@ -129,7 +134,11 @@ async function safeJson(res) {
 }
 
 export default function OnboardingFlow() {
-  const { t, lang, setLanguage } = useLang();
+  const { t, lang, setLanguage, isRtl, tr } = useLang();
+  const fieldLabels = useFieldLabels();
+  const { units } = useUnits();
+  // Stone + pounds or feet + inches need two boxes each: the three fields then wrap onto two rows.
+  const multiUnit = units.bodyWeight === 'st' || units.height === 'ftin';
   const isHe = lang === 'he';
   const { user, register, loginWithGoogle, api, updateUser } = useAuth();
   // Guards the "already-authenticated" effect below from also firing (and
@@ -144,7 +153,9 @@ export default function OnboardingFlow() {
   // not shrink under the user mid-flow.
   const [hasLangStep] = useState(() => readSavedLang() === null);
   const STEPS = hasLangStep ? ['language', ...BASE_STEPS] : BASE_STEPS;
-  const [langChoice, setLangChoice] = useState(() => readSavedLang() || detectDeviceLang());
+  // Preselected from what the device says (language, then country; lib/locale.mjs resolveLocale), or from the
+  // earlier choice; the person confirms or changes it. Nothing about this leaves the device.
+  const [langChoice, setLangChoice] = useState(() => getEffectiveVariant());
   const [stepIdx, setStepIdx] = useState(0);
   const [vpSlide, setVpSlide] = useState(0);
 
@@ -175,7 +186,7 @@ export default function OnboardingFlow() {
 
   const key = STEPS[Math.min(stepIdx, STEPS.length - 1)];
   const questionIdx = QUESTION_STEPS.indexOf(key);
-  const stepLabel = isHe ? `שלב ${questionIdx + 1} מתוך ${QUESTION_STEPS.length}` : `Step ${questionIdx + 1} of ${QUESTION_STEPS.length}`;
+  const stepLabel = tr('onboardingFlow.stepOf', { v1: questionIdx + 1, length: QUESTION_STEPS.length });
   const progressPct = questionIdx >= 0 ? Math.round(((questionIdx + 1) / QUESTION_STEPS.length) * 100) : 0;
 
   function next() { setStepIdx((i) => Math.min(i + 1, STEPS.length - 1)); }
@@ -258,7 +269,7 @@ export default function OnboardingFlow() {
   async function handleGoogleSignup() {
     setAuthError('');
     if (!acceptedTerms) {
-      setAuthError(isHe ? 'יש לאשר את תנאי השימוש ומדיניות הפרטיות' : 'Please accept the terms and privacy policy');
+      setAuthError(tr('onboardingFlow.pleaseAcceptTheTermsAnd'));
       return;
     }
     submitLockRef.current = true;
@@ -275,7 +286,7 @@ export default function OnboardingFlow() {
       next();
     } catch (err) {
       submitLockRef.current = false;
-      setAuthError(err.message || (isHe ? 'התחברות עם Google נכשלה' : 'Google login failed'));
+      setAuthError(err.message || (tr('common.googleLoginFailed')));
     } finally {
       setGoogleLoading(false);
     }
@@ -286,11 +297,11 @@ export default function OnboardingFlow() {
     e.preventDefault();
     setAuthError('');
     if (!email.trim() || !password.trim()) {
-      setAuthError(isHe ? 'מלא את כל השדות' : 'Please fill in all fields');
+      setAuthError(tr('onboardingFlow.pleaseFillInAllFields'));
       return;
     }
     if (!EMAIL_RE.test(email.trim())) {
-      setAuthError(isHe ? 'כתובת אימייל לא תקינה' : 'Invalid email address');
+      setAuthError(tr('onboardingFlow.invalidEmailAddress'));
       return;
     }
     if (password.length < 8 || !/\d/.test(password)) {
@@ -298,7 +309,7 @@ export default function OnboardingFlow() {
       return;
     }
     if (!acceptedTerms) {
-      setAuthError(isHe ? 'יש לאשר את תנאי השימוש ומדיניות הפרטיות' : 'Please accept the terms and privacy policy');
+      setAuthError(tr('onboardingFlow.pleaseAcceptTheTermsAnd'));
       return;
     }
     submitLockRef.current = true;
@@ -344,8 +355,8 @@ export default function OnboardingFlow() {
             <div className="ob-head">
               <span className="ob-step-label">{stepLabel}</span>
               {questionIdx > 0 && (
-                <button type="button" className="ob-back" onClick={back} aria-label={isHe ? 'חזרה' : 'Back'}>
-                  <ObArrow isHe={isHe} />
+                <button type="button" className="ob-back" onClick={back} aria-label={tr('common.back')}>
+                  <ObArrow />
                 </button>
               )}
             </div>
@@ -361,31 +372,13 @@ export default function OnboardingFlow() {
         {key === 'language' && (
           <div className="wizard-step">
             <h1 className="ob-title">{'בחר שפה / Choose language'}</h1>
-            <p className="ob-sub">{isHe ? 'אפשר לשנות בהגדרות בכל רגע.' : 'You can change it anytime in Settings.'}</p>
-            <div className="ob-body">
-              {[
-                { value: 'he', mark: 'א', label: 'עברית' },
-                { value: 'en', mark: 'A', label: 'English' },
-              ].map((l) => (
-                <button
-                  key={l.value}
-                  type="button"
-                  className={`ob-opt${langChoice === l.value ? ' ob-opt--on' : ''}`}
-                  onClick={() => { setLangChoice(l.value); setLanguage(l.value); }}
-                >
-                  <span className="ob-opt__icon" style={{ background: 'color-mix(in srgb, var(--accent) 11%, transparent)', color: 'var(--accent)', fontWeight: 800, fontSize: 20 }}>
-                    {l.mark}
-                  </span>
-                  <span className="ob-opt__text">
-                    <span className="ob-opt__label">{l.label}</span>
-                  </span>
-                  <span className="ob-opt__radio">{langChoice === l.value && <ObCheck />}</span>
-                </button>
-              ))}
+            <p className="ob-sub">{tr('onboardingFlow.youCanChangeItAnytime')}</p>
+            <div className="ob-body ob-body--tall">
+              <LanguagePicker value={langChoice} onSelect={(v) => { setLangChoice(v); setLanguage(v); }} />
             </div>
-            <div className="ob-cta">
+            <div className="ob-cta ob-cta--sticky">
               <button type="button" className="ob-btn" onClick={() => { setLanguage(langChoice); next(); }}>
-                {langChoice === 'he' ? 'המשך' : 'Continue'}
+                {baseOf(langChoice) === 'he' ? 'המשך' : 'Continue'}
               </button>
             </div>
           </div>
@@ -409,8 +402,8 @@ export default function OnboardingFlow() {
         {/* ═══ GOAL ═══ */}
         {key === 'goal' && (
           <div className="wizard-step">
-            <h1 className="ob-title">{isHe ? 'מה המטרה שלך?' : "What's your goal?"}</h1>
-            <p className="ob-sub">{isHe ? 'התוכנית תיבנה סביבה. אפשר לשנות בכל רגע.' : "Your plan is built around it. You can change it anytime."}</p>
+            <h1 className="ob-title">{tr('onboardingFlow.whatSYourGoal')}</h1>
+            <p className="ob-sub">{tr('onboardingFlow.yourPlanIsBuiltAround')}</p>
             <div className="ob-body">
               {[
                 { value: 'cut', icon: 'flame', tint: 'var(--streak)', label: t.goalCut, desc: t.goalCutDesc, recommended: true },
@@ -424,7 +417,7 @@ export default function OnboardingFlow() {
                   <span className="ob-opt__text">
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <span className="ob-opt__label">{g.label}</span>
-                      {g.recommended && <span className="ob-badge">{isHe ? 'מומלץ' : 'Recommended'}</span>}
+                      {g.recommended && <span className="ob-badge">{tr('t.sleepRecommended')}</span>}
                     </span>
                     <span className="ob-opt__desc">{g.desc}</span>
                   </span>
@@ -434,7 +427,7 @@ export default function OnboardingFlow() {
             </div>
             <div className="ob-cta">
               <button type="button" className="ob-btn" onClick={next} disabled={!goal}>
-                {isHe ? 'המשך' : 'Continue'}
+                {tr('onboardingFlow.continue')}
               </button>
             </div>
           </div>
@@ -443,8 +436,8 @@ export default function OnboardingFlow() {
         {/* ═══ EXPERIENCE ═══ */}
         {key === 'experience' && (
           <div className="wizard-step">
-            <h1 className="ob-title">{isHe ? 'כמה ניסיון יש לך?' : 'How much experience do you have?'}</h1>
-            <p className="ob-sub">{isHe ? 'זה קובע את רמת הקושי של האימונים.' : 'This sets how hard your workouts are.'}</p>
+            <h1 className="ob-title">{tr('onboardingFlow.howMuchExperienceDoYou')}</h1>
+            <p className="ob-sub">{tr('onboardingFlow.thisSetsHowHardYour')}</p>
             <div className="ob-body">
               {[
                 { value: 'beginner', label: t.expBeginner, desc: t.expBeginnerDesc },
@@ -462,7 +455,7 @@ export default function OnboardingFlow() {
             </div>
             <div className="ob-cta">
               <button type="button" className="ob-btn" onClick={next} disabled={!experience}>
-                {isHe ? 'המשך' : 'Continue'}
+                {tr('onboardingFlow.continue')}
               </button>
             </div>
           </div>
@@ -471,8 +464,8 @@ export default function OnboardingFlow() {
         {/* ═══ EQUIPMENT ═══ */}
         {key === 'equipment' && (
           <div className="wizard-step">
-            <h1 className="ob-title">{isHe ? 'איזה ציוד זמין לך?' : 'What equipment do you have?'}</h1>
-            <p className="ob-sub">{isHe ? 'אפשר לבחור כמה. התרגילים יותאמו למה שיש.' : 'Pick as many as apply. Exercises adapt to what you have.'}</p>
+            <h1 className="ob-title">{tr('onboardingFlow.whatEquipmentDoYouHave')}</h1>
+            <p className="ob-sub">{tr('onboardingFlow.pickAsManyAsApply')}</p>
             <div className="ob-body">
               <div className="ob-pills">
                 {/* "Gym" shortcut: selects every real kit chip. Its state is derived, never sent. */}
@@ -512,13 +505,13 @@ export default function OnboardingFlow() {
                 })}
               </div>
               <div className="ob-hint">
-                {equipment.length > 0 && (isHe ? `נבחרו ${equipment.length} · ` : `${equipment.length} selected · `)}
-                {isHe ? 'סמן רק מה שיש לך בפועל' : 'Tick only what you actually own'}
+                {equipment.length > 0 && (tr('onboardingFlow.selected', { length: equipment.length }))}
+                {tr('onboardingFlow.tickOnlyWhatYouActually')}
               </div>
             </div>
             <div className="ob-cta">
               <button type="button" className="ob-btn" onClick={next} disabled={equipment.length === 0}>
-                {isHe ? 'המשך' : 'Continue'}
+                {tr('onboardingFlow.continue')}
               </button>
             </div>
           </div>
@@ -527,8 +520,8 @@ export default function OnboardingFlow() {
         {/* ═══ FREQUENCY ═══ */}
         {key === 'frequency' && (
           <div className="wizard-step">
-            <h1 className="ob-title">{isHe ? 'כמה אימונים בשבוע?' : 'How many workouts a week?'}</h1>
-            <p className="ob-sub">{isHe ? 'עדיף מספר שתעמוד בו באמת.' : 'Pick a number you can actually keep.'}</p>
+            <h1 className="ob-title">{tr('onboardingFlow.howManyWorkoutsAWeek')}</h1>
+            <p className="ob-sub">{tr('onboardingFlow.pickANumberYouCan')}</p>
             <div className="ob-body">
               <div className="ob-freq" role="radiogroup" aria-label={t.workoutsPerWeek}>
                 {[2, 3, 4, 5, 6].map((n) => (
@@ -541,7 +534,7 @@ export default function OnboardingFlow() {
                     onClick={() => selectFrequency(n)}
                   >
                     {n}
-                    {n === 4 && <span className="ob-freq__rec">{isHe ? 'מומלץ' : 'Recommended'}</span>}
+                    {n === 4 && <span className="ob-freq__rec">{tr('t.sleepRecommended')}</span>}
                   </button>
                 ))}
               </div>
@@ -554,7 +547,7 @@ export default function OnboardingFlow() {
                 tapping the tile that's already selected. */}
             <div className="ob-cta">
               <button type="button" className="ob-btn" onClick={next}>
-                {isHe ? 'המשך' : 'Continue'}
+                {tr('onboardingFlow.continue')}
               </button>
             </div>
           </div>
@@ -563,8 +556,8 @@ export default function OnboardingFlow() {
         {/* ═══ BODY (optional, always has sensible defaults) ═══ */}
         {key === 'body' && (
           <div className="wizard-step">
-            <h1 className="ob-title">{isHe ? 'כוונן את התוכנית' : 'Fine-tune your plan'}</h1>
-            <p className="ob-sub">{isHe ? 'אופציונלי. אפשר לדלג ולהוסיף אחר כך.' : 'Optional. You can skip this and add it later.'}</p>
+            <h1 className="ob-title">{tr('onboardingFlow.fineTuneYourPlan')}</h1>
+            <p className="ob-sub">{tr('onboardingFlow.optionalYouCanSkipThis')}</p>
             <div className="ob-body" style={{ gap: 18 }}>
               <div>
                 <div className="ob-field__label">{t.genderLabel}</div>
@@ -584,16 +577,16 @@ export default function OnboardingFlow() {
                   ))}
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 12 }}>
-                <div style={{ flex: 1 }}>
-                  <div className="ob-field__label">{t.heightLabel}</div>
-                  <input className="ob-input" type="number" inputMode="decimal" value={heightCm} onChange={(e) => setHeightCm(e.target.value)} min="100" max="250" />
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                <div style={{ flex: multiUnit ? '1 1 45%' : 1 }}>
+                  <div className="ob-field__label">{fieldLabels.height(t.heightName)}</div>
+                  <HeightField className="ob-input" valueCm={heightCm} onChangeCm={setHeightCm} ariaLabel={t.heightName} />
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div className="ob-field__label">{t.weightLabel}</div>
-                  <input className="ob-input" type="number" inputMode="decimal" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} min="30" max="300" />
+                <div style={{ flex: multiUnit ? '1 1 45%' : 1 }}>
+                  <div className="ob-field__label">{fieldLabels.weight(t.weightName)}</div>
+                  <BodyWeightField className="ob-input" valueKg={weightKg} onChangeKg={setWeightKg} ariaLabel={t.weightName} />
                 </div>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: multiUnit ? '1 1 100%' : 1 }}>
                   <div className="ob-field__label">{t.age}</div>
                   <input className="ob-input" type="number" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} min="13" max="120" />
                 </div>
@@ -601,10 +594,10 @@ export default function OnboardingFlow() {
             </div>
             <div className="ob-cta">
               <button type="button" className="ob-btn" onClick={next}>
-                {isHe ? 'בנה את התוכנית שלי' : 'Build my plan'}
+                {tr('onboardingFlow.buildMyPlan')}
               </button>
               <button type="button" className="ob-skip" onClick={next}>
-                {isHe ? 'דלג בינתיים' : 'Skip for now'}
+                {tr('onboardingFlow.skipForNow')}
               </button>
             </div>
           </div>
@@ -617,25 +610,25 @@ export default function OnboardingFlow() {
               <div className="pr-hero__disc">
                 <ObIcon type="spark" color="var(--accent)" size={32} />
               </div>
-              <h1 className="pr-hero__title">{isHe ? 'התוכנית שלך מוכנה' : 'Your plan is ready'}</h1>
-              <p className="pr-hero__sub">{isHe ? 'נבנתה אישית על סמך התשובות שלך' : 'Built personally from your answers'}</p>
+              <h1 className="pr-hero__title">{tr('onboardingFlow.yourPlanIsReady')}</h1>
+              <p className="pr-hero__sub">{tr('onboardingFlow.builtPersonallyFromYourAnswers')}</p>
               <div className="pr-hero__pills">
                 <span className="pr-pill">{goalLabel}</span>
-                <span className="pr-pill">{frequency} {isHe ? 'אימונים בשבוע' : 'workouts / week'}</span>
+                <span className="pr-pill">{frequency} {tr('onboardingFlow.workoutsWeek')}</span>
               </div>
             </div>
 
             <div className="pr-card">
               <div className="pr-card__head">
-                <span className="pr-card__title">{isHe ? 'שבוע לדוגמה' : 'A sample week'}</span>
+                <span className="pr-card__title">{tr('onboardingFlow.aSampleWeek')}</span>
                 <span className="pr-card__split">{splitName(frequency, isHe)}</span>
               </div>
-              {previewLoading && <div className="pr-card__loading">{isHe ? 'בונה…' : 'Building…'}</div>}
+              {previewLoading && <div className="pr-card__loading">{tr('onboardingFlow.building')}</div>}
               {!previewLoading && (planPreview?.days || []).slice(0, 2).map((d, i) => (
                 <div className="pr-day" key={i}>
                   <div>
                     <div className="pr-day__name">{getDayLabel(d.day, isHe)}</div>
-                    <div className="pr-day__meta">{d.exerciseCount} {isHe ? 'תרגילים' : 'exercises'}</div>
+                    <div className="pr-day__meta">{d.exerciseCount} {tr('common.exercises')}</div>
                   </div>
                   <ObIcon type="dumbbell" color="var(--text-4)" size={18} />
                 </div>
@@ -649,7 +642,7 @@ export default function OnboardingFlow() {
                     {planPreview.days.slice(2, 4).map((d, i) => (
                       <div key={i} style={{ marginTop: i ? 14 : 0 }}>
                         <div className="pr-day__name">{getDayLabel(d.day, isHe)}</div>
-                        <div className="pr-day__meta">{d.exerciseCount} {isHe ? 'תרגילים' : 'exercises'}</div>
+                        <div className="pr-day__meta">{d.exerciseCount} {tr('common.exercises')}</div>
                       </div>
                     ))}
                   </div>
@@ -659,7 +652,7 @@ export default function OnboardingFlow() {
                       <rect x="5" y="11" width="14" height="9" rx="2" />
                       <path d="M8 11V8a4 4 0 0 1 8 0v3" />
                     </svg>
-                    <span>{isHe ? 'התוכנית המלאה נשמרת אחרי הרשמה קצרה' : 'The full plan is saved after a short signup'}</span>
+                    <span>{tr('onboardingFlow.theFullPlanIsSaved')}</span>
                   </div>
                 </div>
               )}
@@ -667,9 +660,9 @@ export default function OnboardingFlow() {
 
             <div className="ob-cta">
               <button type="button" className="ob-btn" onClick={next}>
-                {isHe ? 'להרשמה קצרה כדי לראות את שאר התוכנית' : 'Quick signup to see the rest of the plan'}
+                {tr('onboardingFlow.quickSignupToSeeThe')}
               </button>
-              <div className="pr-fine">{isHe ? '15 שניות · בלי כרטיס אשראי' : '15 seconds · no credit card'}</div>
+              <div className="pr-fine">{tr('onboardingFlow.secondsNoCreditCard')}</div>
             </div>
           </div>
         )}
@@ -678,35 +671,35 @@ export default function OnboardingFlow() {
         {key === 'signup' && (
           user ? (
             <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-3)' }}>
-              {isHe ? 'שומר את ההתקדמות שלך…' : 'Saving your progress…'}
+              {tr('onboardingFlow.savingYourProgress')}
             </div>
           ) : (
             <div className="wizard-step">
-              <h1 className="ob-title" style={{ marginTop: 12 }}>{isHe ? 'כמעט שם' : 'Almost there'}</h1>
-              <p className="ob-sub">{isHe ? 'צור חשבון כדי שהתוכנית וההתקדמות יישמרו.' : 'Create an account so your plan and progress are saved.'}</p>
+              <h1 className="ob-title" style={{ marginTop: 12 }}>{tr('onboardingFlow.almostThere')}</h1>
+              <p className="ob-sub">{tr('onboardingFlow.createAnAccountSoYour')}</p>
 
               <div className="ob-body" style={{ gap: 10 }}>
                 <button type="button" onClick={handleGoogleSignup} disabled={googleLoading || authLoading} className="ob-google">
                   <GoogleMark />
-                  <span>{googleLoading ? (isHe ? 'מתחבר…' : 'Logging in…') : (isHe ? 'המשך עם Google' : 'Continue with Google')}</span>
+                  <span>{googleLoading ? (tr('t.loggingIn')) : (tr('common.continueWithGoogle'))}</span>
                 </button>
 
-                <div className="ob-divider"><span />{isHe ? 'או' : 'or'}<span /></div>
+                <div className="ob-divider"><span />{tr('common.or')}<span /></div>
 
                 <form onSubmit={handleEmailSignup} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div>
-                    <div className="ob-field__label">{isHe ? 'שם' : 'Name'}</div>
+                    <div className="ob-field__label">{tr('onboardingFlow.name')}</div>
                     <input
                       className="ob-input" style={{ fontSize: 15.5, fontWeight: 400 }}
                       type="text" autoComplete="name"
-                      placeholder={isHe ? 'איך לקרוא לך?' : 'What should we call you?'}
+                      placeholder={tr('onboardingFlow.whatShouldWeCallYou')}
                       value={fullName} onChange={(e) => setFullName(e.target.value)}
                     />
                   </div>
                   <div>
                     <div className="ob-field__label">{t.email}</div>
                     <input
-                      id="flow-email" className="ob-input" style={{ fontSize: 15.5, fontWeight: 400, direction: 'ltr', textAlign: isHe ? 'right' : 'left' }}
+                      id="flow-email" className="ob-input" style={{ fontSize: 15.5, fontWeight: 400, direction: 'ltr', textAlign: isRtl ? 'right' : 'left' }}
                       type="email" placeholder="you@example.com" value={email}
                       onChange={(e) => setEmail(e.target.value)} dir="ltr" autoComplete="email" inputMode="email"
                     />
@@ -715,13 +708,13 @@ export default function OnboardingFlow() {
                     <div className="ob-field__label" style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <span>{t.password}</span>
                       <a role="button" tabIndex={0} onClick={() => setShowPassword(!showPassword)} aria-pressed={showPassword} style={{ cursor: 'pointer', color: 'var(--text-4)' }}>
-                        {showPassword ? (isHe ? 'הסתר' : 'hide') : (isHe ? 'הצג' : 'show')}
+                        {showPassword ? (tr('onboardingFlow.hide')) : (tr('onboardingFlow.show'))}
                       </a>
                     </div>
                     <input
-                      id="flow-password" className="ob-input" style={{ fontSize: 15.5, fontWeight: 400, direction: 'ltr', textAlign: isHe ? 'right' : 'left' }}
+                      id="flow-password" className="ob-input" style={{ fontSize: 15.5, fontWeight: 400, direction: 'ltr', textAlign: isRtl ? 'right' : 'left' }}
                       type={showPassword ? 'text' : 'password'}
-                      placeholder={isHe ? 'לפחות 8 תווים, כולל ספרה אחת' : 'At least 8 characters, including a digit'}
+                      placeholder={tr('common.atLeastCharactersIncludingA')}
                       value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" autoComplete="new-password"
                     />
                   </div>
@@ -733,23 +726,26 @@ export default function OnboardingFlow() {
                   <label className="checkbox-row">
                     <input type="checkbox" checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} />
                     <span className="checkbox-row__text">
-                      {isHe ? (
-                        <>קראתי ואני מאשר את <a onClick={openTerms} role="button" tabIndex={0}>תנאי השימוש</a> ו<a onClick={openPrivacy} role="button" tabIndex={0}>מדיניות הפרטיות</a></>
-                      ) : (
-                        <>I agree to the <a onClick={openTerms} role="button" tabIndex={0}>Terms</a> and <a onClick={openPrivacy} role="button" tabIndex={0}>Privacy Policy</a></>
-                      )}
+                      {/* One sentence per language, with the two links placed where that language puts them
+                          ("I agree to the {terms} and {privacy}"): the placeholders are swapped for markers and
+                          the text is split on them, so the word order of Hindi, Urdu or Bengali is the catalog's. */}
+                      {tr('onboardingFlow.agreeSentence', { terms: '\u0001T', privacy: '\u0001P' }).split(/(\u0001[TP])/).map((part, i) => {
+                        if (part === '\u0001T') return <a key={i} onClick={openTerms} role="button" tabIndex={0}>{tr('onboardingFlow.termsLink')}</a>;
+                        if (part === '\u0001P') return <a key={i} onClick={openPrivacy} role="button" tabIndex={0}>{tr('onboardingFlow.privacyLink')}</a>;
+                        return part;
+                      })}
                     </span>
                   </label>
                   <button type="submit" className="ob-btn" disabled={authLoading || !acceptedTerms}>
-                    {authLoading ? (isHe ? 'יוצר חשבון…' : 'Creating…') : (isHe ? 'צור חשבון' : 'Create account')}
+                    {authLoading ? (tr('onboardingFlow.creating')) : (tr('onboardingFlow.createAccount'))}
                   </button>
                 </form>
               </div>
 
               <div className="ob-cta" style={{ paddingTop: 14 }}>
                 <div className="pr-fine">
-                  {isHe ? 'כבר יש לך חשבון? ' : 'Already have an account? '}
-                  <a href="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>{isHe ? 'התחבר' : 'Log in'}</a>
+                  {tr('onboardingFlow.alreadyHaveAnAccount')}
+                  <a href="/login" style={{ color: 'var(--accent)', fontWeight: 600 }}>{tr('common.logIn')}</a>
                 </div>
               </div>
             </div>
@@ -763,16 +759,14 @@ export default function OnboardingFlow() {
               <div className="ob-center__disc">
                 <ObIcon type="bell" color="var(--accent)" size={38} />
               </div>
-              <h1 className="ob-center__title">{isHe ? 'תזכורת קטנה, הרגל גדול' : 'A small reminder, a big habit'}</h1>
+              <h1 className="ob-center__title">{tr('onboardingFlow.aSmallReminderABig')}</h1>
               <p className="ob-center__sub">
-                {isHe
-                  ? 'תזכורת אחת ביום לאימון או לרישום ארוחה. בלי ספאם.'
-                  : 'One reminder a day to train or log a meal. No spam.'}
+                {tr('onboardingFlow.oneReminderADayTo')}
               </p>
               <div className="ob-perks">
                 {[
-                  isHe ? 'תזכורת לאימון ביום שבחרת' : 'A workout reminder on the days you picked',
-                  isHe ? 'עדכון כשמגיע הישג חדש' : 'A nudge when a new achievement lands',
+                  tr('onboardingFlow.aWorkoutReminderOnThe'),
+                  tr('onboardingFlow.aNudgeWhenANew'),
                 ].map((line) => (
                   <div className="ob-perk" key={line}>
                     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)"
@@ -786,10 +780,10 @@ export default function OnboardingFlow() {
             </div>
             <div className="ob-cta">
               <button type="button" className="ob-btn" onClick={allowNotif}>
-                {isHe ? 'אפשר התראות' : 'Enable notifications'}
+                {tr('onboardingFlow.enableNotifications')}
               </button>
               <button type="button" className="ob-skip" onClick={denyNotif}>
-                {isHe ? 'אולי אחר כך' : 'Maybe later'}
+                {tr('t.ratePromptLater')}
               </button>
             </div>
           </div>
@@ -806,17 +800,15 @@ export default function OnboardingFlow() {
                 </svg>
               </div>
               <h1 className="ob-center__title" style={{ fontSize: 28 }}>
-                {isHe
-                  ? `הכל מוכן${firstName ? `, ${firstName}` : ''}! 🎉`
-                  : `All set${firstName ? `, ${firstName}` : ''}! 🎉`}
+                {tr('onboardingFlow.allSet', { v1: firstName ? `, ${firstName}` : '' })}
               </h1>
               <p className="ob-center__sub" style={{ fontSize: 15 }}>
-                {isHe ? 'התוכנית שלך נשמרה. האימון הראשון מחכה לך.' : 'Your plan is saved. Your first workout is waiting.'}
+                {tr('onboardingFlow.yourPlanIsSavedYour')}
               </p>
             </div>
             <div className="ob-cta">
               <button type="button" className="ob-btn" onClick={goToWorkout}>
-                {isHe ? 'קח אותי לאפליקציה' : 'Take me to the app'}
+                {tr('onboardingFlow.takeMeToTheApp')}
               </button>
             </div>
           </div>
@@ -828,6 +820,7 @@ export default function OnboardingFlow() {
 }
 
 function ValueProp({ isHe, slide, setSlide, onSkip, onNext }) {
+  const { tr } = useLang();
   const slides = isHe
     ? [
         { icon: 'target', title: 'תוכנית שנבנית בשבילך', desc: 'כמה שאלות קצרות, ותקבל תוכנית אימונים ותזונה אישית. לא תבנית גנרית.' },
@@ -843,7 +836,7 @@ function ValueProp({ isHe, slide, setSlide, onSkip, onNext }) {
   return (
     <div className="vp">
       <div className="vp__skip-row">
-        <button type="button" className="vp__skip" onClick={onSkip}>{isHe ? 'דלג' : 'Skip'}</button>
+        <button type="button" className="vp__skip" onClick={onSkip}>{tr('common.skip')}</button>
       </div>
       <div className="vp__body">
         <div className="vp__icon" key={slide}>
@@ -859,14 +852,14 @@ function ValueProp({ isHe, slide, setSlide, onSkip, onNext }) {
               key={i}
               type="button"
               onClick={() => setSlide(i)}
-              aria-label={`${isHe ? 'שקף' : 'Slide'} ${i + 1}`}
+              aria-label={`${tr('onboardingFlow.slide')} ${i + 1}`}
               aria-current={i === slide ? 'true' : undefined}
               className={`vp__dot${i === slide ? ' vp__dot--on' : ''}`}
             />
           ))}
         </div>
         <button type="button" className="ob-btn" onClick={onNext}>
-          {slide < 2 ? (isHe ? 'המשך' : 'Continue') : (isHe ? 'בוא נתחיל' : 'Get started')}
+          {slide < 2 ? (tr('onboardingFlow.continue')) : (tr('onboardingFlow.getStarted'))}
         </button>
       </div>
     </div>

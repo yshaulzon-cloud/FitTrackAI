@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useLang } from '../context/LanguageContext';
+import { fmtNumber } from '../lib/format.mjs';
 import { daysWord, streakChip } from '../lib/plural.mjs';
 
 const BADGE_ICONS = {
@@ -135,7 +136,7 @@ function LevelRing({ level, percent, label }) {
 export default function ProgressionPanel({ api, view = 'prog' }) {
   const showProg = view === 'prog';
   const showBadges = view === 'badges';
-  const { t, lang } = useLang();
+  const { t, lang, tr } = useLang();
   const isHe = lang === 'he';
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -215,23 +216,23 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
       {/* ─── Hero: Level ring + clear CTA ───────────────────── */}
       {showProg && (
       <div className="xp-hero">
-        <LevelRing level={data.level} percent={data.progressPercent} label={isHe ? 'רמה' : 'Level'} />
+        <LevelRing level={data.level} percent={data.progressPercent} label={tr('t.xpLevel')} />
         <div className="xp-hero__info">
-          <div className="xp-hero__total">{data.totalXP.toLocaleString()} XP</div>
+          <div className="xp-hero__total">{fmtNumber(data.totalXP)} XP</div>
           <div className="xp-hero__cta-text">
             {isHe ? (
-              <>עוד <strong>{xpToNext.toLocaleString()} XP</strong> לרמה {data.level + 1}</>
+              <>עוד <strong>{fmtNumber(xpToNext)} XP</strong> לרמה {data.level + 1}</>
             ) : (
-              <>Need <strong>{xpToNext.toLocaleString()} XP</strong> for level {data.level + 1}</>
+              <>Need <strong>{fmtNumber(xpToNext)} XP</strong> for level {data.level + 1}</>
             )}
           </div>
           <div style={{ fontSize: 13, color: 'var(--text-3)' }}>
-            {data.progressPercent}% {isHe ? 'לרמה הבאה' : 'to next level'}
+            {data.progressPercent}% {tr('progressionPanel.toNextLevel')}
           </div>
         </div>
         {data.currentStreak > 0 && (
           <div className="xp-hero__streak">
-            <StatIcon type="flame" color="var(--streak, #FF9A4D)" size={20} /> {streakChip(data.currentStreak, isHe)}
+            <StatIcon type="flame" color="var(--streak, #FF9A4D)" size={20} /> {streakChip(data.currentStreak, tr)}
           </div>
         )}
       </div>
@@ -242,12 +243,12 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
       <div className="streak-grid">
         <div className="streak-card">
           <div className="streak-icon" style={{ '--tint': 'var(--streak, #FF9A4D)' }}><StatIcon type="flame" color="var(--tint)" size={34} /></div>
-          <div className="streak-value">{data.currentStreak}<span style={{ fontSize: 14, fontWeight: 400 }}> {daysWord(data.currentStreak, isHe)}</span></div>
+          <div className="streak-value">{data.currentStreak}<span style={{ fontSize: 14, fontWeight: 400 }}> {daysWord(data.currentStreak, tr)}</span></div>
           <div className="streak-label">{t.currentStreak}</div>
         </div>
         <div className="streak-card">
           <div className="streak-icon" style={{ '--tint': 'var(--c-carbs, #4D9FFF)' }}><StatIcon type="bullseye" color="var(--tint)" size={34} /></div>
-          <div className="streak-value">{data.calorieStreak}<span style={{ fontSize: 14, fontWeight: 400 }}> {daysWord(data.calorieStreak, isHe)}</span></div>
+          <div className="streak-value">{data.calorieStreak}<span style={{ fontSize: 14, fontWeight: 400 }}> {daysWord(data.calorieStreak, tr)}</span></div>
           <div className="streak-label">{t.longestStreak}</div>
         </div>
         <div className="streak-card">
@@ -296,7 +297,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
       {showBadges && (
         <>
           <div className="bdg-heading">
-            {isHe ? 'הושגו' : 'Earned'} · {tiers.unlocked.length}
+            {tr('progressionPanel.earned')} · {tiers.unlocked.length}
           </div>
           {tiers.unlocked.length > 0 ? (
             <div className="bdg-grid">
@@ -317,14 +318,14 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
             </div>
           ) : (
             <div className="bdg-empty">
-              {isHe ? 'עדיין אין תגים. כל פעילות מקרבת אותך.' : 'No badges yet. Every activity gets you closer.'}
+              {tr('progressionPanel.noBadgesYetEveryActivity')}
             </div>
           )}
 
           {/* ─── Closest to earning ───────────────────────────── */}
           {tiers.reach.length > 0 && (
             <>
-              <div className="bdg-heading">{isHe ? 'הקרובים להשגה' : 'Closest to earning'}</div>
+              <div className="bdg-heading">{tr('progressionPanel.closestToEarning')}</div>
               <div className="bdg-reach">
                 {tiers.reach.map(({ id, have, need, pct }) => (
                   <div className="bdg-reach__row" key={id}>
@@ -350,9 +351,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
                 <path d="M8 11V8a4 4 0 0 1 8 0v3" />
               </svg>
               <span>
-                {isHe
-                  ? `עוד ${tiers.locked.length} תגים · ${lockedOpen ? 'הסתר' : 'הצג הכל'}`
-                  : `${tiers.locked.length} more · ${lockedOpen ? 'hide' : 'show all'}`}
+                {tr('progressionPanel.more', { length: tiers.locked.length, toggle: lockedOpen ? tr('progressionPanel.hideList') : tr('progressionPanel.showAll') })}
               </span>
             </button>
           )}
@@ -392,4 +391,4 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
       )}
     </>
   );
-}
+}

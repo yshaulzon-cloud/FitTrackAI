@@ -1,8 +1,9 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { readSavedLang } from './LanguageContext';
+import { getEffectiveLang } from './LanguageContext';
 import ReauthDialog from '../components/ReauthDialog';
 import { fetchOrNetworkError, readJsonSafe, serverMessage } from '../lib/netError.mjs';
 import { setWorkoutQuietUntil } from '../lib/notifications';
+import { useLang } from './LanguageContext';
 
 const AuthContext = createContext(null);
 
@@ -11,6 +12,7 @@ const AuthContext = createContext(null);
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3001' : '');
 
 export function AuthProvider({ children }) {
+  const { tr } = useLang();
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('token'));
   const [loading, setLoading] = useState(true);
@@ -52,7 +54,7 @@ export function AuthProvider({ children }) {
   }
 
   function pickMsg(data) {
-    const isHe = readSavedLang() !== 'en';
+    const isHe = getEffectiveLang() === 'he';
     if (isHe) return data.messageHe || data.message || serverMessage(isHe);
     return data.messageEn || data.message || serverMessage(isHe);
   }
@@ -60,7 +62,7 @@ export function AuthProvider({ children }) {
   // fetch + JSON that never leaks "Failed to fetch" or "Unexpected token <" to the screen (QA Q3):
   // a dropped connection becomes a localised error with code NETWORK, a non-JSON body becomes {}.
   async function request(url, options) {
-    const res = await fetchOrNetworkError(fetch, url, options, readSavedLang() !== 'en');
+    const res = await fetchOrNetworkError(fetch, url, options, getEffectiveLang() === 'he');
     const data = await readJsonSafe(res);
     return { res, data };
   }
@@ -211,20 +213,20 @@ export function AuthProvider({ children }) {
   }
 
   async function refreshSessionWithGoogle() {
-    const isHe = readSavedLang() !== 'en';
+    const isHe = getEffectiveLang() === 'he';
     const data = await loginWithGoogle({ deferCommit: true, existingOnly: true });
     // A different Google account must not take over the session of the signed-in one.
     const myId = user?.id || user?._id;
     if (!data?.user?.id || (myId && String(data.user.id) !== String(myId))) {
-      throw new Error(isHe ? 'חשבון Google הזה שונה מהחשבון המחובר' : 'This Google account is not the one signed in');
+      throw new Error(tr('authContext.thisGoogleAccountIsNot'));
     }
     replaceToken(data.token);
     return data;
   }
 
   function cancelledError() {
-    const isHe = readSavedLang() !== 'en';
-    const err = new Error(isHe ? 'הפעולה בוטלה' : 'Cancelled');
+    const isHe = getEffectiveLang() === 'he';
+    const err = new Error(tr('authContext.cancelled'));
     err.code = 'REAUTH_CANCELLED';
     return err;
   }
@@ -289,7 +291,7 @@ export function AuthProvider({ children }) {
       {children}
       {reauth && (
         <ReauthDialog
-          isHe={readSavedLang() !== 'en'}
+          isHe={getEffectiveLang() === 'he'}
           email={user?.email}
           onPassword={async (pw) => { await refreshSessionWithPassword(pw); finishReauth(true); }}
           onGoogle={async () => { await refreshSessionWithGoogle(); finishReauth(true); }}

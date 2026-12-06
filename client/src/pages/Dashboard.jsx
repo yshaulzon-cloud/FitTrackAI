@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3001' : '');
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
+import { fmtDate, fmtNumber } from '../lib/format.mjs';
 import { useTheme } from '../context/ThemeContext';
 import { useLegal } from '../context/LegalContext';
 import { useAccessibility } from '../context/AccessibilityContext';
@@ -30,7 +31,19 @@ import { useReminderSync } from '../lib/useReminderSync';
 import { cycleStatus } from '../lib/workoutCycle.mjs';
 import { friendlyError } from '../lib/netError.mjs';
 import { exportFileName, exportJson, exportCounts, exportDelivery } from '../lib/exportData.mjs';
+import { buildExportReport, exportReportJobName } from '../lib/exportReport.mjs';
+import { printHtml, PrintError, printErrorMessage } from '../lib/printHtml.js';
 import { attributionText } from '../lib/foodAttribution.mjs';
+import { scrollToTop } from '../lib/scrollTop.mjs';
+import { pushTab, popTab, backRegistry } from '../lib/backStack.mjs';
+import { useBackHandler, useBackGuard } from '../lib/useBackStack';
+import { useRatePrompt } from '../lib/useRatePrompt';
+import RatePromptSheet from '../components/RatePromptSheet';
+import LanguagePicker from '../components/LanguagePicker';
+import UnitsSettings from '../components/UnitsSettings';
+import { BodyWeightField, HeightField, useFieldLabels } from '../components/UnitFields';
+import { useUnits } from '../context/UnitsContext';
+import { LANGUAGES, getLanguage, languageSettingsSearchText } from '../lib/locale.mjs';
 import {
   CATEGORIES, CATEGORY_LABELS, NOTIF_TYPES, readPrefs, writeEnabled, writeTime, writeWeekday,
   writeMaster, writeCategory, fmtTime, isQuietTime, isActive,
@@ -70,13 +83,37 @@ function writeCachedStreak(count) {
 
 export default function Dashboard() {
   const { user, logout, api } = useAuth();
-  const { t, lang } = useLang();
+  const { t, lang, tr } = useLang();
   const isHe = lang === 'he';
   const { setLanguage } = useLang();
   const location = useLocation();
   // Lets the end of the onboarding flow land directly on a specific tab
   // (e.g. the workout tab) instead of always opening on the overview.
-  const [activeTab, setActiveTab] = useState(() => location.state?.tab || 'overview');
+  const [activeTab, setActiveTabState] = useState(() => location.state?.tab || 'overview');
+  // The tabs the user came through, so the phone's back button (and Settings' own back arrow) can
+  // return to the previous one. Every tab change goes through setActiveTab below; see lib/backStack.mjs.
+  const activeTabRef = useRef(activeTab);
+  const tabTrailRef = useRef([]);
+  const setActiveTab = (next) => {
+    const current = activeTabRef.current;
+    if (next === current) return;
+    tabTrailRef.current = pushTab(tabTrailRef.current, current, next);
+    activeTabRef.current = next;
+    setActiveTabState(next);
+  };
+  // One step back along the trail; false when there is nowhere to go (on Today with nothing open).
+  const goBackOneTab = () => {
+    const r = popTab(tabTrailRef.current, activeTabRef.current);
+    if (!r) return false;
+    tabTrailRef.current = r.trail;
+    activeTabRef.current = r.tab;
+    setActiveTabState(r.tab);
+    return true;
+  };
+  // Registered first (Dashboard mounts before any sheet), so every sheet and Settings sub-screen
+  // opened later is asked before this and closes first. Browser back (web) uses the same layers.
+  useBackHandler(true, goBackOneTab);
+  useBackGuard();
   // A field Settings should open straight to, once ('workoutsPerWeek'). Settings
   // clears it as soon as it has opened, so the avatar keeps landing on its home.
   const [settingsFocus, setSettingsFocus] = useState(null);
@@ -101,6 +138,15 @@ export default function Dashboard() {
 
   const isAdmin = profileData?.isAdmin || false;
 
+  // "Rate Areto on Google Play" after 15 minutes of use (Android app only; rules in lib/ratePrompt.mjs).
+  // Calm = the data has loaded, no celebration toast is up, and no sheet, dialog, live workout or Settings
+  // sub-screen is open: each of those registers a back-button layer, so the only layer left is this
+  // component's own tab handler above (1). If another always-on layer is ever added, raise that number,
+  // otherwise the ask would never find a calm moment (it fails safe: it just never shows).
+  const rate = useRatePrompt({
+    isCalm: () => !loading && !xpToast && !streakToast && backRegistry.size <= 1,
+  });
+
   // Keeps local reminders in step with what's already been done today (meals
   // eaten, workout done, streak safe…). Lives here, not in Settings, so it runs
   // on every app open and resume rather than only while Settings is on screen.
@@ -124,10 +170,10 @@ export default function Dashboard() {
   ];
 
   const mobileTabs = [
-    { id: 'overview',  label: isHe ? 'היום'   : 'Today'   },
-    { id: 'workout',   label: isHe ? 'אימון'  : 'Train'   },
-    { id: 'nutrition', label: isHe ? 'תזונה' : 'Eat'     },
-    { id: 'progress',  label: isHe ? 'מסע'   : 'Journey' },
+    { id: 'overview',  label: tr('common.today')   },
+    { id: 'workout',   label: tr('dashboard.train')   },
+    { id: 'nutrition', label: tr('dashboard.eat')     },
+    { id: 'progress',  label: tr('dashboard.journey') },
   ];
 
   // Settings sits outside the four main tabs: it hides the chrome and owns the
@@ -143,6 +189,11 @@ export default function Dashboard() {
   useEffect(() => {
     loadData();
   }, []);
+
+  // A tab always opens at its top. The page (not the tab) owns the scroll position, so without
+  // this a long "Today" scrolled to the bottom carried over into "Train" / "Eat". It runs only
+  // when the tab itself changes — closing a sheet or re-rendering leaves the position alone.
+  useEffect(() => { scrollToTop(); }, [activeTab]);
 
   async function loadData() {
     try {
@@ -230,6 +281,7 @@ export default function Dashboard() {
     <div className="app-layout">
       {xpToast && <XPToast xpEvents={xpToast} onDone={() => setXpToast(null)} />}
       {streakToast && <StreakToast streak={streakToast} onDone={() => setStreakToast(null)} />}
+      {rate.open && <RatePromptSheet onAnswer={rate.answer} />}
       <aside className="sidebar">
         <div className="sidebar-logo">
           <h2>{t.appName}</h2>
@@ -274,6 +326,7 @@ export default function Dashboard() {
             api={api}
             showXP={showXP}
             setActiveTab={setActiveTab}
+            onUpdateBody={openBodyUpdate}
             progressionData={progressionData}
             dailyStreak={dailyStreak}
           />
@@ -306,6 +359,7 @@ export default function Dashboard() {
             onUpdate={loadData}
             showXP={showXP}
             dayType={dayType}
+            active={activeTab === 'nutrition'}
           />
         </div>
 
@@ -327,14 +381,14 @@ export default function Dashboard() {
         {activeTab === 'progress' && (
           <>
             <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: 'var(--text-1)' }}>
-              {isHe ? 'המסע שלך' : 'Your journey'}
+              {tr('t.progressionTitle')}
             </h1>
             {/* Sub-tabs (prototype): progress / badges / goals */}
             <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
               {[
-                { id: 'prog', label: isHe ? 'התקדמות' : 'Progress' },
-                { id: 'badges', label: isHe ? 'תגים' : 'Badges' },
-                { id: 'goals', label: isHe ? 'יעדים' : 'Goals' },
+                { id: 'prog', label: tr('t.tabProgress') },
+                { id: 'badges', label: tr('dashboard.badges') },
+                { id: 'goals', label: tr('t.tabGoals') },
               ].map((s) => {
                 const on = journeyView === s.id;
                 return (
@@ -377,7 +431,9 @@ export default function Dashboard() {
         )}
 
         {activeTab === 'admin' && isAdmin && (
-          <AdminPanel api={api} />
+          <div className="allow-select">{/* admins copy emails / ids out of this panel */}
+            <AdminPanel api={api} />
+          </div>
         )}
 
         {activeTab === 'settings' && (
@@ -390,7 +446,7 @@ export default function Dashboard() {
             onUpdate={loadData}
             logout={logout}
             level={progressionData?.level}
-            onExit={() => setActiveTab('overview')}
+            onExit={() => { if (!goBackOneTab()) setActiveTab('overview'); }}
             focus={settingsFocus}
             onFocusDone={() => setSettingsFocus(null)}
           />
@@ -401,10 +457,10 @@ export default function Dashboard() {
           Settings is a full screen with its own back-arrow header, so the
           topbar and the bottom nav both step aside for it. */}
       {!settingsOpen && (
-      <header className="mobile-topbar" aria-label={isHe ? 'שורת עליון' : 'Top bar'}>
+      <header className="mobile-topbar" aria-label={tr('dashboard.topBar')}>
         {/* Flame streak pill — first child = rightmost in RTL */}
         {dailyStreak > 0 ? (
-          <div className="mobile-topbar__streak" aria-label={streakChip(dailyStreak, isHe)}>
+          <div className="mobile-topbar__streak" aria-label={streakChip(dailyStreak, tr)}>
             <img src="/streak-logo.png" alt="" style={{ width: 28, height: 28, objectFit: 'contain', display: 'block' }} />
             <span className="mobile-topbar__streak-count">{dailyStreak}</span>
           </div>
@@ -420,7 +476,7 @@ export default function Dashboard() {
           type="button"
           className="mobile-topbar__profile"
           onClick={() => setActiveTab('settings')}
-          aria-label={isHe ? 'הגדרות וחשבון' : 'Settings & account'}
+          aria-label={tr('dashboard.settingsAccount')}
         >
           <span className="mobile-topbar__avatar">
             {(profileData?.name || '?').charAt(0).toUpperCase()}
@@ -430,7 +486,7 @@ export default function Dashboard() {
       )}
 
       {!settingsOpen && (
-      <nav className="mobile-nav" aria-label={isHe ? 'ניווט ראשי' : 'Primary navigation'}>
+      <nav className="mobile-nav" aria-label={tr('dashboard.primaryNavigation')}>
         {mobileTabs.map((tab) => {
           const isActive = tab.id === 'progress'
             ? ['progress', 'goals', 'xp'].includes(activeTab)
@@ -522,6 +578,8 @@ function NavTabIcon({ id, active }) {
 // Streak tier controls size and glow intensity.
 
 function MacroRing({ caloriePct, calorieTarget, calorieProgress, isHe }) {
+  const { tr } = useLang();
+  const u = useUnits();
   const r = 56;
   const c = 2 * Math.PI * r;
   const dash = (Math.min(caloriePct, 100) / 100) * c;
@@ -551,19 +609,19 @@ function MacroRing({ caloriePct, calorieTarget, calorieProgress, isHe }) {
       {showEmpty ? (
         <>
           <text x="70" y="68" textAnchor="middle" fontFamily="Heebo" fontSize="22" fontWeight="800" fill="var(--text-1)">
-            {(calorieTarget || 0).toLocaleString()}
+            {fmtNumber((calorieTarget || 0))}
           </text>
           <text x="70" y="88" textAnchor="middle" fontFamily="Heebo" fontSize="10" fill="var(--text-3)" letterSpacing="0.04em">
-            {isHe ? 'יעד היום · התחל' : "Today's target · start"}
+            {tr('dashboard.todaySTargetStart')}
           </text>
         </>
       ) : (
         <>
           <text x="70" y="64" textAnchor="middle" fontFamily="Heebo" fontSize="22" fontWeight="800" fill="var(--text-1)">
-            {Math.round(remaining).toLocaleString()}
+            {u.energy(Math.round(remaining), { withUnit: false })}
           </text>
           <text x="70" y="86" textAnchor="middle" fontFamily="Heebo" fontSize="10" fill="var(--text-3)">
-            {isHe ? 'קלוריות נותרו' : 'kcal left'}
+            {tr('dashboard.left', { energyLabelLong: u.energyLabelLong, energyLabel: u.energyLabel })}
           </text>
         </>
       )}
@@ -646,7 +704,7 @@ function formatDate(lang) {
     const months = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
     return `${days[d.getDay()]}, ${d.getDate()} ב${months[d.getMonth()]}`;
   }
-  return d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+  return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 const BODY_UPDATE_KEY = 'bodyUpdateLastSeen';
@@ -674,8 +732,9 @@ function dismissHomeIntro() {
   localStorage.setItem(HOME_INTRO_KEY, '1');
 }
 
-function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userName, api, showXP, setActiveTab, progressionData, dailyStreak }) {
-  const { t, lang } = useLang();
+function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userName, api, showXP, setActiveTab, onUpdateBody, progressionData, dailyStreak }) {
+  const { t, lang, isRtl, tr } = useLang();
+  const u = useUnits();
   const isHe = lang === 'he';
   const [showBodyPrompt, setShowBodyPrompt] = useState(() => shouldShowBodyPrompt());
 
@@ -724,23 +783,23 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
   let showNextStep = true;
   if (!hasLoggedToday) {
     nextTitle = !targetKnown
-      ? (isHe ? 'התחל את היום' : 'Start your day')
-      : (isHe ? `התחל את היום: ${calorieTarget.toLocaleString()} קלוריות ביעד` : `Start your day: ${calorieTarget.toLocaleString()} kcal target`);
-    nextSub = isHe ? 'רשום את הארוחה הראשונה כדי להתחיל לעקוב.' : 'Log your first meal to start tracking.';
+      ? (tr('dashboard.startYourDay'))
+      : (tr('dashboard.startYourDayTarget', { v1: u.energy(calorieTarget, { long: true }), v2: u.energy(calorieTarget) }));
+    nextSub = tr('dashboard.logYourFirstMealTo');
     nextAction = () => setActiveTab('nutrition');
   } else if (proteinRemaining > 30) {
-    nextTitle = isHe ? `נותרו ${Math.round(proteinRemaining)}g חלבון להיעד` : `${Math.round(proteinRemaining)}g protein left`;
-    nextSub = isHe ? 'שייק חלבון, יוגורט יווני או חזה עוף יסגרו את הפער.' : 'A shake, Greek yogurt, or chicken will close the gap.';
+    nextTitle = tr('dashboard.gProteinLeft', { v1: Math.round(proteinRemaining) });
+    nextSub = tr('dashboard.aShakeGreekYogurtOr');
     nextAction = () => setActiveTab('nutrition');
   } else if (!hasWorkoutToday && workoutGoalMet) {
     showNextStep = false;
   } else if (!hasWorkoutToday) {
-    nextTitle = isHe ? `אימון של היום מחכה לך` : `Today's workout is waiting`;
-    nextSub = isHe ? `${profile?.workoutsPerWeek || 4} אימונים השבוע. אל תפספס.` : `${profile?.workoutsPerWeek || 4} workouts this week. Don't miss it.`;
+    nextTitle = tr('dashboard.todaySWorkoutIsWaiting');
+    nextSub = tr('dashboard.workoutsThisWeekDonT', { v1: profile?.workoutsPerWeek || 4 });
     nextAction = () => setActiveTab('workout');
   } else {
-    nextTitle = isHe ? 'כל הכבוד! עמדת ביעדים להיום' : 'Great work! All goals done for today';
-    nextSub = isHe ? 'אכלת טוב ואימנת. נח ותתאושש.' : 'You ate well and trained. Rest and recover.';
+    nextTitle = tr('dashboard.greatWorkAllGoalsDone');
+    nextSub = tr('dashboard.youAteWellAndTrained');
     nextAction = () => {};
   }
 
@@ -767,10 +826,10 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
             </svg>
           </div>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--text-1)' }}>
-            {isHe ? `ברוך הבא, ${userName || ''}` : `Welcome, ${userName || ''}`}
+            {tr('dashboard.welcome', { v1: userName || '' })}
           </div>
           <div style={{ fontSize: 13.5, color: 'var(--text-3)', marginTop: 6 }}>
-            {isHe ? 'שני צעדים קטנים כדי להתחיל' : 'Two small steps to get started'}
+            {tr('dashboard.twoSmallStepsToGet')}
           </div>
         </div>
 
@@ -780,12 +839,12 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v18M5 3v4a3 3 0 0 0 6 0V3M17 21V3c-2 .8-3.5 3-3.5 5.5 0 2.3 1.5 4 3.5 4.5" /></svg>
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{isHe ? 'רשום ארוחה ראשונה' : 'Log your first meal'}</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{tr('dashboard.logYourFirstMeal')}</div>
               <div style={{ fontSize: 12.5, color: 'var(--text-3)', marginTop: 2 }}>{!targetKnown
-                ? (isHe ? 'היעד לא נטען' : 'Target not loaded')
-                : (isHe ? `היעד שלך: ${calorieTarget.toLocaleString()} קלוריות ליום` : `Your target: ${calorieTarget.toLocaleString()} kcal/day`)}</div>
+                ? (tr('dashboard.targetNotLoaded'))
+                : (tr('dashboard.yourTargetDay', { v1: u.energy(calorieTarget, { long: true }), v2: u.energy(calorieTarget) }))}</div>
             </div>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={isHe ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} /></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={isRtl ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} /></svg>
           </button>
 
           <button type="button" onClick={() => setActiveTab('workout')} style={{ textAlign: 'start', display: 'flex', alignItems: 'center', gap: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 16, padding: 16, cursor: 'pointer', fontFamily: 'inherit' }}>
@@ -793,15 +852,15 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" /></svg>
             </div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{isHe ? 'התחל את האימון הראשון' : 'Start your first workout'}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-3)', marginTop: 2 }}>{isHe ? `${profile?.workoutsPerWeek || 4} אימונים בשבוע בתוכנית שלך` : `${profile?.workoutsPerWeek || 4} workouts/week in your plan`}</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{tr('dashboard.startYourFirstWorkout')}</div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-3)', marginTop: 2 }}>{tr('dashboard.workoutsWeekInYourPlan', { v1: profile?.workoutsPerWeek || 4 })}</div>
             </div>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={isHe ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} /></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-4)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={isRtl ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} /></svg>
           </button>
         </div>
 
         <button type="button" onClick={() => { dismissHomeIntro(); setShowFirstTime(false); }} style={{ display: 'block', width: '100%', textAlign: 'center', background: 'none', border: 'none', color: 'var(--text-4)', fontSize: 13, fontFamily: 'inherit', cursor: 'pointer', marginTop: 22, padding: 8 }}>
-          {isHe ? 'דלג, עבור ישר לאפליקציה המלאה' : 'Skip, take me straight to the full app'}
+          {tr('dashboard.skipTakeMeStraightTo')}
         </button>
       </div>
     );
@@ -816,13 +875,14 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
             <rect x="3" y="9" width="18" height="6" rx="1.5" /><path d="M7 9v3M11 9v3M15 9v3" />
           </svg>
           <span style={{ flex: 1, fontSize: 13, color: '#93A0B4' }}>
-            {isHe ? 'זה הזמן לעדכן נתוני גוף שבועיים' : 'Time for your weekly body check-in'}
+            {tr('dashboard.timeForYourWeeklyBody')}
           </span>
-          <button type="button" onClick={() => { dismissBodyPrompt(); setShowBodyPrompt(false); setActiveTab('settings'); }}
+          {/* Straight to Settings → "weight & height" (openBodyUpdate also marks the prompt as seen). */}
+          <button type="button" onClick={() => { dismissBodyPrompt(); setShowBodyPrompt(false); onUpdateBody(); }}
             style={{ background: 'none', border: 'none', fontSize: 13, fontWeight: 600, color: '#2FE3C2', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
-            {isHe ? 'עדכן' : 'Update'}
+            {tr('dashboard.update')}
           </button>
-          <button type="button" onClick={() => { dismissBodyPrompt(); setShowBodyPrompt(false); }} aria-label={isHe ? 'סגור' : 'Dismiss'}
+          <button type="button" onClick={() => { dismissBodyPrompt(); setShowBodyPrompt(false); }} aria-label={tr('common.dismiss')}
             style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 0 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5E6B7E" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
@@ -833,10 +893,10 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--text-1)', margin: 0 }}>
-            {userName ? `${getGreeting(lang)}, ${userName}` : (isHe ? 'ברוך שובך' : 'Welcome back')}
+            {userName ? `${getGreeting(lang)}, ${userName}` : (tr('common.welcomeBack'))}
           </h1>
           <span style={{ fontSize: 11.5, fontWeight: 600, color: '#8F8AF7', background: 'rgba(143,138,247,.1)', borderRadius: 999, padding: '3px 10px', flexShrink: 0 }}>
-            {isHe ? `רמה ${progressionData?.level ?? 1}` : `Level ${progressionData?.level ?? 1}`}
+            {tr('dashboard.level', { v1: progressionData?.level ?? 1 })}
           </span>
         </div>
         <div style={{ fontSize: 13.5, color: '#7C8798', marginTop: 4 }}>{formatDate(lang)}</div>
@@ -855,31 +915,35 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
             </svg>
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--text-1)', lineHeight: 1 }}>
-                {Math.round(calorieProgress).toLocaleString()}
+                {u.energy(Math.round(calorieProgress), { withUnit: false })}
               </div>
               <div style={{ fontSize: 11, color: '#7C8798', marginTop: 4 }}>
                 {!targetKnown
-                  ? (isHe ? 'יעד לא נטען' : 'target not loaded')
-                  : (isHe ? `מתוך ${calorieTarget.toLocaleString()} קק״ל` : `of ${calorieTarget.toLocaleString()} kcal`)}
+                  ? (tr('dashboard.targetNotLoaded2'))
+                  : (tr('dashboard.of', { v1: u.energy(calorieTarget, { brackets: false }) }))}
               </div>
             </div>
           </div>
           {/* Macro bars */}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <HeroMacroBar label={isHe ? 'חלבון' : 'Protein'} current={proteinProgress} target={proteinTarget} color="#F5698C" />
-            <HeroMacroBar label={isHe ? 'פחמימות' : 'Carbs'} current={carbsProgress} target={carbsTarget} color="#4D9FFF" />
-            <HeroMacroBar label={isHe ? 'שומן' : 'Fat'} current={fatProgress} target={fatTarget} color="#FFB648" />
+            <HeroMacroBar label={tr('t.protein')} current={proteinProgress} target={proteinTarget} color="#F5698C" />
+            <HeroMacroBar label={tr('t.carbs')} current={carbsProgress} target={carbsTarget} color="#4D9FFF" />
+            <HeroMacroBar label={tr('t.fat')} current={fatProgress} target={fatTarget} color="#FFB648" />
           </div>
         </div>
         {/* CTA row */}
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
           <button onClick={() => setActiveTab('nutrition')} style={{ flex: 1.6, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'linear-gradient(135deg,#36E8C6,#1EC0A2)', color: '#04241B', fontWeight: 700, border: 'none', borderRadius: 14, padding: 14, fontSize: 15.5, fontFamily: 'inherit', cursor: 'pointer' }}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#04241B" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            {isHe ? 'הוסף ארוחה' : 'Add meal'}
+            {tr('t.addMeal')}
           </button>
-          <button onClick={() => setActiveTab('workout')} style={{ flex: 1, background: 'var(--fill-faint)', border: '1px solid var(--border)', color: 'var(--text-1)', borderRadius: 14, padding: 14, fontSize: 15, fontFamily: 'inherit', cursor: 'pointer' }}>
-            {isHe ? 'אימון' : 'Train'}
-          </button>
+          {/* Already trained today (one workout a day): the quick "Train" shortcut steps aside
+              and "Add meal" takes the whole row. While history is still loading, both show. */}
+          {!hasWorkoutToday && (
+            <button onClick={() => setActiveTab('workout')} style={{ flex: 1, background: 'var(--fill-faint)', border: '1px solid var(--border)', color: 'var(--text-1)', borderRadius: 14, padding: 14, fontSize: 15, fontFamily: 'inherit', cursor: 'pointer' }}>
+              {tr('dashboard.train')}
+            </button>
+          )}
         </div>
       </div>
 
@@ -901,13 +965,13 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
       <div style={{ marginBottom: 14, background: 'var(--surface)', border: '1px solid var(--border-faint)', borderRadius: 18, padding: '16px 18px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>
-            {isHe ? 'השבוע שלך' : 'Your week'}
+            {tr('dashboard.yourWeek')}
           </span>
           {streak > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
               <img src="/streak-logo.png" alt="" style={{ width: 18, height: 18, objectFit: 'contain' }} />
               <span style={{ fontSize: 12.5, color: 'var(--streak-text)', fontWeight: 500 }}>
-                {streakHeadline(streak, isHe)}
+                {streakHeadline(streak, tr)}
               </span>
             </div>
           )}
@@ -961,7 +1025,9 @@ function StIc({ type, color = '#fff', size = 18 }) {
 
 function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, level, onExit, workoutHistory, focus, onFocusDone }) {
   const [adaptOn, setAdaptOn] = useState(() => isAdaptEnabled());
-  const { t, lang, setLanguage } = useLang();
+  const { t, lang, variant, setLanguage, intlLocale, isRtl, tr } = useLang();
+  const u = useUnits();
+  const fieldLabels = useFieldLabels();
   const { theme, setTheme } = useTheme();
   const { openPrivacy, openTerms } = useLegal();
   const { user, refreshSessionWithPassword } = useAuth();
@@ -969,6 +1035,10 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
 
   // ── Navigation ───────────────────────────────────────────
   const [screen, setScreen] = useState(() => (focus === 'workoutsPerWeek' || focus === 'body' ? 'body' : 'home'));
+  // Each Settings sub-screen opens at its top (the page scroll would otherwise carry over from
+  // the previous sub-screen). Declared before the "goal reached" effect below on purpose: that
+  // one scrolls a field into view afterwards and must win.
+  useEffect(() => { scrollToTop(); }, [screen]);
   // Opened from the "goal reached" sheet: bring "workouts per week" into view and
   // highlight it for a moment. The goal itself is the user's to change and save.
   const goalFieldRef = useRef(null);
@@ -988,12 +1058,16 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   const [sheet,  setSheet]  = useState(null);
   const [toast,  setToast]  = useState('');
   const [search, setSearch] = useState('');
+  // Phone / browser back: an open sheet closes first, then a sub-screen returns to the Settings
+  // list (the on-screen arrow does the same), then Dashboard takes the user back a tab.
+  useBackHandler(!!sheet, () => { setSheet(null); });
+  useBackHandler(screen !== 'home', () => { setScreen('home'); });
   const toastTimerRef = useRef(null);
 
-  const flashToast = (msg) => {
+  const flashToast = (msg, ms = 2500) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(msg);
-    toastTimerRef.current = setTimeout(() => setToast(''), 2500);
+    toastTimerRef.current = setTimeout(() => setToast(''), ms);
   };
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
@@ -1067,11 +1141,35 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   // (There used to be a "two-factor auth" toggle here. It only wrote a localStorage flag; the server has no
   // second factor, so it promised protection that did not exist. Removed — QA finding F8b.)
 
-  // Export my data: GET /user/export → a JSON file (share sheet / download / clipboard, by device).
-  const [exporting, setExporting] = useState(false);
+  // Export my data: GET /user/export, delivered two ways (the same call, the same re-auth step):
+  //   'pdf'  — a readable report (lib/exportReport.mjs) through the shared print helper → "Save as PDF";
+  //   'json' — the complete machine-readable file (share sheet / download / clipboard, by device), for
+  //            moving the data to another service.
+  const [exporting, setExporting] = useState(null); // null | 'pdf' | 'json'
+
+  // The data is fetched BEFORE the report tab is opened on purpose: the session re-check dialog
+  // (REAUTH_REQUIRED) and the 429 message show in this window, which a freshly opened tab would hide.
+  // In the browser the tab opens right after the answer, still from the tap, which Chrome allows; a
+  // browser that does not gets the "allow pop-ups" message, and the JSON button still works.
+  async function handleExportReport() {
+    if (exporting) return;
+    setExporting('pdf');
+    try {
+      const data = await api('/user/export');
+      // (the report's own texts follow the language in 2ו; its dates already follow the variant)
+      await printHtml(buildExportReport(data, isHe, { locale: intlLocale, units: u.units, lang }), { jobName: exportReportJobName(new Date(), isHe) });
+    } catch (err) {
+      flashToast(err instanceof PrintError
+        ? printErrorMessage(err, isHe)
+        : friendlyError(err, isHe, tr('dashboard.exportFailed')), 6000);
+    } finally {
+      setExporting(null);
+    }
+  }
+
   async function handleExportData() {
     if (exporting) return;
-    setExporting(true);
+    setExporting('json');
     try {
       const data = await api('/user/export');
       const text = exportJson(data);
@@ -1087,7 +1185,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         await navigator.share({ files: [file], title: name });
       } else if (how === 'clipboard') {
         await navigator.clipboard.writeText(text);
-        flashToast(isHe ? 'הנתונים הועתקו ללוח. הדבק אותם בקובץ או בהודעה לעצמך' : 'Your data was copied. Paste it into a file or a note to keep it');
+        flashToast(tr('dashboard.yourDataWasCopiedPaste'), 6000);
         return;
       } else {
         const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -1097,14 +1195,12 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         setTimeout(() => URL.revokeObjectURL(url), 10000);
       }
       const c = exportCounts(data);
-      flashToast(isHe
-        ? `הנתונים יוצאו: ${c.meals} ארוחות, ${c.workouts} אימונים, ${c.sleep} לילות שינה`
-        : `Exported: ${c.meals} meals, ${c.workouts} workouts, ${c.sleep} nights of sleep`);
+      flashToast(tr('dashboard.exportedMealsWorkoutsNightsOf', { meals: c.meals, workouts: c.workouts, sleep: c.sleep }));
     } catch (err) {
       if (err && err.name === 'AbortError') return; // the user closed the share sheet
-      flashToast(friendlyError(err, isHe, isHe ? 'הייצוא נכשל' : 'Export failed'));
+      flashToast(friendlyError(err, isHe, tr('dashboard.exportFailed')), 6000);
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   }
 
@@ -1116,7 +1212,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   const [pwError, setPwError] = useState('');
 
   async function handleSendPasswordCode() {
-    if (!user?.email) { setPwError(isHe ? 'לא נמצאה כתובת אימייל' : 'No email on file'); return; }
+    if (!user?.email) { setPwError(tr('dashboard.noEmailOnFile')); return; }
     setPwLoading(true); setPwError('');
     try {
       const res = await fetch(`${API_BASE}/auth/forgot-password`, {
@@ -1124,17 +1220,17 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         body: JSON.stringify({ email: user.email }),
       });
       if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.message); }
-      flashToast(isHe ? 'קוד נשלח לאימייל שלך' : 'Code sent to your email');
+      flashToast(tr('t.codeSent'));
       setPwStep('code-sent');
     } catch (err) {
-      setPwError(friendlyError(err, isHe, isHe ? 'שגיאה בשליחת הקוד' : 'Failed to send code'));
+      setPwError(friendlyError(err, isHe, tr('dashboard.failedToSendCode')));
     } finally { setPwLoading(false); }
   }
 
   async function handleConfirmPasswordReset() {
-    if (pwCode.length < 6) { setPwError(isHe ? 'הקוד חייב 6 ספרות' : 'Code must be 6 digits'); return; }
+    if (pwCode.length < 6) { setPwError(tr('dashboard.codeMustBeDigits')); return; }
     if (pwNew.length < 8 || !/\d/.test(pwNew)) {
-      setPwError(isHe ? 'הסיסמה חייבת להכיל לפחות 8 תווים וספרה אחת' : 'Password must be at least 8 characters and include a digit');
+      setPwError(tr('t.passwordMin'));
       return;
     }
     setPwLoading(true); setPwError('');
@@ -1147,11 +1243,11 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       // password so the user stays where they are. If that fails they land on the sign-in screen.
       try { await refreshSessionWithPassword(pwNew, user.email); } catch { /* next request signs out */ }
       setPwStep('done');
-      flashToast(isHe ? 'הסיסמה שונתה' : 'Password changed');
+      flashToast(tr('dashboard.passwordChanged'));
       setPwCode(''); setPwNew('');
       setTimeout(() => setPwStep('idle'), 4000);
     } catch (err) {
-      setPwError(friendlyError(err, isHe, isHe ? 'שגיאה באיפוס הסיסמה' : 'Reset failed'));
+      setPwError(friendlyError(err, isHe, tr('dashboard.resetFailed')));
     } finally { setPwLoading(false); }
   }
 
@@ -1165,7 +1261,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       await api('/auth/logout-all', { method: 'POST', body: '{}' });
       logout && logout();
     } catch (err) {
-      flashToast(friendlyError(err, isHe, isHe ? 'הניתוק נכשל, נסה שוב' : 'Could not sign out, try again'));
+      flashToast(friendlyError(err, isHe, tr('dashboard.couldNotSignOutTry')));
       setLogoutAllLoading(false);
     }
   }
@@ -1221,9 +1317,9 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         window.dispatchEvent(new Event('areto:targets-changed'));
       }
       onUpdate();
-      flashToast(isHe ? 'נשמר ✓' : 'Saved ✓');
+      flashToast(tr('dashboard.saved'));
     } catch (err) {
-      flashToast(err.message || (isHe ? 'שגיאה בשמירה' : 'Save failed'));
+      flashToast(err.message || (tr('dashboard.saveFailed')));
     } finally { setLoading(false); }
   }
 
@@ -1233,9 +1329,9 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     try {
       await api('/user/profile', { method: 'PUT', body: JSON.stringify({ equipment }) });
       onUpdate();
-      flashToast(isHe ? 'הציוד נשמר ✓' : 'Equipment saved ✓');
+      flashToast(tr('dashboard.equipmentSaved'));
     } catch (err) {
-      flashToast(err.message || (isHe ? 'שגיאה בשמירה' : 'Save failed'));
+      flashToast(err.message || (tr('dashboard.saveFailed')));
     } finally { setLoading(false); }
   }
 
@@ -1243,14 +1339,14 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     const payload = {};
     if (name.trim() && name.trim() !== (userName || '')) payload.name = name.trim();
     if (age && parseInt(age) !== profile?.age) payload.age = parseInt(age);
-    if (!Object.keys(payload).length) { flashToast(isHe ? 'לא בוצעו שינויים' : 'No changes'); return; }
+    if (!Object.keys(payload).length) { flashToast(tr('dashboard.noChanges')); return; }
     setLoading(true);
     try {
       await api('/user/profile', { method: 'PUT', body: JSON.stringify(payload) });
       onUpdate();
-      flashToast(isHe ? 'פרטי החשבון עודכנו ✓' : 'Account updated ✓');
+      flashToast(tr('dashboard.accountUpdated'));
     } catch (err) {
-      flashToast(err.message || (isHe ? 'שגיאה בשמירה' : 'Save failed'));
+      flashToast(err.message || (tr('dashboard.saveFailed')));
     } finally { setLoading(false); }
   }
 
@@ -1259,10 +1355,10 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     try {
       await api('/user/reset-data', { method: 'POST' });
       setSheet(null);
-      flashToast(isHe ? 'הנתונים אופסו. טוען מחדש…' : 'Data reset. Reloading…');
+      flashToast(tr('dashboard.dataResetReloading'));
       setTimeout(() => window.location.reload(), 1200);
     } catch (err) {
-      flashToast(err.message || (isHe ? 'שגיאה באיפוס' : 'Reset failed'));
+      flashToast(err.message || (tr('dashboard.resetFailed2')));
       setSheet(null);
     } finally { setDangerLoading(false); }
   }
@@ -1273,81 +1369,83 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       await api('/user/account', { method: 'DELETE', body: JSON.stringify({ confirm: 'DELETE' }) });
       logout && logout();
     } catch (err) {
-      flashToast(err.message || (isHe ? 'שגיאה במחיקה' : 'Delete failed'));
+      flashToast(err.message || (tr('dashboard.deleteFailed')));
       setSheet(null);
       setDangerLoading(false);
     }
   }
 
   const screenTitles = {
-    home:     isHe ? 'הגדרות'          : 'Settings',
-    body:     isHe ? 'נתוני גוף'       : 'Body data',
-    goal:     isHe ? 'מטרת אימון'      : 'Training goal',
-    equipment: isHe ? 'ציוד'           : 'Equipment',
-    notif:    isHe ? 'התראות'           : 'Notifications',
-    display:  isHe ? 'תצוגה'           : 'Display',
-    language: isHe ? 'שפה'             : 'Language',
-    access:   isHe ? 'נגישות'          : 'Accessibility',
-    account:  isHe ? 'חשבון'           : 'Account',
-    security: isHe ? 'אבטחה'           : 'Security',
-    privacy:  isHe ? 'פרטיות ונתונים'  : 'Privacy & data',
+    home:     tr('t.tabSettings'),
+    body:     tr('dashboard.bodyData'),
+    goal:     tr('dashboard.trainingGoal'),
+    equipment: tr('dashboard.equipment'),
+    notif:    tr('dashboard.notifications'),
+    display:  tr('dashboard.display'),
+    language: tr('dashboard.languageRegion'),
+    access:   tr('dashboard.accessibility'),
+    account:  tr('dashboard.account'),
+    security: tr('dashboard.security'),
+    privacy:  tr('dashboard.privacyData'),
   };
 
   const allItems = [
-    { screen: 'body',     label: isHe ? 'משקל וגובה'   : 'Weight & height' },
-    { screen: 'body',     label: isHe ? 'מגדר'          : 'Gender' },
-    { screen: 'goal',     label: isHe ? 'חיטוב'   : 'Cut' },
-    { screen: 'goal',     label: isHe ? 'עלייה במסה'    : 'Bulk' },
-    { screen: 'equipment', label: isHe ? 'ציוד זמין'     : 'Available equipment' },
-    { screen: 'equipment', label: isHe ? 'חדר כושר'      : 'Gym' },
-    { screen: 'notif',    label: isHe ? 'תזכורת אימון'  : 'Workout reminder' },
-    { screen: 'notif',    label: isHe ? 'תזכורת ארוחת בוקר'    : 'Breakfast reminder' },
-    { screen: 'notif',    label: isHe ? 'תזכורת ארוחת צהריים'  : 'Lunch reminder' },
-    { screen: 'notif',    label: isHe ? 'תזכורת ארוחת ערב'     : 'Dinner reminder' },
-    { screen: 'notif',    label: isHe ? 'תזכורת שינה'   : 'Sleep reminder' },
-    { screen: 'notif',    label: isHe ? 'התראת רצף'     : 'Streak alert' },
-    { screen: 'notif',    label: isHe ? 'סיכום שבועי'   : 'Weekly recap' },
-    { screen: 'notif',    label: isHe ? 'שעת התראה'     : 'Reminder time' },
-    { screen: 'display',  label: isHe ? 'ערכת צבעים'    : 'Theme' },
-    { screen: 'access',   label: isHe ? 'גודל טקסט'     : 'Text size' },
-    { screen: 'account',  label: isHe ? 'שם פרטי'       : 'First name' },
-    { screen: 'security', label: isHe ? 'סיסמה'         : 'Password' },
-    { screen: 'privacy',  label: isHe ? 'מחיקת חשבון'   : 'Delete account' },
+    { screen: 'body',     label: tr('dashboard.weightHeight') },
+    { screen: 'body',     label: tr('dashboard.gender') },
+    { screen: 'goal',     label: tr('t.goalCut') },
+    { screen: 'goal',     label: tr('t.goalBulk') },
+    { screen: 'equipment', label: tr('dashboard.availableEquipment') },
+    { screen: 'equipment', label: tr('t.gymWorkout') },
+    { screen: 'notif',    label: tr('dashboard.workoutReminder') },
+    { screen: 'notif',    label: tr('dashboard.breakfastReminder') },
+    { screen: 'notif',    label: tr('dashboard.lunchReminder') },
+    { screen: 'notif',    label: tr('dashboard.dinnerReminder') },
+    { screen: 'notif',    label: tr('dashboard.sleepReminder') },
+    { screen: 'notif',    label: tr('dashboard.streakAlert') },
+    { screen: 'notif',    label: tr('dashboard.weeklyRecap') },
+    { screen: 'notif',    label: tr('dashboard.reminderTime') },
+    { screen: 'display',  label: tr('dashboard.theme') },
+    { screen: 'access',   label: tr('dashboard.textSize') },
+    { screen: 'language', label: tr('common.units'), body: 'kg lb st cm kcal kJ ק״ג פאונד ס״מ קק״ל' },
+    { screen: 'account',  label: tr('t.namePlaceholder') },
+    { screen: 'security', label: tr('t.password') },
+    { screen: 'privacy',  label: tr('dashboard.deleteAccount') },
+    { screen: 'privacy',  label: tr('dashboard.foodDataSources') },
   ];
 
   const goalLabels = {
-    cut:      isHe ? 'חיטוב'  : 'Cut',
-    bulk:     isHe ? 'מסה'    : 'Bulk',
-    maintain: isHe ? 'שמירה'  : 'Maintain',
+    cut:      tr('t.goalCut'),
+    bulk:     tr('dashboard.bulk'),
+    maintain: tr('t.goalMaintain'),
   };
   const enabledNotifs = notifPrefs.master
     ? Object.keys(NOTIF_TYPES).filter((t) => NOTIF_TYPES[t].derivedFrom == null && isActive(notifPrefs, t)).length
     : 0;
 
   const sections = [
-    { id: 'body',     icon: 'user',    label: isHe ? 'נתוני גוף'      : 'Body data',      sub: isHe ? 'משקל, גובה, מגדר'       : 'Weight, height, gender',
-      value: weight && height ? (isHe ? `${weight} ק״ג · ${height}` : `${weight} kg · ${height}`) : null },
-    { id: 'goal',     icon: 'target',  label: isHe ? 'מטרת אימון'     : 'Training goal',  sub: isHe ? 'חיטוב, עלייה במסה, שמירה'     : 'Cut, bulk, maintain',
+    { id: 'body',     icon: 'user',    label: tr('dashboard.bodyData'),      sub: tr('dashboard.weightHeightGender'),
+      value: weight && height ? `${u.bodyWeight(parseFloat(weight))} · ${u.height(parseFloat(height))}` : null },
+    { id: 'goal',     icon: 'target',  label: tr('dashboard.trainingGoal'),  sub: tr('dashboard.cutBulkMaintain'),
       value: goalLabels[goal] || null },
-    { id: 'equipment', icon: 'dumbbell', label: isHe ? 'ציוד'          : 'Equipment',      sub: isHe ? 'מה זמין לך, להחלפת תרגילים' : 'What you have, for exercise swaps',
-      value: equipment.length ? (isHe ? `${equipment.length} נבחרו` : `${equipment.length} selected`) : null },
-    { id: 'account',  icon: 'mail',    label: isHe ? 'חשבון'           : 'Account',        sub: isHe ? 'שם וגיל'                 : 'Name and age' },
-    { id: 'notif',    icon: 'bell',    label: isHe ? 'התראות'          : 'Notifications',  sub: isHe ? 'תזכורות יומיות'          : 'Daily reminders',
-      value: enabledNotifs ? (isHe ? `${enabledNotifs} פעילות` : `${enabledNotifs} on`) : (isHe ? 'כבוי' : 'Off') },
-    { id: 'display',  icon: 'display', label: isHe ? 'תצוגה'          : 'Display',        sub: isHe ? 'ערכת צבעים'                : 'Theme',
-      value: theme === 'dark' ? (isHe ? 'כהה' : 'Dark') : (isHe ? 'בהיר' : 'Light') },
-    { id: 'language', icon: 'globe',   label: isHe ? 'שפה'             : 'Language',       sub: 'עברית / English',
-      value: lang === 'he' ? 'עברית' : 'English' },
-    { id: 'access',   icon: 'sliders', label: isHe ? 'נגישות'          : 'Accessibility',  sub: isHe ? 'גודל טקסט, ניגודיות'    : 'Text size, contrast' },
-    { id: 'security', icon: 'lock',    label: isHe ? 'אבטחה'           : 'Security',       sub: isHe ? 'סיסמה ואימות'            : 'Password and auth' },
-    { id: 'privacy',  icon: 'shield',  label: isHe ? 'פרטיות ונתונים'  : 'Privacy & data', sub: isHe ? 'ייצוא, איפוס, מחיקה'    : 'Export, reset, delete' },
+    { id: 'equipment', icon: 'dumbbell', label: tr('dashboard.equipment'),      sub: tr('dashboard.whatYouHaveForExercise'),
+      value: equipment.length ? (tr('dashboard.selected', { length: equipment.length })) : null },
+    { id: 'account',  icon: 'mail',    label: tr('dashboard.account'),        sub: tr('dashboard.nameAndAge') },
+    { id: 'notif',    icon: 'bell',    label: tr('dashboard.notifications'),  sub: tr('dashboard.dailyReminders'),
+      value: enabledNotifs ? (tr('dashboard.on', { enabledNotifs })) : (tr('dashboard.off')) },
+    { id: 'display',  icon: 'display', label: tr('dashboard.display'),        sub: tr('dashboard.theme'),
+      value: theme === 'dark' ? (tr('dashboard.dark')) : (tr('dashboard.light')) },
+    { id: 'language', icon: 'globe',   label: tr('dashboard.languageRegion'), sub: tr('dashboard.languageDatesAndUnits'),
+      value: getLanguage(variant).label },
+    { id: 'access',   icon: 'sliders', label: tr('dashboard.accessibility'),  sub: tr('dashboard.textSizeContrast') },
+    { id: 'security', icon: 'lock',    label: tr('dashboard.security'),       sub: tr('dashboard.passwordAndAuth') },
+    { id: 'privacy',  icon: 'shield',  label: tr('dashboard.privacyData'), sub: tr('dashboard.exportResetDelete') },
   ];
 
   // The prototype groups the eight sections under three headers.
   const navGroups = [
-    { label: isHe ? 'פרופיל'          : 'Profile',            ids: ['body', 'goal', 'equipment', 'account'] },
-    { label: isHe ? 'העדפות'          : 'Preferences',        ids: ['notif', 'display', 'language', 'access'] },
-    { label: isHe ? 'פרטיות ואבטחה'   : 'Privacy & security', ids: ['security', 'privacy'] },
+    { label: tr('dashboard.profile'),            ids: ['body', 'goal', 'equipment', 'account'] },
+    { label: tr('dashboard.preferences'),        ids: ['notif', 'display', 'language', 'access'] },
+    { label: tr('dashboard.privacySecurity'), ids: ['security', 'privacy'] },
   ];
 
   // Results render inside <SettingsSearch/>; here we only need to know whether
@@ -1357,12 +1455,16 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   // Searchable corpus: the leaf settings (title only) plus each section's
   // name + description (as body), so searching a category name like "מטרה"
   // or "notifications" surfaces the right screen even with no exact leaf.
+  // The language screen also answers to the name of every language (in itself, in English and in Hebrew) and
+  // to the words "language / region / units" in every language, so a person stuck in a language they cannot
+  // read can type their own and find the way back (lib/locale.mjs).
   const searchItems = [
     ...allItems,
-    ...sections.map(s => ({ screen: s.id, label: s.label, body: s.sub })),
+    ...sections.map(s => ({ screen: s.id, label: s.label, body: s.id === 'language' ? `${s.sub} ${languageSettingsSearchText()}` : s.sub })),
+    ...LANGUAGES.map(l => ({ screen: 'language', label: l.label, body: l.search })),
   ];
 
-  const displayName = userName || (isHe ? 'משתמש' : 'User');
+  const displayName = userName || (tr('dashboard.user'));
   const initials = displayName.split(' ').map(w => w[0]).filter(Boolean).join('').slice(0, 2).toUpperCase();
 
   const inputStyle = {
@@ -1392,7 +1494,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         <span className="st2-nav-chevron" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d={isHe ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} />
+            <path d={isRtl ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} />
           </svg>
         </span>
       </button>
@@ -1434,14 +1536,14 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             {NOTIF_TYPES[type].kind === 'weekly' && (
               <select
                 className="st2-time-input"
-                aria-label={isHe ? 'יום בשבוע' : 'Day of the week'}
+                aria-label={tr('dashboard.dayOfTheWeek')}
                 value={item.weekday}
                 onChange={(e) => setNotifWeekday(type, Number(e.target.value))}
               >
                 {WEEKDAYS.map((d, i) => <option key={i} value={i}>{d}</option>)}
               </select>
             )}
-            <span className="st2-notif-time-label">{isHe ? 'שעה' : 'Time'}</span>
+            <span className="st2-notif-time-label">{tr('dashboard.time')}</span>
             <input
               type="time"
               className="st2-time-input"
@@ -1452,7 +1554,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         )}
         {item.enabled && quiet && (
           <div className="st2-notif-hint">
-            {isHe ? 'השעה הזאת, בין 23:00 ל-06:00, עלולה להעיר אותך. אפשר לבחור שעה אחרת.' : 'This time, between 11 pm and 6 am, may wake you. Pick another time if you like.'}
+            {tr('dashboard.thisTimeBetweenPmAnd')}
           </div>
         )}
       </div>
@@ -1483,18 +1585,18 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   }
 
   return (
-    <div className="st2-root" dir={isHe ? 'rtl' : 'ltr'}>
+    <div className="st2-root" dir={isRtl ? 'rtl' : 'ltr'}>
 
       {/* ── Header: back arrow + title, inline (prototype) ──── */}
       <div className="st2-topbar">
         <button
           className="st2-back"
           onClick={() => (screen === 'home' ? onExit && onExit() : setScreen('home'))}
-          aria-label={isHe ? 'חזרה' : 'Back'}
+          aria-label={tr('common.back')}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d={isHe ? 'M4 12h16M14 6l6 6-6 6' : 'M20 12H4M10 6l-6 6 6 6'} />
+            <path d={isRtl ? 'M4 12h16M14 6l6 6-6 6' : 'M20 12H4M10 6l-6 6 6 6'} />
           </svg>
         </button>
         <h1 className="st2-topbar-title">{screenTitles[screen] ?? screenTitles.home}</h1>
@@ -1510,7 +1612,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
               <div className="st2-profile-email">{user?.email || ''}</div>
             </div>
             {level != null && (
-              <span className="st2-profile-level">{isHe ? `רמה ${level}` : `Level ${level}`}</span>
+              <span className="st2-profile-level">{tr('dashboard.level2', { level })}</span>
             )}
           </div>
 
@@ -1539,7 +1641,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
 
               <button type="button" className="st2-logout-row" onClick={() => setSheet('logout')}>
                 <StIc type="logout" color="var(--c-protein)" size={18} />
-                <span>{isHe ? 'התנתק' : 'Log out'}</span>
+                <span>{tr('dashboard.logOut')}</span>
               </button>
             </>
           )}
@@ -1552,16 +1654,16 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       {screen === 'body' && (
         <div className="st2-screen">
           <p className="st2-section-desc">
-            {isHe ? 'משקל וגובה משפיעים ישירות על יעד הקלוריות שלך.' : 'Weight and height directly affect your calorie target.'}
+            {tr('dashboard.weightAndHeightDirectlyAffect')}
           </p>
           <div className="st2-field-row">
             <div className="st2-field">
-              <label className="st2-label">{t.weightLabel}</label>
-              <input type="number" value={weight} onChange={e => setWeight(e.target.value)} min="30" max="300" step="0.1" style={inputStyle} />
+              <label className="st2-label">{fieldLabels.weight(t.weightName)}</label>
+              <BodyWeightField valueKg={weight} onChangeKg={setWeight} style={inputStyle} ariaLabel={t.weightName} />
             </div>
             <div className="st2-field">
-              <label className="st2-label">{t.heightLabel}</label>
-              <input type="number" value={height} onChange={e => setHeight(e.target.value)} min="100" max="250" step="0.1" style={inputStyle} />
+              <label className="st2-label">{fieldLabels.height(t.heightName)}</label>
+              <HeightField valueCm={height} onChangeCm={setHeight} style={inputStyle} ariaLabel={t.heightName} />
             </div>
           </div>
 
@@ -1588,8 +1690,8 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
               </span>
               <span>
                 {isHe
-                  ? <>יעד קלוריות: <strong>{liveCalories.toLocaleString()}</strong></>
-                  : <>Calorie target: <strong>{liveCalories.toLocaleString()}</strong></>}
+                  ? <>יעד קלוריות: <strong>{u.energy(liveCalories, { withUnit: u.units.energy === 'kj' })}</strong></>
+                  : <>Calorie target: <strong>{u.energy(liveCalories, { withUnit: u.units.energy === 'kj' })}</strong></>}
                 {calorieDelta !== 0 && (
                   <span className={`st2-delta${calorieDelta > 0 ? ' st2-delta--up' : ' st2-delta--down'}`}>
                     {calorieDelta > 0 ? '+' : ''}{calorieDelta}
@@ -1600,8 +1702,8 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           )}
 
           <ToggleRow
-            label={isHe ? 'התאמת אימונים להתקדמות' : 'Adapt workouts to my progress'}
-            sub={isHe ? 'באימון חי: הצעה למשקל ולחזרות לפי מה שביצעת בפעמים הקודמות, עם הסבר. אפשר לכבות.' : 'In a live workout: a weight and rep suggestion based on your last sessions, with the reason. You can turn it off.'}
+            label={tr('dashboard.adaptWorkoutsToMyProgress')}
+            sub={tr('dashboard.inALiveWorkoutA')}
             value={adaptOn}
             onChange={(v) => { setAdaptEnabled(v); setAdaptOn(v); }}
           />
@@ -1615,9 +1717,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       {screen === 'equipment' && (
         <div className="st2-screen">
           <p className="st2-section-desc">
-            {isHe
-              ? 'סמן מה יש לך זמין. החלפות התרגילים יוצעו לפי הציוד הזה. התוכנית השבועית עצמה לא משתנה.'
-              : 'Tick what you have. Exercise swaps are matched to this equipment. Your weekly plan itself does not change.'}
+            {tr('dashboard.tickWhatYouHaveExercise')}
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <div
@@ -1645,8 +1745,8 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           </div>
           <div className="st2-section-desc" style={{ marginTop: 14 }}>
             {equipment.length > 0
-              ? (isHe ? `נבחרו ${equipment.length}` : `${equipment.length} selected`)
-              : (isHe ? 'בחר לפחות פריט אחד, או "בלי ציוד"' : 'Pick at least one, or "No equipment"')}
+              ? (tr('dashboard.selected2', { length: equipment.length }))
+              : (tr('dashboard.pickAtLeastOneOr'))}
           </div>
           <button className="btn btn-primary st2-save-btn" disabled={loading || equipment.length === 0} onClick={handleSaveEquipment}>
             {loading ? t.saving : t.saveChanges}
@@ -1658,7 +1758,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       {screen === 'goal' && (
         <div className="st2-screen">
           <p className="st2-section-desc">
-            {isHe ? 'קובע את חלוקת המאקרו ואת הגירעון / עודף הקלוריות.' : 'Sets macro split and calorie deficit/surplus.'}
+            {tr('dashboard.setsMacroSplitAndCalorie')}
           </p>
           <div className="st2-goal-grid">
             {[
@@ -1679,7 +1779,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" /></svg>
               </span>
               <span>
-                {isHe ? <>יעד יומי: <strong>{liveCalories.toLocaleString()} קק״ל</strong></> : <>Daily target: <strong>{liveCalories.toLocaleString()} kcal</strong></>}
+                {isHe ? <>יעד יומי: <strong>{u.energy(liveCalories, { brackets: false })}</strong></> : <>Daily target: <strong>{u.energy(liveCalories, { brackets: false })}</strong></>}
               </span>
             </div>
           )}
@@ -1695,44 +1795,42 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           {notifPermDenied && (
             <div className="st2-warn-banner">
               <div>
-                {isHe
-                  ? 'ההתראות חסומות במכשיר, ולכן התזכורות לא יישלחו. כדי לאפשר: הגדרות הטלפון ← אפליקציות ← Areto ← התראות ← אפשר. אחר כך חזור לכאן ולחץ "בדוק שוב".'
-                  : 'Notifications are blocked on this device, so reminders can’t be sent. To allow them: Phone Settings → Apps → Areto → Notifications → Allow. Then come back and tap “Check again”.'}
+                {tr('dashboard.notificationsAreBlockedOnThis')}
               </div>
               <button type="button" className="st2-warn-banner__btn" onClick={recheckNotifPermission}>
-                {isHe ? 'בדוק שוב' : 'Check again'}
+                {tr('dashboard.checkAgain')}
               </button>
             </div>
           )}
           <ToggleRow
-            label={isHe ? 'כל ההתראות' : 'All notifications'}
-            sub={isHe ? 'מתג ראשי לכל התזכורות' : 'Master switch for every reminder'}
+            label={tr('dashboard.allNotifications')}
+            sub={tr('dashboard.masterSwitchForEveryReminder')}
             value={notifPrefs.master}
             onChange={setNotifMaster}
           />
           <NotifGroup category="workout">
-            <NotifRow type="workout" label={isHe ? 'תזכורת אימון' : 'Workout reminder'}
-              sub={isHe ? 'לא נשלחת אחרי היעד השבועי, או אחרי שכבר התאמנת היום' : 'Skipped once you hit your weekly goal or already trained today'} />
+            <NotifRow type="workout" label={tr('dashboard.workoutReminder')}
+              sub={tr('dashboard.skippedOnceYouHitYour')} />
           </NotifGroup>
           <NotifGroup category="nutrition">
-            <NotifRow type="meal_morning" label={isHe ? 'ארוחת בוקר' : 'Breakfast'}
-              sub={isHe ? 'לא נשלחת אם הארוחה כבר סומנה או נרשמה' : 'Skipped if the meal is already ticked or logged'} />
-            <NotifRow type="meal_afternoon" label={isHe ? 'ארוחת צהריים' : 'Lunch'}
-              sub={isHe ? 'לא נשלחת אם הארוחה כבר סומנה או נרשמה' : 'Skipped if the meal is already ticked or logged'} />
-            <NotifRow type="meal_evening" label={isHe ? 'ארוחת ערב' : 'Dinner'}
-              sub={isHe ? 'לא נשלחת אם הארוחה כבר סומנה או נרשמה' : 'Skipped if the meal is already ticked or logged'} />
+            <NotifRow type="meal_morning" label={tr('t.menuBreakfast')}
+              sub={tr('dashboard.skippedIfTheMealIs')} />
+            <NotifRow type="meal_afternoon" label={tr('t.menuLunch')}
+              sub={tr('dashboard.skippedIfTheMealIs')} />
+            <NotifRow type="meal_evening" label={tr('t.menuDinner')}
+              sub={tr('dashboard.skippedIfTheMealIs')} />
           </NotifGroup>
           <NotifGroup category="streak">
-            <NotifRow type="streak" label={isHe ? 'התראת רצף' : 'Streak alert'}
-              sub={isHe ? 'לא נשלחת אם כבר פעלת היום' : 'Skipped if you already did something today'} />
+            <NotifRow type="streak" label={tr('dashboard.streakAlert')}
+              sub={tr('dashboard.skippedIfYouAlreadyDid')} />
           </NotifGroup>
           <NotifGroup category="sleep">
-            <NotifRow type="sleep_prompt" label={isHe ? 'תזכורת שינה' : 'Sleep reminder'}
-              sub={isHe ? 'בבוקר, ותזכורת נוספת אחרי שעתיים, עד שמעדכנים' : 'In the morning, plus one follow-up 2 hours later, until you log it'} />
+            <NotifRow type="sleep_prompt" label={tr('dashboard.sleepReminder')}
+              sub={tr('dashboard.inTheMorningPlusOne')} />
           </NotifGroup>
           <NotifGroup category="weekly">
-            <NotifRow type="weekly" label={isHe ? 'סיכום שבועי' : 'Weekly recap'}
-              sub={isHe ? 'פעם בשבוע, ביום שתבחר' : 'Once a week, on the day you choose'} />
+            <NotifRow type="weekly" label={tr('dashboard.weeklyRecap')}
+              sub={tr('dashboard.onceAWeekOnThe')} />
           </NotifGroup>
         </div>
       )}
@@ -1741,21 +1839,18 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       {screen === 'language' && (
         <div className="st2-screen">
           <label className="st2-label">{t.language}</label>
-          <div className="st2-chip-row">
-            {[{ value: 'he', label: t.hebrew }, { value: 'en', label: t.english }].map(l => (
-              <div key={l.value} onClick={() => setLanguage(l.value)} style={chipStyle(lang === l.value)}>{l.label}</div>
-            ))}
-          </div>
+          <LanguagePicker value={variant} onSelect={setLanguage} />
+          <UnitsSettings />
         </div>
       )}
 
       {/* ── Display ──────────────────────────────────────────── */}
       {screen === 'display' && (
         <div className="st2-screen">
-          <label className="st2-label">{isHe ? 'ערכת צבעים' : 'Theme'}</label>
+          <label className="st2-label">{tr('dashboard.theme')}</label>
           <div className="st2-chip-row">
-            <div onClick={() => setTheme('dark')} style={chipStyle(theme === 'dark')}>{isHe ? 'כהה' : 'Dark'}</div>
-            <div onClick={() => setTheme('light')} style={chipStyle(theme === 'light')}>{isHe ? 'בהיר' : 'Light'}</div>
+            <div onClick={() => setTheme('dark')} style={chipStyle(theme === 'dark')}>{tr('dashboard.dark')}</div>
+            <div onClick={() => setTheme('light')} style={chipStyle(theme === 'light')}>{tr('dashboard.light')}</div>
           </div>
         </div>
       )}
@@ -1763,19 +1858,19 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       {/* ── Accessibility ─────────────────────────────────────── */}
       {screen === 'access' && (
         <div className="st2-screen">
-          <label className="st2-label">{isHe ? 'גודל טקסט' : 'Text size'}</label>
+          <label className="st2-label">{tr('dashboard.textSize')}</label>
           <div className="st2-chip-row">
             {[
-              { value: 'small',  label: isHe ? 'קטן'  : 'Small' },
-              { value: 'normal', label: isHe ? 'רגיל' : 'Normal' },
-              { value: 'large',  label: isHe ? 'גדול' : 'Large' },
+              { value: 'small',  label: tr('dashboard.small') },
+              { value: 'normal', label: tr('dashboard.normal') },
+              { value: 'large',  label: tr('dashboard.large') },
             ].map(s => (
               <div key={s.value} onClick={() => setTextSize(s.value)} style={chipStyle(textSize === s.value)}>{s.label}</div>
             ))}
           </div>
           <div style={{ marginTop: 20 }}>
-            <ToggleRow label={isHe ? 'הפחת תנועה' : 'Reduce motion'} sub={isHe ? 'פחות אנימציות' : 'Fewer animations'} value={reduceMotion} onChange={setReduceMotion} />
-            <ToggleRow label={isHe ? 'ניגודיות גבוהה' : 'High contrast'} sub={isHe ? 'קווי מתאר בולטים יותר' : 'Stronger outlines'} value={highContrast} onChange={setHighContrast} />
+            <ToggleRow label={tr('dashboard.reduceMotion')} sub={tr('dashboard.fewerAnimations')} value={reduceMotion} onChange={setReduceMotion} />
+            <ToggleRow label={tr('dashboard.highContrast')} sub={tr('dashboard.strongerOutlines')} value={highContrast} onChange={setHighContrast} />
           </div>
         </div>
       )}
@@ -1784,11 +1879,11 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       {screen === 'account' && (
         <div className="st2-screen">
           <div className="st2-field">
-            <label className="st2-label">{isHe ? 'שם פרטי' : 'Name'}</label>
-            <input type="text" value={name} onChange={e => setName(e.target.value)} maxLength={50} placeholder={isHe ? 'שם פרטי' : 'First name'} style={inputStyle} />
+            <label className="st2-label">{tr('dashboard.name')}</label>
+            <input type="text" value={name} onChange={e => setName(e.target.value)} maxLength={50} placeholder={tr('t.namePlaceholder')} style={inputStyle} />
           </div>
           <div className="st2-field" style={{ marginTop: 14 }}>
-            <label className="st2-label">{isHe ? 'גיל' : 'Age'}</label>
+            <label className="st2-label">{tr('t.age')}</label>
             <input type="number" value={age} onChange={e => setAge(e.target.value)} min="13" max="120" style={inputStyle} />
           </div>
           <button className="btn btn-primary st2-save-btn" disabled={loading} onClick={handleSaveAccount}>
@@ -1802,22 +1897,22 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         <div className="st2-screen">
           {!user?.googleId && (
             <div className="st2-section-block">
-              <div className="st2-block-title">{isHe ? 'איפוס סיסמה' : 'Reset password'}</div>
+              <div className="st2-block-title">{tr('t.resetPassword')}</div>
               <div className="st2-block-sub">
                 {pwStep === 'idle'
-                  ? (isHe ? `נשלח קוד לכתובת ${user?.email || '—'}.` : `We'll send a code to ${user?.email || '—'}.`)
+                  ? (tr('dashboard.weLlSendACode', { v1: user?.email || '—' }))
                   : pwStep === 'code-sent'
-                  ? (isHe ? 'הזן את הקוד ובחר סיסמה חדשה.' : 'Enter the code and choose a new password.')
-                  : (isHe ? 'הסיסמה עודכנה.' : 'Password updated.')}
+                  ? (tr('dashboard.enterTheCodeAndChoose'))
+                  : (tr('dashboard.passwordUpdated'))}
               </div>
               {pwStep === 'idle' && (
                 <button className="st2-action-btn" disabled={pwLoading} onClick={handleSendPasswordCode}>
-                  {pwLoading ? (isHe ? 'שולח…' : 'Sending…') : (isHe ? 'שלח קוד' : 'Send code')}
+                  {pwLoading ? (tr('t.sendingCode')) : (tr('t.sendCode'))}
                 </button>
               )}
               {pwStep === 'code-sent' && (
                 <div className="st2-pw-form">
-                  <label className="st2-label">{isHe ? 'קוד אימות (6 ספרות)' : 'Verification code (6 digits)'}</label>
+                  <label className="st2-label">{tr('dashboard.verificationCodeDigits')}</label>
                   <input
                     type="text" inputMode="numeric"
                     value={pwCode} onChange={e => setPwCode(e.target.value.replace(/\D/g,'').slice(0,6))}
@@ -1825,28 +1920,28 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                     style={{ ...inputStyle, direction: 'ltr', textAlign: 'center', fontSize: 22, letterSpacing: 8, fontWeight: 700, marginBottom: 10 }}
                     autoComplete="one-time-code"
                   />
-                  <label className="st2-label">{isHe ? 'סיסמה חדשה' : 'New password'}</label>
+                  <label className="st2-label">{tr('t.newPassword')}</label>
                   <input
                     type="password" value={pwNew} onChange={e => setPwNew(e.target.value)}
-                    placeholder={isHe ? 'לפחות 8 תווים, כולל ספרה אחת' : 'At least 8 characters, including a digit'}
+                    placeholder={tr('common.atLeastCharactersIncludingA')}
                     style={{ ...inputStyle, direction: 'ltr', marginBottom: 10 }}
                     autoComplete="new-password"
                   />
                   {pwError && <div className="error-message" style={{ marginBottom: 10 }}>{pwError}</div>}
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button className="st2-action-btn" disabled={pwLoading || pwCode.length < 6 || pwNew.length < 8} onClick={handleConfirmPasswordReset}>
-                      {pwLoading ? (isHe ? 'מאפס…' : 'Resetting…') : (isHe ? 'אפס סיסמה' : 'Reset password')}
+                      {pwLoading ? (tr('t.resetting')) : (tr('t.resetBtn'))}
                     </button>
-                    <button className="st2-cancel-btn" onClick={cancelPasswordReset}>{isHe ? 'ביטול' : 'Cancel'}</button>
+                    <button className="st2-cancel-btn" onClick={cancelPasswordReset}>{tr('t.cancel')}</button>
                   </div>
                   <button className="st2-resend-btn" onClick={handleSendPasswordCode} disabled={pwLoading}>
-                    {isHe ? 'שלח קוד מחדש' : 'Resend code'}
+                    {tr('dashboard.resendCode')}
                   </button>
                 </div>
               )}
               {pwStep === 'done' && (
                 <div style={{ color: 'var(--success, #22c55e)', fontSize: 16, marginTop: 10, fontWeight: 600 }}>
-                  ✓ {isHe ? 'הסיסמה שונתה' : 'Password changed'}
+                  ✓ {tr('dashboard.passwordChanged')}
                 </div>
               )}
               {pwStep === 'idle' && pwError && <div className="error-message" style={{ marginTop: 10 }}>{pwError}</div>}
@@ -1859,66 +1954,79 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       {screen === 'privacy' && (
         <div className="st2-screen">
           <p className="st2-section-desc">
-            {isHe
-              ? 'הנתונים שלך נשמרים מוצפנים ומשמשים רק לחישוב יעדים אישיים. אנחנו לא מוכרים מידע.'
-              : 'Your data is encrypted and used only to compute personal targets. We never sell data.'}
+            {tr('dashboard.yourDataIsEncryptedAnd')}
           </p>
           <div className="st2-links">
-            <button className="st2-link-btn" onClick={openPrivacy}>{isHe ? '› מדיניות פרטיות' : '› Privacy policy'}</button>
-            <button className="st2-link-btn" onClick={openTerms}>{isHe ? '› תנאי שימוש' : '› Terms of service'}</button>
+            <button className="st2-link-btn" onClick={openPrivacy}>{tr('dashboard.privacyPolicy')}</button>
+            <button className="st2-link-btn" onClick={openTerms}>{tr('dashboard.termsOfService')}</button>
           </div>
 
-          {/* The one place the food databases are credited (lib/foodAttribution.mjs, docs/food-sources.md §8–9). */}
+          {/* The one place the food databases are credited (lib/foodAttribution.mjs, docs/food-sources.md §8–9).
+              Collapsed by default to keep the screen short; opening it shows the full credit text and every
+              licence link, so nothing the licences require is dropped. */}
           {(() => {
             const a = attributionText(isHe);
             return (
-              <div className="st2-section-desc" style={{ marginTop: 16 }}>
-                <div style={{ fontWeight: 700, marginBottom: 6 }}>{a.title}</div>
-                <div style={{ marginBottom: 6 }}>{a.intro}</div>
-                <ul style={{ margin: 0, paddingInlineStart: 18, display: 'grid', gap: 4 }}>
-                  {a.sources.map((s) => (
-                    <li key={s.text} dir="auto">
-                      {s.text}
-                      {s.license && <> · <a href={s.license} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>{a.licenseLabel}</a></>}
-                    </li>
-                  ))}
-                </ul>
-                <div style={{ marginTop: 6 }}>{a.note}</div>
-              </div>
+              <details className="st2-fold">
+                <summary className="st2-fold__summary">
+                  <span>{tr('dashboard.foodDataSources')}</span>
+                  <svg className="st2-fold__chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+                </summary>
+                <div className="st2-section-desc st2-fold__body">
+                  <div style={{ fontWeight: 700, marginBottom: 6 }}>{a.title}</div>
+                  <div style={{ marginBottom: 6 }}>{a.intro}</div>
+                  <ul style={{ margin: 0, paddingInlineStart: 18, display: 'grid', gap: 4 }}>
+                    {a.sources.map((s) => (
+                      <li key={s.text} dir="auto">
+                        {s.text}
+                        {s.license && <> · <a href={s.license} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }}>{a.licenseLabel}</a></>}
+                      </li>
+                    ))}
+                  </ul>
+                  <div style={{ marginTop: 6 }}>{a.note}</div>
+                </div>
+              </details>
             );
           })()}
 
           <div className="st2-danger-section">
-            <div className="st2-danger-title">{isHe ? 'פעולות מסוכנות' : 'Danger zone'}</div>
+            <div className="st2-danger-title">{tr('dashboard.dataAccount')}</div>
 
 
-            <div className="st2-danger-row">
+            <div className="st2-danger-row st2-danger-row--stack">
               <div>
-                <div className="st2-danger-label">{isHe ? 'ייצוא נתונים' : 'Export data'}</div>
-                <div className="st2-danger-sub">{isHe ? 'הורדת הנתונים כ-JSON.' : 'Download your data as JSON.'}</div>
+                <div className="st2-danger-label">{tr('dashboard.exportData')}</div>
+                <div className="st2-danger-sub">
+                  {tr('dashboard.aReadableReportOfAll')}
+                </div>
               </div>
-              <button className="st2-danger-btn" onClick={handleExportData} disabled={exporting}>
-                {exporting ? (isHe ? 'מייצא…' : 'Exporting…') : (isHe ? 'ייצוא' : 'Export')}
-              </button>
+              <div className="st2-danger-actions">
+                <button className="st2-danger-btn" onClick={handleExportReport} disabled={!!exporting}>
+                  {exporting === 'pdf' ? (tr('dashboard.preparing')) : (tr('dashboard.readableReportPdf'))}
+                </button>
+                <button className="st2-danger-btn" onClick={handleExportData} disabled={!!exporting}>
+                  {exporting === 'json' ? (tr('dashboard.exporting')) : (tr('dashboard.jsonFile'))}
+                </button>
+              </div>
             </div>
 
             <div className="st2-danger-row">
               <div>
-                <div className="st2-danger-label">{isHe ? 'איפוס נתונים' : 'Reset all data'}</div>
-                <div className="st2-danger-sub">{isHe ? 'מחיקת אימונים, ארוחות ומדידות. החשבון נשמר.' : 'Wipe workouts, meals, and measurements. Your account stays.'}</div>
+                <div className="st2-danger-label">{tr('dashboard.resetAllData')}</div>
+                <div className="st2-danger-sub">{tr('dashboard.wipeWorkoutsMealsAndMeasurements')}</div>
               </div>
               <button className="st2-danger-btn st2-danger-btn--red" onClick={() => { setConfirmText(''); setSheet('reset'); }}>
-                {isHe ? 'אפס' : 'Reset'}
+                {tr('dashboard.reset')}
               </button>
             </div>
 
             <div className="st2-danger-row">
               <div>
-                <div className="st2-danger-label">{isHe ? 'מחיקת חשבון' : 'Delete account'}</div>
-                <div className="st2-danger-sub">{isHe ? 'הסרה מוחלטת. לא ניתן לבטל.' : 'Permanent removal. Cannot be undone.'}</div>
+                <div className="st2-danger-label">{tr('dashboard.deleteAccount')}</div>
+                <div className="st2-danger-sub">{tr('dashboard.permanentRemovalCannotBeUndone')}</div>
               </div>
               <button className="st2-danger-btn st2-danger-btn--red" onClick={() => { setConfirmText(''); setSheet('delete'); }}>
-                {isHe ? 'מחק' : 'Delete'}
+                {tr('t.deleteWorkout')}
               </button>
             </div>
           </div>
@@ -1934,21 +2042,21 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             {sheet === 'logout' && (
               <>
                 <div className="st2-sheet-icon"><StIc type="logout" color="var(--c-protein)" size={24} /></div>
-                <div className="st2-sheet-title">{isHe ? 'להתנתק מהחשבון?' : 'Log out?'}</div>
-                <div className="st2-sheet-sub">{isHe ? 'הנתונים שלך שמורים. אפשר להתחבר שוב בכל רגע.' : 'Your data is saved. You can log back in any time.'}</div>
+                <div className="st2-sheet-title">{tr('dashboard.logOut2')}</div>
+                <div className="st2-sheet-sub">{tr('dashboard.yourDataIsSavedYou')}</div>
                 <button className="st2-sheet-confirm-btn" onClick={() => logout && logout()}>{t.logout}</button>
                 <button className="st2-sheet-cancel-btn" onClick={handleLogoutAll} disabled={logoutAllLoading}>
-                  {logoutAllLoading ? (isHe ? 'מנתק…' : 'Signing out…') : (isHe ? 'התנתק מכל המכשירים' : 'Log out of all devices')}
+                  {logoutAllLoading ? (tr('dashboard.signingOut')) : (tr('dashboard.logOutOfAllDevices'))}
                 </button>
                 <div className="st2-sheet-sub" style={{ fontSize: 12.5, marginTop: 8, marginBottom: 0 }}>
-                  {isHe ? 'לשימוש אם הטלפון אבד או שמישהו אחר נכנס לחשבון: כל מכשיר מחובר יצטרך להתחבר מחדש.' : 'Use it if a phone was lost or someone else got in: every signed-in device will need to sign in again.'}
+                  {tr('dashboard.useItIfAPhone')}
                 </div>
-                <button className="st2-sheet-cancel-btn" onClick={() => setSheet(null)}>{isHe ? 'ביטול' : 'Cancel'}</button>
+                <button className="st2-sheet-cancel-btn" onClick={() => setSheet(null)}>{tr('t.cancel')}</button>
               </>
             )}
             {sheet === 'reset' && (
               <>
-                <div className="st2-sheet-title">{isHe ? 'איפוס נתונים?' : 'Reset all data?'}</div>
+                <div className="st2-sheet-title">{tr('dashboard.resetAllData2')}</div>
                 <div className="st2-sheet-sub">{isHe ? <span>הקלד <strong>RESET</strong> לאישור.</span> : <span>Type <strong>RESET</strong> to confirm.</span>}</div>
                 <input
                   type="text" value={confirmText} onChange={e => setConfirmText(e.target.value)}
@@ -1959,14 +2067,14 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                   disabled={dangerLoading || confirmText !== 'RESET'}
                   onClick={handleResetData}
                 >
-                  {dangerLoading ? (isHe ? 'מאפס…' : 'Resetting…') : (isHe ? 'אישור' : 'Confirm')}
+                  {dangerLoading ? (tr('t.resetting')) : (tr('t.confirm'))}
                 </button>
-                <button className="st2-sheet-cancel-btn" onClick={() => setSheet(null)}>{isHe ? 'ביטול' : 'Cancel'}</button>
+                <button className="st2-sheet-cancel-btn" onClick={() => setSheet(null)}>{tr('t.cancel')}</button>
               </>
             )}
             {sheet === 'delete' && (
               <>
-                <div className="st2-sheet-title">{isHe ? 'מחיקת חשבון?' : 'Delete account?'}</div>
+                <div className="st2-sheet-title">{tr('dashboard.deleteAccount2')}</div>
                 <div className="st2-sheet-sub">{isHe ? <span>פעולה זו מוחקת הכל לצמיתות. הקלד <strong>DELETE</strong> לאישור.</span> : <span>This permanently deletes everything. Type <strong>DELETE</strong> to confirm.</span>}</div>
                 <input
                   type="text" value={confirmText} onChange={e => setConfirmText(e.target.value)}
@@ -1977,9 +2085,9 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                   disabled={dangerLoading || confirmText !== 'DELETE'}
                   onClick={handleDeleteAccount}
                 >
-                  {dangerLoading ? (isHe ? 'מוחק…' : 'Deleting…') : (isHe ? 'מחק לצמיתות' : 'Delete forever')}
+                  {dangerLoading ? (tr('dashboard.deleting')) : (tr('dashboard.deleteForever'))}
                 </button>
-                <button className="st2-sheet-cancel-btn" onClick={() => setSheet(null)}>{isHe ? 'ביטול' : 'Cancel'}</button>
+                <button className="st2-sheet-cancel-btn" onClick={() => setSheet(null)}>{tr('t.cancel')}</button>
               </>
             )}
           </div>

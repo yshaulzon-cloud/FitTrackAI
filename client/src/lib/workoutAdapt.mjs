@@ -531,12 +531,13 @@ export function clearTooHard(names, opts) {
 const heName = (n) => String(n ?? '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(n ?? '');
 const enName = (n) => (String(n ?? '').match(/\(([^)]+)\)\s*$/) || [])[1] || String(n ?? '');
 
-export function explain(rec, isHe) {
+// `fmtLift` (optional) writes a lift weight in the person's unit: u.lift from UnitsContext. Without it the weight is kg.
+export function explain(rec, isHe, fmtLift) {
   const r = rec?.reason;
   if (!r) return '';
   const kg = isHe ? 'ק״ג' : 'kg';
   const hand = rec.perHand ? (isHe ? ' לכל יד' : ' per hand') : '';
-  const load = (w) => `${w} ${kg}${hand}`;
+  const load = (w) => `${typeof fmtLift === 'function' ? fmtLift(w) : `${w} ${kg}`}${hand}`;
   const ex = (n) => (isHe ? heName(n) : enName(n));
   const timedRec = r.kind === 'time';
   switch (r.code) {

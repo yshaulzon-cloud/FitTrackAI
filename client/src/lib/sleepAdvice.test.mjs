@@ -110,6 +110,7 @@ test('nutrition: only a short night gets a note, and it never changes the target
   assert.equal(nutritionNote(sleepAdvice({ hours: 8, range: ADULT, isTrainingDay: false })), null);
   assert.equal(nutritionNote(sleepAdvice({ range: ADULT })), null);
   assert.equal(nutritionNote(null), null);
+  assert.match(nutritionNote(sleepAdvice({ hours: 5, range: ADULT, isTrainingDay: false }), (n) => `${n * 4} kJ`).en, /about 1540 kJ a day/);
 });
 
 test('the approve/skip answer is kept for the day and for those exact hours only', () => {

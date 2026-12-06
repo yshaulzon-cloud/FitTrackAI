@@ -4,7 +4,7 @@ import { useLang } from '../context/LanguageContext';
 // Celebratory toast shown the moment the daily activity streak advances.
 // Reuses the .xp-toast visual treatment so it matches the XP notification.
 export default function StreakToast({ streak, onDone }) {
-  const { lang } = useLang();
+  const { lang, tr } = useLang();
   const isHe = lang === 'he';
   const [visible, setVisible] = useState(true);
 
@@ -20,11 +20,9 @@ export default function StreakToast({ streak, onDone }) {
 
   // Day 1 is "starting" a streak; day 2+ is "continuing" it.
   const title = streak <= 1
-    ? (isHe ? 'התחלת רצף! 🎯' : 'Streak started! 🎯')
-    : (isHe ? 'המשכת את הרצף!' : 'Streak continued!');
-  const detail = isHe
-    ? `${streak} ${streak === 1 ? 'יום' : 'ימים'} ברצף`
-    : `${streak}-day streak`;
+    ? (tr('streakToast.streakStarted'))
+    : (tr('streakToast.streakContinued'));
+  const detail = tr('plural.streakChip', { count: streak });
 
   return (
     <div className={`xp-toast level-up xp-toast--streak ${visible ? 'show' : 'hide'}`}>

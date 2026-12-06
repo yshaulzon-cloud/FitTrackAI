@@ -1,6 +1,9 @@
 import { useState, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackHandler } from '../lib/useBackStack';
 import '../styles/program-plan.css';
+import { useLang } from '../context/LanguageContext';
+import { useUnits } from '../context/UnitsContext';
 
 // Task 9: before the user accepts a level upgrade, show exactly what changes,
 // with the server's numbers (PROGRAM.upgrade.preview, contract C10). Nothing is
@@ -9,27 +12,26 @@ import '../styles/program-plan.css';
 // training) + D6 (product default: 24 training weeks and 4 blocks; +18 months).
 // No promises about results here: only what the plan itself will do.
 
-const LEVEL = {
-  beginner: { he: 'מתחיל', en: 'Beginner' },
-  intermediate: { he: 'בינוני', en: 'Intermediate' },
-  advanced: { he: 'מתקדם', en: 'Advanced' },
-};
-export function levelName(level, isHe) {
-  const l = LEVEL[level];
-  return l ? (isHe ? l.he : l.en) : String(level || '');
+const LEVEL_KEY = { beginner: 't.expBeginner', intermediate: 't.expIntermediate', advanced: 't.expAdvanced' };
+export function levelName(level, tr) {
+  const key = LEVEL_KEY[level];
+  return key ? tr(key) : String(level || '');
 }
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-function signed(v) {
-  const n = Math.round(v * 100) / 100;
+function signed(v, scale = 1) {
+  const f = scale === 1 ? 100 : 10;
+  const n = Math.round(v * scale * f) / f;
   return (n > 0 ? '+' : '') + n;
 }
 
 // One row per preview field that has both numbers. Exported for reuse/tests.
-export function upgradeRows(preview, isHe) {
+// `rate` ({ scale, label }, from useUnits().bodyWeightRate) writes the weekly weight rate in the person's unit; kg when absent.
+export function upgradeRows(preview, isHe, isRtl = isHe, rate = null) {
   if (!preview) return [];
   const rows = [];
-  const kg = isHe ? 'ק״ג' : 'kg';
+  const kg = rate?.label || (isHe ? 'ק״ג' : 'kg');
+  const scale = rate?.scale || 1;
   const pair = (p) => (p && p.from !== undefined && p.to !== undefined ? p : null);
 
   const sets = pair(preview.sets);
@@ -43,7 +45,7 @@ export function upgradeRows(preview, isHe) {
   const dl = pair(preview.deloadPlanned);
   if (dl) {
     const txt = (b) => (b ? (isHe ? 'בסוף כל בלוק' : 'end of each block') : (isHe ? 'רק כשההתקדמות נעצרת' : 'only on a plateau'));
-    rows.push({ key: 'deload', label: isHe ? 'שבוע קל' : 'Light week', value: dl.from === dl.to ? txt(dl.to) : `${txt(dl.from)} ${isHe ? '←' : '→'} ${txt(dl.to)}` }); // text-only row stays in the page direction
+    rows.push({ key: 'deload', label: isHe ? 'שבוע קל' : 'Light week', value: dl.from === dl.to ? txt(dl.to) : `${txt(dl.from)} ${isRtl ? '←' : '→'} ${txt(dl.to)}` }); // text-only row stays in the page direction
   }
   const pr = pair(preview.protein);
   if (pr && num(pr.from) !== null && num(pr.to) !== null) {
@@ -51,18 +53,21 @@ export function upgradeRows(preview, isHe) {
   }
   const wr = pair(preview.weeklyWeightTarget);
   if (wr && num(wr.from) !== null && num(wr.to) !== null) {
-    rows.push({ key: 'weeklyRate', label: isHe ? 'קצב שבועי במשקל הגוף' : 'Weekly body-weight rate', value: `${signed(wr.from)} → ${signed(wr.to)} ${kg}` });
+    rows.push({ key: 'weeklyRate', label: isHe ? 'קצב שבועי במשקל הגוף' : 'Weekly body-weight rate', value: `${signed(wr.from, scale)} → ${signed(wr.to, scale)} ${kg}` });
   }
   return rows;
 }
 
 export default function LevelUpgradeSheet({ upgrade, isHe, onAccept, onLater, onClose }) {
+  const { isRtl, tr } = useLang();
   const [busy, setBusy] = useState(null); // 'accept' | 'later' | null
   const [failed, setFailed] = useState(false);
   const titleId = useId();
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // Phone back closes the sheet, like Escape.
+  useBackHandler(true, () => { if (closeRef.current) closeRef.current(); });
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -72,7 +77,8 @@ export default function LevelUpgradeSheet({ upgrade, isHe, onAccept, onLater, on
   }, []);
 
   const to = upgrade?.to;
-  const rows = upgradeRows(upgrade?.preview, isHe);
+  const { bodyWeightRate } = useUnits();
+  const rows = upgradeRows(upgrade?.preview, isHe, isRtl, bodyWeightRate);
 
   async function run(kind, fn) {
     if (!fn || busy) return;
@@ -98,16 +104,16 @@ export default function LevelUpgradeSheet({ upgrade, isHe, onAccept, onLater, on
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        dir={isHe ? 'rtl' : 'ltr'}
+        dir={isRtl ? 'rtl' : 'ltr'}
       >
         <div className="pp-sheet-grip" aria-hidden="true" />
         <h2 id={titleId} className="pp-sheet-title">
-          {isHe ? `לעבור לרמת ${levelName(to, true)}?` : `Move to the ${levelName(to, false)} level?`}
+          {tr('levelUpgradeSheet.moveToTheLevel', { level: levelName(to, tr) })}
         </h2>
         <div className="pp-sheet-text">
           {to === 'advanced'
-            ? (isHe ? 'התאמנת בעקביות לאורך זמן ברמה הנוכחית. זה מה שישתנה בתוכנית אם תאשר:' : "You've trained consistently at your current level for a long time. This is what changes in the plan if you accept:")
-            : (isHe ? 'אחרי כחצי שנה של אימונים עקביים, רוב המתאמנים מתאימים לתוכנית של רמה בינונית (R2). זה מה שישתנה בתוכנית אם תאשר:' : 'After about six months of consistent training most people fit an intermediate plan (R2). This is what changes in the plan if you accept:')}
+            ? (tr('levelUpgradeSheet.youVeTrainedConsistentlyAt'))
+            : (tr('levelUpgradeSheet.afterAboutSixMonthsOf'))}
         </div>
 
         {rows.length > 0 && (
@@ -122,22 +128,20 @@ export default function LevelUpgradeSheet({ upgrade, isHe, onAccept, onLater, on
         )}
 
         <div className="pp-sheet-note">
-          {isHe
-            ? 'השינוי ייכנס לתוקף מהבלוק הבא. "לא עכשיו" משאיר הכול כמו שהוא, ונציע שוב בעוד שני בלוקים.'
-            : 'The change starts with the next block. "Not now" keeps everything as it is, and we\'ll offer again in two blocks.'}
+          {tr('levelUpgradeSheet.theChangeStartsWithThe')}
         </div>
         {failed && (
           <div role="alert" className="pp-error">
-            {isHe ? 'השמירה נכשלה. אפשר לנסות שוב.' : "Couldn't save. Try again."}
+            {tr('common.couldnTSaveTryAgain')}
           </div>
         )}
 
         <div className="pp-sheet-actions">
           <button type="button" className="pp-btn pp-btn--primary" disabled={!!busy} onClick={() => run('accept', onAccept)}>
-            {busy === 'accept' ? '…' : (isHe ? `כן, לעבור לרמת ${levelName(to, true)}` : `Yes, move to ${levelName(to, false)}`)}
+            {busy === 'accept' ? '…' : (tr('levelUpgradeSheet.yesMoveTo', { level: levelName(to, tr) }))}
           </button>
           <button type="button" className="pp-btn" disabled={!!busy} onClick={() => (onLater ? run('later', onLater) : onClose && onClose())}>
-            {busy === 'later' ? '…' : (isHe ? 'לא עכשיו' : 'Not now')}
+            {busy === 'later' ? '…' : (tr('common.notNow'))}
           </button>
         </div>
       </div>

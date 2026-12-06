@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { LanguageProvider } from './context/LanguageContext';
+import { UnitsProvider } from './context/UnitsContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { LegalProvider } from './context/LegalContext';
 import { AccessibilityProvider } from './context/AccessibilityContext';
@@ -24,6 +25,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <ThemeProvider>
         <AccessibilityProvider>
           <LanguageProvider>
+            <UnitsProvider>
             <LegalProvider>
               <AuthProvider>
                 <App />
@@ -34,6 +36,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
                 )}
               </AuthProvider>
             </LegalProvider>
+            </UnitsProvider>
           </LanguageProvider>
         </AccessibilityProvider>
       </ThemeProvider>

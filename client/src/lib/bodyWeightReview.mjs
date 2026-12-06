@@ -12,8 +12,10 @@ const MINUS = '−';
 // mostly day-to-day fluctuation (water, food), so the card leaves it out.
 export const MIN_WEEKS_FOR_AVERAGE = 2;
 
-function fmt(n, sign) {
-  const r = Math.round(Math.abs(n) * 100) / 100;
+// `scale` = shown units per kg (1 for kg, 2.2046 for pounds). Pounds are shown to one decimal, kg to two.
+function fmt(n, sign, scale = 1) {
+  const f = scale === 1 ? 100 : 10;
+  const r = Math.round(Math.abs(n) * scale * f) / f;
   if (r === 0) return '0';
   return (sign < 0 ? MINUS : sign > 0 ? '+' : '') + r;
 }
@@ -26,16 +28,17 @@ export function weeklyAverage(bw) {
   return Math.round((change / bw.weeks) * 100) / 100;
 }
 
-export function formatSignedKg(n) {
+export function formatSignedKg(n, scale = 1) {
   if (!isNum(n)) return '';
-  return fmt(n, Math.sign(Math.round(n * 100)));
+  const sign = Math.sign(Math.round(n * scale * (scale === 1 ? 100 : 10)));
+  return fmt(n, sign, scale);
 }
 
 // The weekly target range, LTR text: "−0.4 – −0.8", "+0.09 – +0.18", "±0.5".
-export function weeklyTargetText(target) {
+export function weeklyTargetText(target, scale = 1) {
   if (!target || typeof target !== 'object' || !isNum(target.min) || !isNum(target.max)) return '';
-  if (target.direction === 'stable') return `±${fmt(target.max, 0)}`;
+  if (target.direction === 'stable') return `±${fmt(target.max, 0, scale)}`;
   const sign = target.direction === 'loss' ? -1 : target.direction === 'gain' ? 1 : 0;
   if (!sign) return '';
-  return `${fmt(target.min, sign)} – ${fmt(target.max, sign)}`;
+  return `${fmt(target.min, sign, scale)} – ${fmt(target.max, sign, scale)}`;
 }

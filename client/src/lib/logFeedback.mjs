@@ -7,18 +7,20 @@
 const r = (n) => Math.round(Number(n) || 0);
 
 // "נשארו 640 קק״ל, 48 ג׳ חלבון להיום" · over the target · null when no target is known.
-export function remainingLine(result, isHe) {
+// `fmtEnergy` (optional): kcal → text with its unit (UnitsContext `u.energy`); without it the numbers stay kcal.
+export function remainingLine(result, isHe, fmtEnergy) {
+  const E = (n) => (typeof fmtEnergy === 'function' ? fmtEnergy(n) : (isHe ? `${n} קק״ל` : `${n} kcal`));
   const rem = result && result.remaining;
   const tgt = result && result.target;
   if (!rem || !tgt || !(Number(tgt.calories) > 0)) return null;
   const kcal = r(rem.calories);
   const prot = r(rem.protein);
   if (kcal >= 0) {
-    if (prot > 0) return isHe ? `נשארו ${kcal} קק״ל, ${prot} ג׳ חלבון להיום` : `${kcal} kcal and ${prot} g protein left today`;
-    return isHe ? `נשארו ${kcal} קק״ל להיום · יעד החלבון הושג` : `${kcal} kcal left today · protein target reached`;
+    if (prot > 0) return isHe ? `נשארו ${E(kcal)}, ${prot} ג׳ חלבון להיום` : `${E(kcal)} and ${prot} g protein left today`;
+    return isHe ? `נשארו ${E(kcal)} להיום · יעד החלבון הושג` : `${E(kcal)} left today · protein target reached`;
   }
-  if (prot > 0) return isHe ? `עברת את יעד היום ב-${-kcal} קק״ל · חסרים עוד ${prot} ג׳ חלבון` : `${-kcal} kcal over today's target · ${prot} g protein still to go`;
-  return isHe ? `עברת את יעד היום ב-${-kcal} קק״ל` : `${-kcal} kcal over today's target`;
+  if (prot > 0) return isHe ? `עברת את יעד היום ב-${E(-kcal)} · חסרים עוד ${prot} ג׳ חלבון` : `${E(-kcal)} over today's target · ${prot} g protein still to go`;
+  return isHe ? `עברת את יעד היום ב-${E(-kcal)}` : `${E(-kcal)} over today's target`;
 }
 
 // The amounts the engine guessed because the text did not give them, in words.
@@ -57,14 +59,15 @@ function unmatchedNote(meal, isHe) {
 
 // → { text, hasNotes }. `text` is up to four lines (joined with \n): what was added,
 // where the day stands, then any notes. `hasNotes` lets the screen draw it as a warning.
-export function describeLogResult(result, isHe) {
+export function describeLogResult(result, isHe, fmtEnergy) {
+  const E = (n) => (typeof fmtEnergy === 'function' ? fmtEnergy(n) : (isHe ? `${n} קק״ל` : `${n} kcal`));
   const m = (result && result.meal) || {};
   const tag = m.source === 'manual' ? (isHe ? ' · הוזן ידנית' : ' · entered by hand') : '';
   const head = isHe
-    ? `נוסף: ${m.description} (${r(m.calories)} קק״ל, ${r(m.protein)} ג׳ חלבון)${tag}`
-    : `Added: ${m.description} (${r(m.calories)} kcal, ${r(m.protein)} g protein)${tag}`;
+    ? `נוסף: ${m.description} (${E(r(m.calories))}, ${r(m.protein)} ג׳ חלבון)${tag}`
+    : `Added: ${m.description} (${E(r(m.calories))}, ${r(m.protein)} g protein)${tag}`;
   const notes = [fuzzyNote(m, isHe), impliedNote(m, isHe), assumedNote(m, isHe), unmatchedNote(m, isHe)].filter(Boolean);
-  const lines = [head, remainingLine(result, isHe), ...notes].filter(Boolean);
+  const lines = [head, remainingLine(result, isHe, fmtEnergy), ...notes].filter(Boolean);
   return { text: lines.join('\n'), hasNotes: notes.length > 0 };
 }
 

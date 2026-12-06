@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect, useMemo, useId, useDeferredValue } from 'react';
 import { rankItems, highlightParts } from '../lib/searchRank';
+import { useLang } from '../context/LanguageContext';
 
 // Show results only once the query is meaningful, and cap the first view so
 // the panel stays short (spec: 5–8 + an explicit "show all").
@@ -11,6 +12,7 @@ const INITIAL_LIMIT = 6;
 // no layout shift of the page around it. State (`query`) is owned by the
 // parent so the text survives navigating into a result and back.
 export default function SettingsSearch({ items, sections, query, setQuery, onNavigate, isHe }) {
+  const { isRtl, tr } = useLang();
   const [activeIndex, setActiveIndex] = useState(-1);
   const [showAll, setShowAll] = useState(false);
   const inputRef = useRef(null);
@@ -79,7 +81,7 @@ export default function SettingsSearch({ items, sections, query, setQuery, onNav
   return (
     <div className="st2-search-wrap">
       <label id={labelId} htmlFor={`${uid}-input`} className="sr-only">
-        {isHe ? 'חיפוש הגדרות' : 'Search settings'}
+        {tr('settingsSearch.searchSettings')}
       </label>
 
       <div className="st2-search-box">
@@ -98,11 +100,11 @@ export default function SettingsSearch({ items, sections, query, setQuery, onNav
           aria-autocomplete="list"
           aria-labelledby={labelId}
           aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
-          placeholder={isHe ? 'חפש הגדרות…' : 'Search settings…'}
+          placeholder={tr('settingsSearch.searchSettings2')}
           value={query}
           onChange={e => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
-          dir={isHe ? 'rtl' : 'ltr'}
+          dir={isRtl ? 'rtl' : 'ltr'}
           autoComplete="off"
           autoCorrect="off"
           spellCheck="false"
@@ -112,7 +114,7 @@ export default function SettingsSearch({ items, sections, query, setQuery, onNav
             type="button"
             className="st2-search-clear"
             onClick={() => { setQuery(''); inputRef.current?.focus(); }}
-            aria-label={isHe ? 'נקה חיפוש' : 'Clear search'}
+            aria-label={tr('settingsSearch.clearSearch')}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -126,15 +128,15 @@ export default function SettingsSearch({ items, sections, query, setQuery, onNav
       <div className="sr-only" role="status" aria-live="polite">
         {active
           ? (ranked.length === 0
-              ? (isHe ? 'לא נמצאו תוצאות' : 'No results')
-              : (isHe ? `${ranked.length} תוצאות` : `${ranked.length} results`))
+              ? (tr('settingsSearch.noResults'))
+              : (tr('settingsSearch.results', { length: ranked.length })))
           : ''}
       </div>
 
       {active && (ranked.length > 0 ? (
         <>
           <ul className="st2-search-results" id={listId} role="listbox"
-              aria-label={isHe ? 'תוצאות חיפוש' : 'Search results'}>
+              aria-label={tr('settingsSearch.searchResults')}>
             {results.map((r, i) => (
               <li
                 key={`${r.item.screen}:${r.item.label}`}
@@ -157,20 +159,20 @@ export default function SettingsSearch({ items, sections, query, setQuery, onNav
           </ul>
           {ranked.length > results.length && (
             <button type="button" className="st2-search-more" onClick={() => setShowAll(true)}>
-              {isHe ? `הצג את כל ${ranked.length} התוצאות` : `Show all ${ranked.length} results`}
+              {tr('settingsSearch.showAllResults', { length: ranked.length })}
             </button>
           )}
         </>
       ) : (
         <div className="st2-search-empty">
           <div className="st2-empty-title">
-            {isHe ? `לא נמצאו תוצאות עבור “${trimmed}”` : `No results for “${trimmed}”`}
+            {tr('settingsSearch.noResultsFor', { trimmed })}
           </div>
           <ul className="st2-empty-tips">
-            <li>{isHe ? 'בדקו את האיות' : 'Check the spelling'}</li>
-            <li>{isHe ? 'נסו ביטוי קצר יותר' : 'Try a shorter term'}</li>
+            <li>{tr('settingsSearch.checkTheSpelling')}</li>
+            <li>{tr('settingsSearch.tryAShorterTerm')}</li>
           </ul>
-          <div className="st2-empty-cats-label">{isHe ? 'או עברו לקטגוריה:' : 'Or jump to a category:'}</div>
+          <div className="st2-empty-cats-label">{tr('settingsSearch.orJumpToACategory')}</div>
           <div className="st2-empty-cats">
             {sections.map(s => (
               <button key={s.id} type="button" className="st2-cat-chip" onClick={() => onNavigate(s.id)}>

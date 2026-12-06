@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
+import { useUnits } from '../context/UnitsContext';
+import { fmtDate } from '../lib/format.mjs';
 import WorkoutSession, { readActiveSession, clearActiveSession } from './WorkoutSession';
 import { getExerciseCue } from '../lib/exerciseCues';
 import { summarizeWorkout, exerciseDetail, wasPerformed, compareWithPrevious, isPlaceholder } from '../lib/workoutHistory.mjs';
@@ -9,6 +11,7 @@ import { toHomeExercises } from '../lib/homeExercises.mjs';
 import useSleepAdvice from '../lib/useSleepAdvice';
 import SleepAdviceCard from './SleepAdviceCard';
 import GoalReachedSheet from './GoalReachedSheet';
+import { useBackHandler } from '../lib/useBackStack';
 import { cycleStatus } from '../lib/workoutCycle.mjs';
 import { isAdaptEnabled, sessionsFor, recommend, isPerHand, tooHardAtFor } from '../lib/workoutAdapt.mjs';
 import BlockReviewCard from './BlockReviewCard';
@@ -149,7 +152,8 @@ const MUSCLE_DOT = {
 };
 
 export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHistory, showXP, progressionData, dailyStreak = 0, userName, userId, onGoHome, onOpenGoalSettings, program, onUpdateBody }) {
-  const { t, lang } = useLang();
+  const { t, lang, isRtl, tr } = useLang();
+  const u = useUnits();
   const isHe = lang === 'he';
   // Long-term program (contract C10, computed on the server). undefined on an
   // old server or before the profile loads: then nothing program-related shows.
@@ -176,6 +180,9 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
   // Applied after the home conversion, so keys are the names on screen.
   const [localSwaps, setLocalSwaps] = useState({});
   const [swapTarget, setSwapTarget] = useState(null); // exercise name whose swap sheet is open
+  // Phone / browser back closes these sheets (the swap and goal sheets register themselves).
+  useBackHandler(!!selectedExercise, () => { setSelectedExercise(null); });
+  useBackHandler(showTodaySummary, () => { setShowTodaySummary(false); });
 
   function withSwaps(list) {
     return list.map((ex) => {
@@ -205,7 +212,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       if (onComplete) await onComplete();
       setLocalSwaps((prev) => { const n = { ...prev }; delete n[original]; return n; });
     } catch {
-      setMessage(isHe ? 'שמירת ההחלפה בתוכנית נכשלה' : "Couldn't save the swap to your plan");
+      setMessage(tr('workoutPlan.couldnTSaveTheSwap'));
     }
   }
 
@@ -365,8 +372,8 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
   const heDows = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'שבת'];
   const dateLabel = isHe
     ? `יום ${heDows[nowD.getDay()]} · ${nowD.getDate()}.${nowD.getMonth() + 1}`
-    : nowD.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  const dayTitle = currentDay ? getDayName(currentDay.day, lang) : (isHe ? 'תוכנית אימון' : 'Workout plan');
+    : fmtDate(nowD, { weekday: 'short', month: 'short', day: 'numeric' });
+  const dayTitle = currentDay ? getDayName(currentDay.day, lang) : (tr('workoutPlan.workoutPlan'));
   const muscleChip =[...new Set((currentDay?.exercises || []).map((e) => getMuscleGroup(e.muscleGroup, lang)).filter(Boolean))].slice(0, 3).join(' · ');
   const lastWorkout = workouts[0] || null; // history is sorted newest-first
   const lastVolume = lastWorkout?.totalVolume || 0;
@@ -387,7 +394,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
   function lastPerf(ex) {
     const p = perfMap[ex.name];
     if (!p) return null;
-    const lastLabel = isHe ? 'פעם קודמת' : 'last time';
+    const lastLabel = tr('workoutPlan.lastTime');
     let sets;
     if (Array.isArray(p.recent)) {
       const groups = safe(() => sessionsFor(p.recent, ex.reps), null);
@@ -403,11 +410,11 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
     const top = topOf(sets);
     if (!top) return null;
     if (top.weight > 0) {
-      const hand = safe(() => isPerHand(ex.name), false) ? (isHe ? ' לכל יד' : ' per hand') : '';
-      return { text: `${lastLabel} ${top.weight}${isHe ? ' ק״ג' : ' kg'}${hand}` };
+      const hand = safe(() => isPerHand(ex.name), false) ? (tr('common.perHand')) : '';
+      return { text: `${lastLabel} ${u.lift(top.weight)}${hand}` };
     }
-    if (top.reps > 0) return { text: `${lastLabel} ${top.reps} ${isHe ? 'חזרות' : 'reps'}` };
-    if (top.durationSec > 0) return { text: `${lastLabel} ${Math.round(top.durationSec)}${isHe ? ' שנ׳' : 's'}` };
+    if (top.reps > 0) return { text: `${lastLabel} ${top.reps} ${tr('common.reps')}` };
+    if (top.durationSec > 0) return { text: `${lastLabel} ${Math.round(top.durationSec)}${tr('common.s')}` };
     return null;
   }
 
@@ -433,8 +440,8 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       setCount: ex.sets || null,
     }), null);
     if (!rec || rec.action !== 'increase' || !(rec.weight > 0)) return null;
-    const hand = (rec.perHand ?? safe(() => isPerHand(ex.name), false)) ? (isHe ? ' לכל יד' : ' per hand') : '';
-    return isHe ? `היום: ${rec.weight} ק״ג${hand} ↑` : `Today: ${rec.weight} kg${hand} ↑`;
+    const hand = (rec.perHand ?? safe(() => isPerHand(ex.name), false)) ? (tr('common.perHand')) : '';
+    return tr('workoutPlan.today', { v1: u.lift(rec.weight), hand });
   }
 
   // ── Program actions (C10). Each reloads the profile so the plan and the
@@ -452,10 +459,10 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       const code = [err?.code, err?.message].find((c) => c === 'cannotPostpone' || c === 'noDeloadSuggested') || '';
       // The summary card and the upgrade sheet show their own error.
       if (kind === 'postpone' || kind === 'start') setProgramError(code === 'cannotPostpone'
-        ? (isHe ? 'את השבוע הקל אפשר לדחות פעם אחת בכל בלוק.' : 'The light week can be postponed once per block.')
+        ? (tr('workoutPlan.theLightWeekCanBe'))
         : code === 'noDeloadSuggested'
-          ? (isHe ? 'כרגע אין הצעה לשבוע קל.' : 'There is no light-week offer right now.')
-          : (isHe ? 'השמירה נכשלה. אפשר לנסות שוב.' : "Couldn't save. Try again."));
+          ? (tr('workoutPlan.thereIsNoLightWeek'))
+          : (tr('common.couldnTSaveTryAgain')));
       throw err;
     } finally {
       setProgramBusy(null);
@@ -484,10 +491,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
   // Local date in the user's timezone (a bad tz string must not break the tab).
   function fmtProgramDate(iso) {
     if (!iso) return '';
-    const opts = { weekday: 'long', day: 'numeric', month: 'numeric' };
-    const loc = isHe ? 'he-IL' : 'en-US';
-    try { return new Date(iso).toLocaleDateString(loc, { ...opts, timeZone: profile?.timezone || undefined }); }
-    catch { return safe(() => new Date(iso).toLocaleDateString(loc, opts), ''); }
+    return fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: profile?.timezone || undefined });
   }
 
   // Chip + this week's note (task 7). Shown on the ready screen only.
@@ -496,15 +500,15 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       {!prog.started ? (
         <div className="pp-line">
           {prog.startsAt
-            ? (isHe ? `התוכנית ארוכת הטווח שלך מתחילה ב${fmtProgramDate(prog.startsAt)}. עד אז מתאמנים כרגיל.` : `Your long-term program starts on ${fmtProgramDate(prog.startsAt)}. Until then, train as usual.`)
-            : (isHe ? 'התוכנית ארוכת הטווח שלך מתחילה עם האימון הראשון.' : 'Your long-term program starts with your first workout.')}
+            ? (tr('workoutPlan.yourLongTermProgramStarts', { v1: fmtProgramDate(prog.startsAt) }))
+            : (tr('workoutPlan.yourLongTermProgramStarts2'))}
         </div>
       ) : (
         <div className="pp-chip-row">
           <span className={'pp-chip' + (progPhase === 'deload' ? ' pp-chip--light' : '')}>
             {progPhase === 'return'
-              ? (isHe ? `בלוק ${prog.blockIndex} · שבוע חזרה` : `Block ${prog.blockIndex} · Return week`)
-              : (isHe ? `בלוק ${prog.blockIndex} · שבוע ${prog.weekInBlock} מתוך ${prog.blockLength}` : `Block ${prog.blockIndex} · Week ${prog.weekInBlock} of ${prog.blockLength}`)}
+              ? (tr('workoutPlan.blockReturnWeek', { blockIndex: prog.blockIndex }))
+              : (tr('workoutPlan.blockWeekOf', { blockIndex: prog.blockIndex, weekInBlock: prog.weekInBlock, blockLength: prog.blockLength }))}
           </span>
           {/* In a deload week the banner below says "light week"; no second label here. */}
         </div>
@@ -512,14 +516,12 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
 
       {prog.started && progPhase === 'deload' && (
         <div className="pp-note pp-note--deload" role="status">
-          <span className="pp-note-title">{isHe ? 'שבוע קל' : 'Light week'}</span>
-          {isHe
-            ? 'פחות סטים ומשקל קצת נמוך יותר. ככה הגוף מתאושש וחוזר חזק (R5).'
-            : 'Fewer sets and a little less weight. This is how the body recovers and comes back strong (R5).'}
+          <span className="pp-note-title">{tr('common.lightWeek')}</span>
+          {tr('workoutPlan.fewerSetsAndALittle')}
           {prog.deload?.canPostpone && (
             <div className="pp-note-actions">
               <button type="button" className="pp-btn" disabled={!!programBusy} onClick={postponeDeload}>
-                {programBusy === 'postpone' ? '…' : (isHe ? 'לדחות בשבוע' : 'Postpone a week')}
+                {programBusy === 'postpone' ? '…' : (tr('workoutPlan.postponeAWeek'))}
               </button>
             </div>
           )}
@@ -528,25 +530,23 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
 
       {prog.started && progPhase === 'return' && (
         <div className="pp-note pp-note--return" role="status">
-          <span className="pp-note-title">{isHe ? 'חוזרים אחרי הפסקה' : 'Back after a break'}</span>
-          {isHe
-            ? 'השבוע המשקלים המוצעים נמוכים בכ-10%, עם אותו מספר סטים. ככה חוזרים בבטחה לקצב.'
-            : 'This week the suggested weights are about 10% lighter, with the same number of sets. A safe way back into the rhythm.'}
+          <span className="pp-note-title">{tr('workoutPlan.backAfterABreak')}</span>
+          {tr('workoutPlan.thisWeekTheSuggestedWeights')}
         </div>
       )}
 
       {showDeloadOffer && (
         <div className="pp-note pp-note--deload">
-          <span className="pp-note-title">{isHe ? 'אולי הגיע הזמן לשבוע קל' : 'Maybe time for a light week'}</span>
+          <span className="pp-note-title">{tr('workoutPlan.maybeTimeForALight')}</span>
           {prog.plateau?.reason === 'tooHard'
-            ? (isHe ? 'כמה תרגילים הרגישו קשים מדי לאחרונה. שבוע עם פחות סטים ומשקל קצת נמוך יותר עוזר לגוף להתאושש.' : 'A few exercises felt too hard lately. A week with fewer sets and a little less weight helps the body recover.')
-            : (isHe ? 'בכמה תרגילים מרכזיים אין שיפור כבר כמה אימונים. שבוע עם פחות סטים ומשקל קצת נמוך יותר עוזר לגוף להתאושש.' : 'A few main lifts have not improved for several workouts. A week with fewer sets and a little less weight helps the body recover.')}
+            ? (tr('workoutPlan.aFewExercisesFeltToo'))
+            : (tr('workoutPlan.aFewMainLiftsHave'))}
           <div className="pp-note-actions">
             <button type="button" className="pp-btn pp-btn--violet" disabled={!!programBusy} onClick={startDeload}>
-              {programBusy === 'start' ? '…' : (isHe ? 'להתחיל שבוע קל' : 'Start a light week')}
+              {programBusy === 'start' ? '…' : (tr('workoutPlan.startALightWeek'))}
             </button>
             <button type="button" className="pp-btn pp-btn--ghost" disabled={!!programBusy} onClick={hideDeloadOffer}>
-              {isHe ? 'לא עכשיו' : 'Not now'}
+              {tr('common.notNow')}
             </button>
           </div>
         </div>
@@ -663,17 +663,17 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
               <span className="wp2-live-dot" style={{ width: 9, height: 9, borderRadius: 99, background: '#FF9A4D', display: 'inline-block' }} />
               <span style={{ fontSize: 13, fontWeight: 800, color: '#FF9A4D', letterSpacing: '.03em' }}>
-                {isHe ? 'אימון פעיל · מושהה' : 'Active workout · paused'}
+                {tr('workoutPlan.activeWorkoutPaused')}
               </span>
             </div>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 4 }}>
               <span dir="ltr" style={{ fontSize: 38, fontWeight: 900, color: 'var(--text-1)', fontFamily: 'var(--font-display)' }}>{resumeElapsedMin}</span>
               <span style={{ fontSize: 14, color: 'var(--text-3)', fontWeight: 600 }}>
-                {isHe ? `דקות · מתוך ~${getDuration(currentDay?.day)} דק׳` : `min · of ~${getDuration(currentDay?.day)} min`}
+                {tr('workoutPlan.minOfMin', { v1: getDuration(currentDay?.day) })}
               </span>
             </div>
             <div style={{ fontSize: 14, color: 'var(--text-2)', fontWeight: 600, marginBottom: 12 }}>
-              {getDayName(resumeAvailable.dayName, lang)}{resumeTotal ? ` · ${resumeDone}/${resumeTotal} ${isHe ? 'סטים' : 'sets'}` : ''}
+              {getDayName(resumeAvailable.dayName, lang)}{resumeTotal ? ` · ${resumeDone}/${resumeTotal} ${tr('t.sets')}` : ''}
             </div>
             <div style={{ height: 6, borderRadius: 99, background: 'var(--border-subtle)', overflow: 'hidden' }}>
               <div style={{ width: `${resumePct}%`, height: '100%', borderRadius: 99, background: '#FF9A4D' }} />
@@ -689,7 +689,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                 fontFamily: 'var(--font-display)', fontWeight: 900, fontSize: 18,
               }}
             >
-              {isHe ? 'המשך אימון מאיפה שהפסקת' : 'Continue where you left off'}
+              {tr('workoutPlan.continueWhereYouLeftOff')}
             </button>
             <button
               type="button"
@@ -700,7 +700,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                 color: 'var(--text-3)', fontFamily: 'inherit', fontWeight: 700, fontSize: 14,
               }}
             >
-              {isHe ? 'בטל את האימון הפעיל' : 'Discard active workout'}
+              {tr('workoutPlan.discardActiveWorkout')}
             </button>
           </div>
         </div>
@@ -713,45 +713,45 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
           <div style={{ textAlign: 'center', padding: '20px 0 18px' }}>
             <div style={{ width: 72, height: 72, margin: '0 auto 14px', borderRadius: 99, background: 'var(--accent-glow, rgba(47,227,194,.12))', border: '2px solid rgba(47,227,194,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, color: 'var(--accent)', fontWeight: 900 }}>✓</div>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-1)', marginBottom: 4 }}>
-              {isHe ? 'האימון של היום הושלם' : "Today's workout is done"}
+              {tr('workoutPlan.todaySWorkoutIsDone')}
             </div>
             <div style={{ fontSize: 14, color: 'var(--text-3)', fontWeight: 500 }}>
-              {getDayName(todayWorkout?.dayName || dayTitle, lang)}. {isHe ? 'כל הכבוד!' : 'Great work!'}
+              {getDayName(todayWorkout?.dayName || dayTitle, lang)}. {tr('workoutPlan.greatWork')}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
             <div style={{ flex: 1, textAlign: 'center', padding: '14px 6px', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text-1)', fontFamily: 'var(--font-display)' }}>{todayWorkout?.durationMinutes || 0}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 600 }}>{isHe ? 'דקות' : 'minutes'}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 600 }}>{tr('common.minutes')}</div>
             </div>
             <div style={{ flex: 1, textAlign: 'center', padding: '14px 6px', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text-1)', fontFamily: 'var(--font-display)' }}>{(todayWorkout?.totalVolume || 0).toLocaleString()}</div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 600 }}>{isHe ? 'ק״ג נפח' : 'kg volume'}</div>
+              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text-1)', fontFamily: 'var(--font-display)' }}>{u.volume(todayWorkout?.totalVolume || 0, { withUnit: false })}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 600 }}>{`${u.liftLabel} ${tr('common.volume')}`}</div>
             </div>
             <div style={{ flex: 1, textAlign: 'center', padding: '14px 6px', borderRadius: 14, background: 'var(--accent-glow, rgba(47,227,194,.07))', border: '1px solid rgba(47,227,194,.3)' }}>
               <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--accent)', fontFamily: 'var(--font-display)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z" /></svg>
                 {dailyStreak}
               </div>
-              <div style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>{isHe ? 'רצף' : 'streak'}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>{tr('workoutPlan.streak')}</div>
             </div>
           </div>
           {nextDay && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)', marginBottom: 4 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 700, marginBottom: 2 }}>{isHe ? 'האימון הבא' : 'Next workout'}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 700, marginBottom: 2 }}>{tr('workoutPlan.nextWorkout')}</div>
                 <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>{getDayName(nextDay.day, lang)}</div>
                 {getDayFocus(nextDay.day, lang) && (
                   <div style={{ fontSize: 11.5, color: 'var(--text-4)', fontWeight: 600, marginTop: 1 }}>{getDayFocus(nextDay.day, lang)}</div>
                 )}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600 }}>
-                {maxPerWeek - cycleDone > 0 ? (isHe ? `עוד ${maxPerWeek - cycleDone} השבוע` : `${maxPerWeek - cycleDone} left this week`) : (isHe ? 'שבוע מלא' : 'Week complete')}
+                {maxPerWeek - cycleDone > 0 ? (tr('workoutPlan.leftThisWeek', { v1: maxPerWeek - cycleDone })) : (tr('workoutPlan.weekComplete'))}
               </div>
             </div>
           )}
           <div style={{ fontSize: 12.5, color: 'var(--text-3)', lineHeight: 1.5, marginTop: 12, textAlign: 'center' }}>
-            {isHe ? 'האימון החי, עם מעקב סטים, משקלים וטיימר מנוחה, ייפתח באימון הבא שלך.' : 'The live workout, with set tracking, weights and a rest timer, opens on your next session.'}
+            {tr('workoutPlan.theLiveWorkoutWithSet')}
           </div>
           {weeklyLimitReached && (
             <button
@@ -759,7 +759,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
               onClick={() => setGoalSheet({ saveFailed: false })}
               style={{ width: '100%', height: 46, marginTop: 12, borderRadius: 14, cursor: 'pointer', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-2)', fontFamily: 'inherit', fontWeight: 700, fontSize: 14 }}
             >
-              {isHe ? 'אימון נוסף' : 'Extra workout'}
+              {tr('workoutPlan.extraWorkout')}
             </button>
           )}
         </div>
@@ -775,13 +775,13 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
               <circle cx="60" cy="60" r="52" fill="none" stroke="var(--accent)" strokeWidth="9" strokeLinecap="round"
                 strokeDasharray={`${Math.min(1, maxPerWeek ? cycleDone / maxPerWeek : 0) * 326.7} 326.7`} transform="rotate(-90 60 60)" />
               <text x="60" y="57" textAnchor="middle" fill="var(--text-1)" fontSize="26" fontWeight="900" fontFamily="var(--font-display)">{cycleDone}/{maxPerWeek}</text>
-              <text x="60" y="76" textAnchor="middle" fill="var(--text-3)" fontSize="11" fontWeight="600">{isHe ? 'אימונים' : 'workouts'}</text>
+              <text x="60" y="76" textAnchor="middle" fill="var(--text-3)" fontSize="11" fontWeight="600">{tr('t.workoutsUnit')}</text>
             </svg>
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-1)', marginBottom: 4 }}>
-              {isHe ? 'היעד השבועי הושלם!' : 'Weekly goal complete!'}
+              {tr('workoutPlan.weeklyGoalComplete')}
             </div>
             <div style={{ fontSize: 14, color: 'var(--text-3)', fontWeight: 500 }}>
-              {isHe ? `כל ${maxPerWeek} האימונים של המחזור בוצעו` : `All ${maxPerWeek} workouts of the cycle are done`}
+              {tr('workoutPlan.allWorkoutsOfTheCycle', { maxPerWeek })}
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
@@ -793,11 +793,11 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                     {w.location === 'home' && (
                       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: 'none' }}><path d="M4 11l8-7 8 7M6 10v9h12v-9" /></svg>
                     )}
-                    {getDayName(w.dayName, lang) || (isHe ? 'אימון' : 'Workout')}
+                    {getDayName(w.dayName, lang) || (tr('t.workout'))}
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{new Date(w.date).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-US')}</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{fmtDate(w.date)}</div>
                 </div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-3)', fontWeight: 600, flex: 'none' }}>{w.durationMinutes} {isHe ? 'דק׳' : 'min'}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-3)', fontWeight: 600, flex: 'none' }}>{w.durationMinutes} {tr('workoutPlan.min')}</div>
               </div>
             ))}
           </div>
@@ -808,11 +808,11 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
             onClick={() => setGoalSheet({ saveFailed: false })}
             style={{ width: '100%', height: 50, marginBottom: 16, borderRadius: 16, cursor: 'pointer', border: '1.5px solid rgba(47,227,194,.5)', background: 'var(--accent-glow, rgba(47,227,194,.08))', color: 'var(--accent-text, var(--accent))', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 16 }}
           >
-            {isHe ? 'אימון נוסף' : 'Extra workout'}
+            {tr('workoutPlan.extraWorkout')}
           </button>
           <div style={{ padding: 14, borderRadius: 14, background: 'var(--accent-glow, rgba(47,227,194,.06))', border: '1px solid rgba(47,227,194,.2)', fontSize: 13, color: 'var(--text-2)', lineHeight: 1.6, fontWeight: 500 }}>
-            <span style={{ color: 'var(--accent)', fontWeight: 800 }}>{isHe ? 'המחזור הבא ייפתח בהמשך.' : 'The next cycle opens soon.'}</span>{' '}
-            {isHe ? 'השרירים נבנים בזמן ההתאוששות. נצל את הימים הקרובים לשינה ולתזונה טובה.' : 'Muscle is built while you recover. Use the coming days for sleep and good nutrition.'}
+            <span style={{ color: 'var(--accent)', fontWeight: 800 }}>{tr('workoutPlan.theNextCycleOpensSoon')}</span>{' '}
+            {tr('workoutPlan.muscleIsBuiltWhileYou')}
           </div>
         </div>
       )}
@@ -822,7 +822,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       {screenReady && (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: 'var(--text-1)' }}>{isHe ? 'אימון' : 'Workout'}</h1>
+            <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: 'var(--text-1)' }}>{tr('t.workout')}</h1>
             <div style={{ display: 'flex', background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
               <button type="button" onClick={() => setHomeMode(false)}
                 style={{ fontSize: 12.5, fontWeight: 600, borderRadius: 999, padding: '6px 14px', cursor: 'pointer', border: 'none', fontFamily: 'inherit',
@@ -848,23 +848,23 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
               dark-on-dark). */}
           <div style={{ marginTop: 18, background: `linear-gradient(160deg, color-mix(in srgb, ${accentVar} 8%, var(--surface)), var(--surface))`, border: `1px solid rgba(${accentRgb},.18)`, borderRadius: 22, padding: '22px 20px' }}>
             <div style={{ fontSize: 12.5, fontWeight: 600, color: accentVar, letterSpacing: '.3px' }}>
-              {isHe ? 'האימון הבא שלך' : 'Your next workout'}
+              {tr('workoutPlan.yourNextWorkout')}
             </div>
             <div style={{ fontSize: 21, fontWeight: 700, marginTop: 8, color: 'var(--text-1)' }}>{dayTitle}</div>
             {currentDay && getDayFocus(currentDay.day, lang) && (
               <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-3)', marginTop: 2 }}>{getDayFocus(currentDay.day, lang)}</div>
             )}
             <div style={{ display: 'flex', gap: 14, marginTop: 10, fontSize: 13, color: '#93A0B4', flexWrap: 'wrap' }}>
-              <span>{adjExercises0.length} {isHe ? 'תרגילים' : 'exercises'}</span>
+              <span>{adjExercises0.length} {tr('common.exercises')}</span>
               <span>·</span>
-              <span>~{getDuration(currentDay?.day)} {isHe ? 'דק׳' : 'min'}</span>
+              <span>~{getDuration(currentDay?.day)} {tr('workoutPlan.min')}</span>
               {muscleChip && (<><span>·</span><span>{muscleChip}</span></>)}
             </div>
 
             {/* Duration picker — drives getExercisesForDuration, so it changes
                 the exercise/set count, not just a label. */}
             <div style={{ marginTop: 16 }}>
-              <div style={{ fontSize: 12, color: '#7C8798', marginBottom: 8 }}>{isHe ? 'כמה זמן יש לך?' : 'How long do you have?'}</div>
+              <div style={{ fontSize: 12, color: '#7C8798', marginBottom: 8 }}>{tr('workoutPlan.howLongDoYouHave')}</div>
               <div style={{ display: 'flex', gap: 7 }}>
                 {DURATION_OPTIONS.map((mins) => {
                   const on = getDuration(currentDay?.day) === mins;
@@ -887,12 +887,12 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
 
             <button type="button" onClick={startSession}
               style={{ width: '100%', background: homeMode ? 'linear-gradient(135deg,#c4a1ff,#9b6df2)' : 'linear-gradient(135deg,#36E8C6,#1EC0A2)', color: homeMode ? '#1b0e33' : '#04241B', fontWeight: 700, border: 'none', borderRadius: 14, padding: 15, fontSize: 16, fontFamily: 'inherit', cursor: 'pointer', marginTop: 18 }}>
-              {isHe ? 'התחל אימון' : 'Start workout'}
+              {tr('workoutPlan.startWorkout')}
             </button>
 
             <button type="button" onClick={() => setShowExercises((v) => !v)}
               style={{ width: '100%', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', color: '#7C8798', fontSize: 13, marginTop: 12 }}>
-              {showExercises ? (isHe ? 'הסתר את התרגילים' : 'Hide exercises') : (isHe ? `הצג את ${adjExercises0.length} התרגילים` : `Show all ${adjExercises0.length} exercises`)}
+              {showExercises ? (tr('workoutPlan.hideExercises')) : (tr('workoutPlan.showAllExercises', { length: adjExercises0.length }))}
             </button>
 
             {showExercises && (
@@ -914,18 +914,18 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                         <span style={{ display: 'block', fontSize: 12, color: '#7C8798', marginTop: 2 }}>
                           {ex.sets}×{ex.reps}
                           {last?.text ? ` · ${last.text}` : ''}
-                          {last?.first && <span className="pp-first">{` · ${isHe ? 'פעם ראשונה בטווח הזה' : 'first time in this range'}`}</span>}
+                          {last?.first && <span className="pp-first">{` · ${tr('workoutPlan.firstTimeInThisRange')}`}</span>}
                           {ex.programNote === 'extraSet' && (
-                            <span className="pp-badge">{isHe ? '+1 סט השבוע' : '+1 set this week'}</span>
+                            <span className="pp-badge">{tr('workoutPlan.setThisWeek')}</span>
                           )}
                           {ex.programNote === 'deload' && ex.baseSets > 0 && ex.baseSets !== ex.sets && (
-                            <span className="pp-badge pp-badge--deload" dir="ltr">{ex.baseSets}→{ex.sets} {isHe ? 'סטים' : 'sets'}</span>
+                            <span className="pp-badge pp-badge--deload" dir="ltr">{ex.baseSets}→{ex.sets} {tr('t.sets')}</span>
                           )}
                         </span>
                       </span>
                       {todayUp && <span className="pp-today">{todayUp}</span>}
                       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5E6B7E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d={isHe ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} />
+                        <path d={isRtl ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} />
                       </svg>
                     </button>
                   );
@@ -936,9 +936,9 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
 
           {/* Weekly plan */}
           <div style={{ padding: '24px 0 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>{isHe ? 'התוכנית השבועית' : 'This week'}</span>
+            <span style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>{tr('workoutPlan.thisWeek')}</span>
             <span style={{ fontSize: 12.5, color: '#7C8798' }}>
-              {isHe ? `הושלם ${cycleDone} מתוך ${maxPerWeek}` : `${cycleDone} of ${maxPerWeek} done`}
+              {tr('workoutPlan.ofDone', { cycleDone, maxPerWeek })}
             </span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -962,12 +962,12 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                   }}>
                     {done
                       ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={accentVar} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
-                      : (isHe ? `${i + 1}` : `${i + 1}`)}
+                      : (tr('workoutPlan.texta335d7', { v1: i + 1 }))}
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ display: 'block', fontSize: 14.5, fontWeight: isToday ? 600 : 500, color: 'var(--text-1)' }}>{name}</span>
                     <span style={{ display: 'block', fontSize: 12, marginTop: 2, color: isToday ? accentVar : '#7C8798' }}>
-                      {done ? (isHe ? 'הושלם' : 'Done') : isToday ? (isHe ? 'היום' : 'Today') : `${exCount} ${isHe ? 'תרגילים' : 'exercises'} · ~${getDuration(d.day)} ${isHe ? 'דק׳' : 'min'}`}
+                      {done ? (tr('common.done')) : isToday ? (tr('common.today')) : `${exCount} ${tr('common.exercises')} · ~${getDuration(d.day)} ${tr('workoutPlan.min')}`}
                     </span>
                   </span>
                 </button>
@@ -1094,13 +1094,13 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                 return (
                   <button className="btn" style={{ flex: 1, minHeight: 46, color: 'var(--accent-text, var(--accent))', border: '1px solid var(--border)', background: 'rgba(255,255,255,0.05)' }}
                     onClick={() => { setLocalSwap(selectedExercise.name, easier); setSelectedExercise(null); }}>
-                    {isHe ? 'גרסה קלה יותר' : 'Easier version'}
+                    {tr('common.easierVersion')}
                   </button>
                 );
               })()}
               <button className="btn" style={{ flex: 1, minHeight: 46, border: '1px solid var(--border)', background: 'rgba(255,255,255,0.05)', color: 'var(--text-1)' }}
                 onClick={() => { setSwapTarget(selectedExercise.name); setSelectedExercise(null); }}>
-                {isHe ? 'החלף תרגיל' : 'Swap exercise'}
+                {tr('common.swapExercise')}
               </button>
             </div>
             <button
@@ -1158,7 +1158,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
             onClick={() => setShowTodaySummary(true)}
             style={{ width: '100%', height: 54, borderRadius: 18, cursor: 'pointer', border: '1.5px solid rgba(47,227,194,.5)', background: 'var(--accent-glow, rgba(47,227,194,.08))', color: 'var(--accent-text, var(--accent))', fontFamily: 'var(--font-display)', fontWeight: 800, fontSize: 16 }}
           >
-            {isHe ? 'צפייה בסיכום' : 'View summary'}
+            {tr('workoutPlan.viewSummary')}
           </button>
         </div>
       )}
@@ -1171,7 +1171,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
           <div style={{ background: 'var(--bg-card, #1e1e2e)', borderRadius: 16, padding: 24, maxWidth: 420, width: '90%', maxHeight: '80vh', overflowY: 'auto', animation: 'slideUp 0.3s ease', border: '1px solid var(--border)' }}
                onClick={(e) => e.stopPropagation()}>
             <div style={{ textAlign: 'center', marginBottom: 18 }}>
-              <h3 style={{ color: 'var(--text-primary)', marginBottom: 4, fontSize: 18 }}>{isHe ? 'סיכום האימון של היום' : "Today's workout summary"}</h3>
+              <h3 style={{ color: 'var(--text-primary)', marginBottom: 4, fontSize: 18 }}>{tr('workoutPlan.todaySWorkoutSummary')}</h3>
               <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{getDayName(todayWorkout.dayName, lang)}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -1224,7 +1224,8 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
 
 // ── Recent workouts ──────────────────────────────────────────────────
 function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
-  const { lang } = useLang();
+  const { lang, tr } = useLang();
+  const u = useUnits();
   const isHe = lang === 'he';
   const [items, setItems] = useState(null); // null = first load in flight
   const [hasMore, setHasMore] = useState(false);
@@ -1271,28 +1272,24 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
   }
 
   // Date in the user's own timezone (a bad tz string must not break the list).
-  const fmtDate = (d) => {
-    const opts = { weekday: 'short', day: 'numeric', month: 'short' };
-    try { return new Date(d).toLocaleDateString(isHe ? 'he-IL' : 'en-US', { ...opts, timeZone: profile?.timezone || undefined }); }
-    catch { return new Date(d).toLocaleDateString(isHe ? 'he-IL' : 'en-US', opts); }
-  };
+  const fmtWorkoutDate = (d) => fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short', timeZone: profile?.timezone || undefined });
   const unitText = (c) => {
-    if (c.unit === 'kg') return isHe ? 'ק״ג' : 'kg';
-    if (c.unit === 'sec') return isHe ? 'שנ׳' : 's';
-    return isHe ? 'חזרות' : 'reps';
+    if (c.unit === 'kg') return u.liftLabel;
+    if (c.unit === 'sec') return tr('workoutPlan.s');
+    return tr('common.reps');
   };
   const detailText = (ex) => {
     const d = exerciseDetail(ex);
     if (d.kind === 'time') return fmtClock(d.seconds);
     if (d.kind === 'legacy') return d.sets + '×' + (d.reps || '—');
-    return d.sets + '×' + (d.reps ?? '—') + (d.weight ? ' @ ' + d.weight + (isHe ? ' ק״ג' : ' kg') : '');
+    return d.sets + '×' + (d.reps ?? '—') + (d.weight ? ' @ ' + u.lift(d.weight) : '');
   };
 
   const card = { background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 14 };
   return (
-    <section aria-label={isHe ? 'אימונים אחרונים' : 'Recent workouts'} style={{ marginTop: 26 }}>
+    <section aria-label={tr('t.recentWorkouts')} style={{ marginTop: 26 }}>
       <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)', marginBottom: 10 }}>
-        {isHe ? 'אימונים אחרונים' : 'Recent workouts'}
+        {tr('t.recentWorkouts')}
       </div>
 
       {items === null && (
@@ -1303,7 +1300,7 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
 
       {items && items.length === 0 && !failed && (
         <div style={{ ...card, padding: 16, fontSize: 13.5, color: 'var(--text-3)', lineHeight: 1.6 }}>
-          {isHe ? 'עוד לא התאמנת. האימון הראשון שלך יופיע כאן.' : 'No workouts yet. Your first one will show up here.'}
+          {tr('workoutPlan.noWorkoutsYetYourFirst')}
         </div>
       )}
 
@@ -1322,11 +1319,11 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {getDayName(w.dayName, lang) || (isHe ? 'אימון' : 'Workout')}
+                      {getDayName(w.dayName, lang) || (tr('t.workout'))}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-                      {fmtDate(w.date)} · {sum.minutes} {isHe ? 'דק׳' : 'min'} · {isHe ? (sum.exerciseCount === 1 ? 'תרגיל אחד' : sum.exerciseCount + ' תרגילים') : (sum.exerciseCount + (sum.exerciseCount === 1 ? ' exercise' : ' exercises'))}
-                      {sum.volume > 0 ? ' · ' + sum.volume.toLocaleString() + (isHe ? ' ק״ג נפח' : ' kg volume') : ''}
+                      {fmtWorkoutDate(w.date)} · {sum.minutes} {tr('workoutPlan.min')} · {isHe ? (sum.exerciseCount === 1 ? 'תרגיל אחד' : sum.exerciseCount + ' תרגילים') : (sum.exerciseCount + (sum.exerciseCount === 1 ? ' exercise' : ' exercises'))}
+                      {sum.volume > 0 ? ' · ' + u.volume(sum.volume) + (tr('workoutPlan.volume')) : ''}
                     </div>
                   </div>
                   <span aria-hidden="true" style={{ color: 'var(--text-4)', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .15s' }}>▾</span>
@@ -1343,10 +1340,10 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
                           {cmp && (
                             <span
                               style={{ flex: 'none', fontSize: 12, fontWeight: 700, color: cmp.direction === 'up' ? 'var(--accent-text, var(--accent))' : cmp.direction === 'down' ? '#B7791F' : 'var(--text-3)' }}
-                              aria-label={cmp.direction === 'up' ? (isHe ? 'שיפור מהפעם הקודמת' : 'Up from last time') : cmp.direction === 'down' ? (isHe ? 'ירידה מהפעם הקודמת' : 'Down from last time') : (isHe ? 'ללא שינוי' : 'No change')}
+                              aria-label={cmp.direction === 'up' ? (tr('workoutPlan.upFromLastTime')) : cmp.direction === 'down' ? (tr('workoutPlan.downFromLastTime')) : (tr('workoutPlan.noChange'))}
                             >
                               {cmp.direction === 'up' ? '↑' : cmp.direction === 'down' ? '↓' : '='}
-                              {cmp.direction !== 'same' ? ' ' + (cmp.delta > 0 ? '+' : '') + cmp.delta + ' ' + unitText(cmp) : ''}
+                              {cmp.direction !== 'same' ? ' ' + (cmp.delta > 0 ? '+' : '') + (cmp.unit === 'kg' ? u.liftDelta(cmp.delta) : cmp.delta) + ' ' + unitText(cmp) : ''}
                             </span>
                           )}
                           <span dir="ltr" style={{ flex: 'none', fontSize: 13, color: 'var(--text-4)', fontVariantNumeric: 'tabular-nums' }}>{detailText(ex)}</span>
@@ -1358,7 +1355,7 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
                       onClick={() => setConfirmId(w._id)}
                       style={{ marginTop: 8, minHeight: 44, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, color: '#E5484D' }}
                     >
-                      {isHe ? 'מחק אימון' : 'Delete workout'}
+                      {tr('workoutPlan.deleteWorkout')}
                     </button>
                   </div>
                 )}
@@ -1370,9 +1367,9 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
 
       {failed && (
         <div role="alert" style={{ marginTop: 8, fontSize: 12.5, color: '#E5484D', display: 'flex', alignItems: 'center', gap: 10 }}>
-          {isHe ? 'לא הצלחנו לטעון. אפשר לנסות שוב.' : "Couldn't load. Try again."}
+          {tr('workoutPlan.couldnTLoadTryAgain')}
           <button type="button" onClick={() => (items && items.length ? loadMore() : load())} style={{ minHeight: 36, background: 'none', border: '1px solid currentColor', borderRadius: 999, padding: '4px 14px', color: 'inherit', cursor: 'pointer', fontFamily: 'inherit' }}>
-            {isHe ? 'נסה שוב' : 'Retry'}
+            {tr('common.retry')}
           </button>
         </div>
       )}
@@ -1384,7 +1381,7 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
           disabled={moreLoading}
           style={{ width: '100%', minHeight: 48, marginTop: 10, borderRadius: 14, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 600, background: 'var(--fill-faint)', border: '1px solid var(--border)', color: 'var(--text-1)' }}
         >
-          {moreLoading ? '…' : (isHe ? 'טען עוד' : 'Load more')}
+          {moreLoading ? '…' : (tr('workoutPlan.loadMore'))}
         </button>
       )}
 
@@ -1396,16 +1393,16 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
           onClick={() => !deleting && setConfirmId(null)}
         >
           <div style={{ background: 'var(--bg-card, var(--surface))', border: '1px solid var(--border)', borderRadius: 16, padding: 22, maxWidth: 360, width: '100%' }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>{isHe ? 'למחוק את האימון?' : 'Delete this workout?'}</div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-1)' }}>{tr('workoutPlan.deleteThisWorkout')}</div>
             <div style={{ fontSize: 13, color: 'var(--text-3)', marginTop: 6, lineHeight: 1.5 }}>
-              {isHe ? 'האימון יימחק, ויחושבו מחדש הרצף וה-XP. אי אפשר לבטל.' : 'The workout is removed and your streak and XP are recalculated. This can’t be undone.'}
+              {tr('workoutPlan.theWorkoutIsRemovedAnd')}
             </div>
             <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
               <button type="button" onClick={doDelete} disabled={deleting} style={{ flex: 1, minHeight: 46, borderRadius: 12, border: 'none', background: '#E5484D', color: '#fff', fontWeight: 700, fontFamily: 'inherit', cursor: 'pointer' }}>
-                {deleting ? '…' : (isHe ? 'מחק' : 'Delete')}
+                {deleting ? '…' : (tr('t.deleteWorkout'))}
               </button>
               <button type="button" onClick={() => setConfirmId(null)} disabled={deleting} style={{ flex: 1, minHeight: 46, borderRadius: 12, background: 'var(--fill-faint)', border: '1px solid var(--border)', color: 'var(--text-1)', fontFamily: 'inherit', cursor: 'pointer' }}>
-                {isHe ? 'ביטול' : 'Cancel'}
+                {tr('t.cancel')}
               </button>
             </div>
           </div>

@@ -89,12 +89,15 @@ export function previousNightHours(sleep, history) {
 // A short night is the only thing the nutrition tab mentions. It never touches
 // the calorie target: sleep does not change energy expenditure
 // (Al Khatib 2017), it changes how much people tend to eat.
-export function nutritionNote(advice) {
+// `fmtEnergy` (optional, kcal → text with unit) writes the 385 in the person's energy unit.
+export function nutritionNote(advice, fmtEnergy) {
   if (!advice || !advice.short) return null;
   const h = fmt(advice.reason.hours);
+  const heE = typeof fmtEnergy === 'function' ? fmtEnergy(385) : '385 קק״ל';
+  const enE = typeof fmtEnergy === 'function' ? fmtEnergy(385) : '385 kcal';
   return {
-    he: `ישנת ${h} שעות. במחקרים, שינה קצרה העלתה את צריכת הקלוריות בכ-385 קק״ל ביום בממוצע, כך שרעב חזק יותר היום הוא צפוי. היעד שלך לא משתנה.`,
-    en: `You slept ${h} h. In studies, short sleep raised calorie intake by about 385 kcal a day on average, so stronger hunger today is expected. Your target doesn't change.`,
+    he: `ישנת ${h} שעות. במחקרים, שינה קצרה העלתה את צריכת הקלוריות בכ-${heE} ביום בממוצע, כך שרעב חזק יותר היום הוא צפוי. היעד שלך לא משתנה.`,
+    en: `You slept ${h} h. In studies, short sleep raised calorie intake by about ${enE} a day on average, so stronger hunger today is expected. Your target doesn't change.`,
   };
 }
 

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useLang } from '../context/LanguageContext';
+import { useUnits } from '../context/UnitsContext';
 import { getExerciseCue } from '../lib/exerciseCues';
 import { getExerciseVideo, getExerciseVideoSlug } from '../lib/exerciseVideos.mjs';
 import VIDEO_EDGES from '../lib/exerciseVideoEdges.json';
@@ -12,6 +13,12 @@ import useSleepAdvice from '../lib/useSleepAdvice';
 import SleepAdviceCard from './SleepAdviceCard';
 import { keepOnLeave } from '../lib/sessionKeep.mjs';
 import { easierVariant, findExercise, equipmentOk, normalizeUserEquipment } from '../lib/exerciseLibrary.mjs';
+import { scrollToTop } from '../lib/scrollTop.mjs';
+import { useBackHandler } from '../lib/useBackStack';
+import { propagateWeight } from '../lib/setWeight.mjs';
+import {
+  progressPct, exerciseProgressPct, volumeProgressPct, averagePct, progressTone, progressBadge, progressText,
+} from '../lib/workoutProgress.mjs';
 import '../styles/adapt-session.css';
 
 const videoFor = (name) => getExerciseVideo(name, import.meta.env.BASE_URL);
@@ -138,6 +145,13 @@ function prefillExercise(ex, perf, phase) {
   };
 }
 
+// The sets of the previous workout this one is compared with: the latest build session in the
+// SAME rep range; an old server without `recent` falls back to its latest session of any range.
+function previousSetsOf(perf, targetReps) {
+  if (!perf) return null;
+  return Array.isArray(perf.recent) ? (sessionsFor(perf.recent, targetReps).same[0]?.sets || null) : (perf.sets || null);
+}
+
 // How a suggestion looks (task 5): 'up' = time to go up (prominent),
 // 'calm' = lighter / easier (decrease, too hard, missed, plateau, deload,
 // return, short sleep), 'hold' = everything else (same weight, one more, building).
@@ -151,11 +165,11 @@ export function suggestionTone(rec) {
 }
 
 // "42.5 ק״ג לכל יד × 8", "13 חזרות", "65 שנ׳", "4 סטים × 12"
-function recLabel(rec, isHe) {
+function recLabel(rec, isHe, u) {
   const hand = rec.perHand ? (isHe ? ' לכל יד' : ' per hand') : '';
   if (rec.durationSec > 0 && !(rec.weight > 0)) return isHe ? `${rec.durationSec} שנ׳` : `${rec.durationSec}s`;
   if (rec.action === 'addSet' && rec.sets) return isHe ? `${rec.sets} סטים × ${rec.reps}` : `${rec.sets} sets × ${rec.reps}`;
-  if (rec.weight > 0) return `${rec.weight} ${isHe ? 'ק״ג' : 'kg'}${hand} × ${rec.reps}`;
+  if (rec.weight > 0) return `${u.lift(rec.weight)}${hand} × ${rec.reps}`;
   return rec.reps != null ? `${rec.reps} ${isHe ? 'חזרות' : 'reps'}` : '';
 }
 
@@ -210,7 +224,8 @@ export function clearActiveSession() {
 }
 
 export default function WorkoutSession({ planExercises, dayName, location, api, onFinish, onDiscard, restore, userName, userEquipment, onPermanentSwap, onLimitReached, program, userId }) {
-  const { lang } = useLang();
+  const { lang, tr } = useLang();
+  const u = useUnits();
   const isHe = lang === 'he';
 
   const [exs, setExs] = useState(() =>
@@ -324,6 +339,28 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   // The work timer belongs to one set of one exercise — never carry it over.
   useEffect(() => { setWorkTimer(null); }, [curIdx]);
 
+  // The overlay scrolls itself, so moving to another exercise (or to the finish screen) used to
+  // keep whatever scroll position the previous card had — landing at the bottom. Reset it only
+  // when the exercise / finish screen changes, never on sheets opening or closing.
+  const rootRef = useRef(null);
+  useEffect(() => { scrollToTop(rootRef.current); }, [curIdx, !!summary]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ── Phone / browser back ──
+  // The session never closes on a single press without asking: back opens the existing "Leave
+  // workout?" dialog (progress is kept), and a second press on that dialog is "Keep training". Sheets
+  // opened later are asked first: rest and transition do what their main button does, the swap sheet
+  // closes itself (ExerciseSwapSheet registers its own layer). On the finish screen back is "Done".
+  useBackHandler(true, () => {
+    if (summary) { onFinish(summary, { goHome: true }); return; }
+    setConfirmExit(true);
+  });
+  useBackHandler(confirmExit && !summary, () => { setConfirmExit(false); });
+  useBackHandler(howOpen && !summary, () => { setHowOpen(false); });
+  useBackHandler(!!rest && !summary, () => { dismissRest(); });
+  useBackHandler(!!transition && !summary, () => {
+    if (transition) { setCurIdx(transition.toIdx); setTransition(null); }
+  });
+
   // ── Fetch last performance once, prefill empty weights/reps ──
   useEffect(() => {
     (async () => {
@@ -358,6 +395,12 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     }));
   }
 
+  // A weight chosen for one set carries on to the sets after it that are not done yet (reps do
+  // not travel): type 40 kg once on set 1 and sets 2–3 show 40; lower set 2 to 35 and set 3 follows.
+  function updateWeight(setIdx, weight) {
+    setExs(prev => prev.map((ex, i) => (i !== curIdx ? ex : { ...ex, sets: propagateWeight(ex.sets, setIdx, weight) })));
+  }
+
   function completeSet(setIdx, { autoFromTimer = false } = {}) {
     const ex = exs[curIdx];
     const set = ex.sets[setIdx];
@@ -376,7 +419,8 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
       const remainingHere = ex.sets.filter((s, j) => j !== setIdx && !s.done).length;
       if (!(isLastExercise && remainingHere === 0)) {
         const secs = restSecondsFor(ex);
-        setRest({ total: secs, left: secs });
+        // fromIdx: the exercise this rest follows (the "Back to exercise" button needs it)
+        setRest({ total: secs, left: secs, fromIdx: curIdx });
       }
     }
   }
@@ -392,8 +436,24 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     const isLastExercise = curIdx === exs.length - 1;
     if (!isLastExercise) {
       const secs = restSecondsFor(ex);
-      setRest({ total: secs, left: secs });
+      setRest({ total: secs, left: secs, fromIdx: curIdx });
     }
+  }
+
+  // "Back to exercise" (from the rest sheet or the transition sheet, once an exercise is fully
+  // done): close the sheet, return to that exercise and give it one more set to continue with
+  // (the last set's numbers, not done) — unless it already has MAX_SETS. The extra set can be
+  // taken away with the existing "− Set". Everything lands in `exs`, so it is saved like any edit.
+  function backToExercise(fromIdx) {
+    setRest(null);
+    setTransition(null);
+    setSwapUndo(null);
+    setCurIdx(fromIdx);
+    setExs(prev => prev.map((ex, i) => {
+      if (i !== fromIdx || ex.sets.length === 0 || ex.sets.length >= MAX_SETS) return ex;
+      const last = ex.sets[ex.sets.length - 1];
+      return { ...ex, sets: [...ex.sets, { ...last, done: false }] };
+    }));
   }
 
   // ── Swap the current exercise ────────────────────────────────────────
@@ -592,10 +652,10 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
       }
     } catch (err) {
       const msg = err?.message || '';
-      if (msg === 'alreadyTrainedToday') setError(isHe ? 'כבר נרשם אימון היום' : 'Already logged a workout today');
+      if (msg === 'alreadyTrainedToday') setError(tr('workoutSession.alreadyLoggedAWorkoutToday'));
       // The goal sheet explains it; the saved session stays, so it can be saved later.
       else if (msg === 'weeklyLimitReached' && onLimitReached) onLimitReached();
-      else setError(isHe ? 'שגיאה בשמירת האימון' : 'Error saving workout');
+      else setError(tr('t.errorSavingWorkout'));
     } finally {
       setSaving(false);
     }
@@ -620,8 +680,17 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     const toNextLevel = nextAt != null && totalXP != null ? Math.max(0, nextAt - totalXP) : null;
     const prs = summary.prs || [];
     const doneExercises = exs.filter(e => e.sets.some(s => s.done));
+    // Progress against the previous workout. Per exercise: its done sets against the same sets last
+    // time (null on a first time). Whole workout: gym → volume against the server's `prevVolume`
+    // (same day-type); no volume (home) → the average of the per-exercise numbers; omitted if none.
+    const exPct = (ex) => exerciseProgressPct(ex.sets, previousSetsOf(lastPerf[ex.name], ex.targetReps), ex.mode);
+    const hasVolume = location === 'gym' && vol > 0;
+    const overallPct = hasVolume
+      ? volumeProgressPct(vol, summary.prevVolume)
+      : averagePct(doneExercises.map(exPct));
+    const firstOfKind = hasVolume && !(Number(summary.prevVolume) > 0);
     return (
-      <div className="ws-overlay ws-done">
+      <div className="ws-overlay ws-done" ref={rootRef}>
         <div className="ws-done__top">
           <div className="ws-done__check">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)"
@@ -630,24 +699,24 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
             </svg>
           </div>
           <h1 className="ws-done__title">
-            {isHe ? `כל הכבוד${firstName ? `, ${firstName}` : ''}! 🎉` : `Great work${firstName ? `, ${firstName}` : ''}! 🎉`}
+            {tr('workoutSession.greatWork', { v1: firstName ? `, ${firstName}` : '' })}
           </h1>
           <p className="ws-done__sub">
-            {dayName ? `${dayName} · ` : ''}{isHe ? 'הושלם' : 'complete'}
+            {dayName ? `${dayName} · ` : ''}{tr('workoutSession.complete')}
           </p>
         </div>
 
         <div className="ws-done__stats">
           <div className="ws-done__stat">
             <div className="ws-done__stat-value">{Math.max(1, Math.round(elapsed / 60))}</div>
-            <div className="ws-done__stat-label">{isHe ? 'דקות' : 'minutes'}</div>
+            <div className="ws-done__stat-label">{tr('common.minutes')}</div>
           </div>
           <div className="ws-done__stat">
             <div className="ws-done__stat-value">
-              {location === 'gym' && vol > 0 ? vol.toLocaleString() : doneSets}
+              {location === 'gym' && vol > 0 ? u.volume(vol, { withUnit: false }) : doneSets}
             </div>
             <div className="ws-done__stat-label">
-              {location === 'gym' && vol > 0 ? (isHe ? 'ק״ג נפח' : 'kg volume') : (isHe ? 'סטים' : 'sets')}
+              {location === 'gym' && vol > 0 ? `${u.liftLabel} ${tr('common.volume')}` : (tr('t.sets'))}
             </div>
           </div>
           <div className="ws-done__stat ws-done__stat--streak">
@@ -658,9 +727,19 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                 <path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z" />
               </svg>
             </div>
-            <div className="ws-done__stat-label">{isHe ? 'ימי רצף' : 'day streak'}</div>
+            <div className="ws-done__stat-label">{tr('workoutSession.dayStreak')}</div>
           </div>
         </div>
+
+        {overallPct !== null ? (
+          <div className={`ws-done__progress ws-done__progress--${progressTone(overallPct)}`}>
+            {progressText(overallPct, isHe)}
+          </div>
+        ) : firstOfKind ? (
+          <div className="ws-done__progress ws-done__progress--first">
+            {tr('workoutSession.thisIsYourFirstWorkout')}
+          </div>
+        ) : null}
 
         {xpGained > 0 && (
           <div className="ws-done__xp">
@@ -670,7 +749,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
             </svg>
             <span>
               +{xpAnimated} XP
-              {toNextLevel != null && ` · ${isHe ? `עוד ${toNextLevel} XP לרמה ${(summary.xp?.level ?? 1) + 1}` : `${toNextLevel} XP to level ${(summary.xp?.level ?? 1) + 1}`}`}
+              {toNextLevel != null && ` · ${tr('workoutSession.xpToLevel', { toNextLevel, v1: (summary.xp?.level ?? 1) + 1 })}`}
             </span>
           </div>
         )}
@@ -681,12 +760,12 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--streak, #FF9A4D)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: '-3px', marginInlineEnd: 4 }}>
                 <path d="M7 4h10v4a5 5 0 0 1-10 0V4z" /><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" /><path d="M12 13v3M9 20h6M10 16.5h4l.5 3.5h-5z" />
               </svg>
-              {isHe ? 'שיאים חדשים' : 'New records'}
+              {tr('workoutSession.newRecords')}
             </div>
             {prs.map((pr, i) => (
               <div className="ws-done__pr" key={i}>
                 <span>{isHe ? pr.name : getEnglishName(pr.name)}</span>
-                <strong>{pr.weight} {isHe ? 'ק״ג' : 'kg'}</strong>
+                <strong>{u.lift(pr.weight)}</strong>
               </div>
             ))}
           </div>
@@ -698,15 +777,15 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 19V5M6 11l6-6 6 6" />
               </svg>
-              {isHe ? 'בפעם הבאה' : 'Next time'}
+              {tr('workoutSession.nextTime')}
             </div>
             {nextTime.map((it) => {
               const nm = isHe ? exName(it.name, true) : getEnglishName(it.name);
               let what;
-              if (it.kind === 'harder') what = isHe ? `נסה ${exName(it.harder?.name, true)}` : `try ${getEnglishName(it.harder?.name || '')}`;
-              else if (it.kind === 'oneMore') what = isHe ? 'עוד אימון אחד כזה ועולים במשקל' : 'one more session like this and the weight goes up';
-              else what = recLabel({ ...it, action: it.sets ? 'addSet' : 'increase' }, isHe);
-              if (it.kind === 'oneMore' && !(it.weight > 0)) what = isHe ? 'עוד אימון אחד כזה ועולים שלב' : 'one more session like this and you move up a step';
+              if (it.kind === 'harder') what = tr('workoutSession.try', { v1: exName(it.harder?.name, true), v2: getEnglishName(it.harder?.name || '') });
+              else if (it.kind === 'oneMore') what = tr('workoutSession.oneMoreSessionLikeThis');
+              else what = recLabel({ ...it, action: it.sets ? 'addSet' : 'increase' }, isHe, u);
+              if (it.kind === 'oneMore' && !(it.weight > 0)) what = tr('workoutSession.oneMoreSessionLikeThis2');
               return (
                 <div className={`ad-next__row ad-next__row--${it.kind}`} key={it.name}>
                   <span className="ad-next__name">{nm}</span>
@@ -722,6 +801,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
             {doneExercises.map((ex, i) => {
               const done = ex.sets.filter(s => s.done);
               const top = done.reduce((m, s) => (s.weight || 0) > (m?.weight || 0) ? s : m, done[0]);
+              const p = exPct(ex);
               return (
                 <div className="ws-done__ex" key={i}>
                   <span className="ws-done__ex-dot" style={{ background: MUSCLE_COLORS[ex.muscleGroup] || 'var(--accent)' }} />
@@ -729,8 +809,13 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                   <span className="ws-done__ex-detail" dir="ltr">
                     {ex.mode === 'time'
                       ? fmtClock(done.reduce((n, s) => n + (s.durationSec || 0), 0))
-                      : `${done.length}×${top?.reps || '—'}${top?.weight ? ` @ ${top.weight}` : ''}`}
+                      : `${done.length}×${top?.reps || '—'}${top?.weight ? ` @ ${u.lift(top.weight, { withUnit: false })}` : ''}`}
                   </span>
+                  {p !== null && (
+                    <span className={`ws-pct ws-pct--${progressTone(p)}`} dir="ltr" aria-label={progressText(p, isHe)}>
+                      {progressBadge(p)}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -738,11 +823,11 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
         )}
 
         <div className="ws-done__cta">
-          {/* Only "back home" — the server allows one workout per calendar day
+          {/* Only "Done" (which goes back home) — the server allows one workout per calendar day
               (POST /workout/complete rejects a second with alreadyTrainedToday),
               so a "start another workout" option here would just lead to an error. */}
           <button type="button" className="ws-live__primary" style={{ width: '100%' }} onClick={() => onFinish(summary, { goHome: true })}>
-            {isHe ? 'חזרה הביתה' : 'Back home'}
+            {tr('workoutSession.done')}
           </button>
         </div>
       </div>
@@ -784,11 +869,9 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   const tone = suggestionTone(adaptRec);
   // "פעם קודמת" (task 5): the latest build session in TODAY's range; an old
   // server without `recent` falls back to the latest session of any range.
-  const lastSets = perf
-    ? (Array.isArray(perf.recent) ? (sessionsFor(perf.recent, cur.targetReps).same[0]?.sets || null) : perf.sets)
-    : null;
+  const lastSets = previousSetsOf(perf, cur.targetReps);
   const perHand = isPerHand(cur.name);
-  const handTxt = isHe ? 'לכל יד' : 'per hand';
+  const handTxt = tr('workoutSession.perHand');
   const curSetIdx = cur.sets.findIndex(s => !s.done);
   const allDone = exs.every(e => e.sets.every(s => s.done));
   const restSecs = restSecondsFor(cur);
@@ -799,8 +882,8 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     if (cur.mode === 'time') return fmtClock(s.durationSec || 60);
     const reps = s.reps ?? suggestReps(cur.targetReps);
     return s.weight
-      ? `${reps} × ${s.weight} ${isHe ? 'ק״ג' : 'kg'}${perHand ? ` ${handTxt}` : ''}`
-      : `${reps} ${isHe ? 'חזרות' : 'reps'}`;
+      ? `${reps} × ${u.lift(s.weight)}${perHand ? ` ${handTxt}` : ''}`
+      : `${reps} ${tr('common.reps')}`;
   };
 
   // The single CTA walks the plan: finish this set, roll onto the next
@@ -828,7 +911,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   const openTutorial = () => openTutorialFor(cur.name);
 
   return (
-    <div className="ws-overlay ws-live">
+    <div className="ws-overlay ws-live" ref={rootRef}>
       {/* Header: elapsed pill · position · exit */}
       <div className="ws-live__head">
         <div className="ws-live__clock" dir="ltr">
@@ -836,9 +919,9 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           <span>{fmtClock(elapsed)}</span>
         </div>
         <span className="ws-live__pos">
-          {isHe ? `תרגיל ${curIdx + 1} מתוך ${exs.length}` : `Exercise ${curIdx + 1} of ${exs.length}`}
+          {tr('workoutSession.exerciseOf', { v1: curIdx + 1, length: exs.length })}
         </span>
-        <button type="button" className="ws-live__x" onClick={() => setConfirmExit(true)} aria-label={isHe ? 'יציאה' : 'Exit'}>
+        <button type="button" className="ws-live__x" onClick={() => setConfirmExit(true)} aria-label={tr('workoutSession.exit')}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -849,11 +932,11 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
       {confirmExit && (
         <div className="ws-confirm">
           <div className="ws-confirm__box">
-            <div className="ws-confirm__title">{isHe ? 'לצאת מהאימון?' : 'Leave workout?'}</div>
-            <div className="ws-confirm__sub">{isHe ? 'ההתקדמות שלך תישמר. תוכל להמשיך מאוחר יותר.' : 'Your progress is saved. You can continue later.'}</div>
+            <div className="ws-confirm__title">{tr('workoutSession.leaveWorkout')}</div>
+            <div className="ws-confirm__sub">{tr('workoutSession.yourProgressIsSavedYou')}</div>
             <div className="ws-confirm__actions">
-              <button type="button" className="ws-btn-danger" onClick={handleExit}>{isHe ? 'צא' : 'Leave'}</button>
-              <button type="button" className="ws-btn-ghost" onClick={() => setConfirmExit(false)}>{isHe ? 'המשך אימון' : 'Keep training'}</button>
+              <button type="button" className="ws-btn-danger" onClick={handleExit}>{tr('workoutSession.leave')}</button>
+              <button type="button" className="ws-btn-ghost" onClick={() => setConfirmExit(false)}>{tr('workoutSession.keepTraining')}</button>
             </div>
           </div>
         </div>
@@ -872,13 +955,14 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           <div className="ws-live__video" style={backdropFor(cur.name)}>
             <DemoVideo src={videoFor(cur.name)} label={primaryName} isHe={isHe} />
             <button type="button" className="ws-live__tutorial" onClick={openTutorial}>
-              {isHe ? 'מדריך מלא' : 'Full tutorial'}
+              <YouTubeIcon />
+              {tr('workoutSession.fullTutorial')}
             </button>
           </div>
         ) : (
           <button type="button" className="ws-live__demo" onClick={openTutorial}>
             <DumbbellIcon />
-            <span>{isHe ? 'וידאו הדגמת תרגיל' : 'Exercise demo video'}</span>
+            <span>{tr('workoutSession.exerciseDemoVideo')}</span>
           </button>
         )}
         {/* Warm up the next clip so swiping or advancing shows it at once */}
@@ -910,11 +994,11 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
               <div className="ws-live__swaprow">
                 {showEasier && (
                   <button type="button" className="ws-live__swapbtn ws-live__swapbtn--easy" onClick={() => doSwap({ ...easier, isEasier: true })}>
-                    {isHe ? 'גרסה קלה יותר' : 'Easier version'}
+                    {tr('common.easierVersion')}
                   </button>
                 )}
                 <button type="button" className="ws-live__swapbtn" onClick={() => openSwap(null)}>
-                  {isHe ? 'החלף תרגיל' : 'Swap exercise'}
+                  {tr('common.swapExercise')}
                 </button>
               </div>
             );
@@ -922,7 +1006,6 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
 
           {/* What you did last time, and the nudge past it */}
           {lastSets && lastSets.length > 0 && (() => {
-            const kg = isHe ? 'ק״ג' : 'kg';
             let text;
             if (cur.mode === 'time') {
               const sec = Math.max(0, ...lastSets.map((s) => Number(s.durationSec) || 0));
@@ -933,11 +1016,23 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
               const top = lastSets.reduce((m, s) => ((Number(s.weight) || 0) > (Number(m?.weight) || 0) ? s : m), lastSets[0]);
               const sameLoad = lastSets.every((s) => (Number(s.weight) || 0) === (Number(top?.weight) || 0) && Number(s.reps) > 0);
               const mixed = sameLoad && lastSets.some((s) => Number(s.reps) !== Number(top?.reps));
-              text = `${mixed ? lastSets.map((s) => s.reps).join(', ') : `${lastSets.length}×${top?.reps || '—'}`}${top?.weight ? ` @ ${top.weight} ${kg}${perHand ? ` ${handTxt}` : ''}` : ''}`;
+              text = `${mixed ? lastSets.map((s) => s.reps).join(', ') : `${lastSets.length}×${top?.reps || '—'}`}${top?.weight ? ` @ ${u.lift(top.weight)}${perHand ? ` ${handTxt}` : ''}` : ''}`;
             }
             return (
               <div className="ws-live__last">
-                <span>{isHe ? 'פעם קודמת: ' : 'Last time: '}<strong>{text}</strong></span>
+                <span>{tr('workoutSession.lastTime')}<strong>{text}</strong></span>
+              </div>
+            );
+          })()}
+
+          {/* Progress against that previous workout, on the sets done so far. Nothing on a first
+              workout of this exercise; a drop is worded neutrally, never as "progress". */}
+          {(() => {
+            const p = lastSets && lastSets.length > 0 ? exerciseProgressPct(cur.sets, lastSets, cur.mode) : null;
+            if (p === null) return null;
+            return (
+              <div className={`ws-live__progress ws-live__progress--${progressTone(p)}`}>
+                {progressText(p, isHe)}
               </div>
             );
           })()}
@@ -962,11 +1057,11 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           {cur.mode === 'reps' && (
             <div className="ws-live__setops">
               <button type="button" className="ws-live__op" onClick={markAllSets}>
-                ✓ {isHe ? 'סמן הכל' : 'Mark all'}
+                ✓ {tr('workoutSession.markAll')}
               </button>
-              <button type="button" className="ws-live__op" onClick={addSet}>+ {isHe ? 'סט' : 'Set'}</button>
+              <button type="button" className="ws-live__op" onClick={addSet}>+ {tr('workoutSession.set')}</button>
               {cur.sets.length > 1 && (
-                <button type="button" className="ws-live__op" onClick={removeSet}>− {isHe ? 'סט' : 'Set'}</button>
+                <button type="button" className="ws-live__op" onClick={removeSet}>− {tr('workoutSession.set')}</button>
               )}
             </div>
           )}
@@ -974,6 +1069,11 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           <div className="ws-live__sets">
             {cur.sets.map((s, si) => {
               const state = s.done ? 'done' : si === curSetIdx ? 'current' : 'pending';
+              // "+6%" beside a weighted set, against the same set last time. A set not done yet is
+              // tagged only when it differs from last time (otherwise every row would say 0%).
+              const setPct = cur.mode === 'reps' && Number(s.weight) > 0 && lastSets
+                ? progressPct(s, lastSets[si], 'reps') : null;
+              const showPct = setPct !== null && (s.done || setPct !== 0);
               return (
                 <div key={si} className={`ws-live__set ws-live__set--${state}`}>
                   <button
@@ -990,8 +1090,12 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                     ) : (
                       <span className="ws-live__set-mark ws-live__set-dot" />
                     )}
-                    <span className="ws-live__set-name">{isHe ? `סט ${si + 1}` : `Set ${si + 1}`}</span>
+                    <span className="ws-live__set-name">{tr('workoutSession.set2', { v1: si + 1 })}</span>
                     <span className="ws-live__set-detail" dir="ltr">{setDetail(s)}</span>
+                    {showPct && (
+                      <span className={`ws-pct ws-pct--${progressTone(setPct)}`} dir="ltr"
+                        aria-label={progressText(setPct, isHe)}>{progressBadge(setPct)}</span>
+                    )}
                   </button>
 
                   {/* Only the set in focus carries the editor: the numbers have
@@ -1001,14 +1105,14 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                     <div className="ws-live__edit">
                       {location === 'gym' && (
                         <Stepper
-                          label={isHe ? 'ק״ג' : 'kg'}
-                          value={s.weight ?? 0}
-                          step={2.5}
-                          onChange={(v) => updateSet(si, { weight: v })}
+                          label={u.liftLabel}
+                          value={u.liftValue(s.weight ?? 0) ?? 0}
+                          step={u.liftStep}
+                          onChange={(v) => updateWeight(si, u.liftToKg(v) ?? 0)}
                         />
                       )}
                       <Stepper
-                        label={isHe ? 'חזרות' : 'reps'}
+                        label={tr('common.reps')}
                         value={s.reps ?? suggestReps(cur.targetReps)}
                         step={1}
                         onChange={(v) => updateSet(si, { reps: v })}
@@ -1027,7 +1131,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                       >
                         {workTimer?.setIdx === si
                           ? `⏸ ${fmtClock(workTimer.left)}`
-                          : `▶ ${isHe ? 'התחל' : 'Start'} ${fmtClock(s.durationSec || 60)}`}
+                          : `▶ ${tr('workoutSession.start')} ${fmtClock(s.durationSec || 60)}`}
                       </button>
                     </div>
                   )}
@@ -1043,10 +1147,8 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
         <ClockIcon color="var(--violet)" />
         <span>
           {allDone
-            ? (isHe ? 'כל הסטים הושלמו. מעולה!' : 'All sets done. Great work!')
-            : (isHe
-                ? `מנוחה של ${restSecs} שנ׳ תתחיל אוטומטית בסיום הסט`
-                : `A ${restSecs}s rest starts automatically when you finish the set`)}
+            ? (tr('workoutSession.allSetsDoneGreatWork'))
+            : (tr('workoutSession.aSRestStartsAutomatically', { restSecs }))}
         </span>
       </div>
 
@@ -1072,27 +1174,33 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
               </text>
             </svg>
           </div>
-          <div className="ws-rest__label">{rest.finished ? (isHe ? 'הגיע הזמן!' : "Time's up!") : (isHe ? 'מנוחה' : 'Rest')}</div>
+          <div className="ws-rest__label">{rest.finished ? (tr('workoutSession.timeSUp')) : (tr('workoutSession.rest'))}</div>
           <div className="ws-rest__next">
-            <span className="ws-rest__next-label">{isHe ? 'הבא בתור' : 'Up next'}</span>
+            <span className="ws-rest__next-label">{tr('workoutSession.upNext')}</span>
             <span className="ws-rest__next-value">
               {curSetIdx !== -1
-                ? `${isHe ? `סט ${curSetIdx + 1}` : `Set ${curSetIdx + 1}`} · ${setDetail(cur.sets[curSetIdx])}`
+                ? `${tr('workoutSession.set2', { v1: curSetIdx + 1 })} · ${setDetail(cur.sets[curSetIdx])}`
                 : exs[curIdx + 1]
                   ? (isHe ? exs[curIdx + 1].name : getEnglishName(exs[curIdx + 1].name))
-                  : (isHe ? 'התרגיל האחרון!' : 'Last exercise!')}
+                  : (tr('workoutSession.lastExercise'))}
             </span>
           </div>
           {rest.finished ? (
             <button type="button" className="ws-live__primary" style={{ width: '100%' }} onClick={dismissRest}>
-              {isHe ? 'התחל סט' : 'Start set'}
+              {tr('workoutSession.startSet')}
             </button>
           ) : (
             <div className="ws-rest__actions">
-              <button type="button" className="ws-chip" onClick={() => adjustRest(-15)}>−15{isHe ? ' שנ׳' : 's'}</button>
-              <button type="button" className="ws-chip" onClick={() => adjustRest(15)}>+15{isHe ? ' שנ׳' : 's'}</button>
-              <button type="button" className="ws-chip ws-chip--accent" onClick={dismissRest}>{isHe ? 'דלג ←' : 'Skip →'}</button>
+              <button type="button" className="ws-chip" onClick={() => adjustRest(-15)}>−15{tr('common.s')}</button>
+              <button type="button" className="ws-chip" onClick={() => adjustRest(15)}>+15{tr('common.s')}</button>
+              <button type="button" className="ws-chip ws-chip--accent" onClick={dismissRest}>{tr('workoutSession.skip')}</button>
             </div>
+          )}
+          {/* The exercise this rest follows is fully done: offer a way back to carry on with it */}
+          {Number.isInteger(rest.fromIdx) && exs[rest.fromIdx]?.sets.length > 0 && exs[rest.fromIdx].sets.every(s => s.done) && (
+            <button type="button" className="ws-back-ex" onClick={() => backToExercise(rest.fromIdx)}>
+              {tr('workoutSession.backToExercise')}
+            </button>
           )}
         </div>
       )}
@@ -1107,14 +1215,14 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
             <div className="ws-transition__check">
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
             </div>
-            <div className="ws-transition__title">{isHe ? `סיימת ${fromEx.name}` : `${getEnglishName(fromEx.name)} complete`}</div>
+            <div className="ws-transition__title">{tr('workoutSession.complete2', { name: fromEx.name, v1: getEnglishName(fromEx.name) })}</div>
             <div className="ws-transition__next">
               {videoFor(toEx.name) && (
                 <div className="ws-transition__video" style={backdropFor(toEx.name)}>
                   <DemoVideo src={videoFor(toEx.name)} label={isHe ? toEx.name : getEnglishName(toEx.name)} isHe={isHe} />
                 </div>
               )}
-              <div className="ws-transition__next-label">{isHe ? 'הבא בתור' : 'Up next'}</div>
+              <div className="ws-transition__next-label">{tr('workoutSession.upNext')}</div>
               <div className="ws-transition__next-name">
                 <span className="ws-transition__dot" style={{ background: MUSCLE_COLORS[toEx.muscleGroup] || 'var(--accent)' }} />
                 {isHe ? toEx.name : getEnglishName(toEx.name)}
@@ -1128,10 +1236,13 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
             </div>
             <div className="ws-transition__actions">
               <button type="button" className="ws-live__primary" style={{ width: '100%' }} onClick={() => { setCurIdx(transition.toIdx); setTransition(null); }}>
-                {isHe ? 'התחל תרגיל' : 'Start exercise'}
+                {tr('workoutSession.startExercise')}
               </button>
               <button type="button" className="ws-transition__demo" onClick={() => openTutorialFor(toEx.name)}>
-                {isHe ? 'צפייה בהדגמה ביוטיוב' : 'Watch demo on YouTube'}
+                {tr('workoutSession.watchDemoOnYoutube')}
+              </button>
+              <button type="button" className="ws-back-ex" onClick={() => backToExercise(transition.fromIdx)}>
+                {tr('workoutSession.backToExercise')}
               </button>
             </div>
           </div>
@@ -1156,8 +1267,8 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
       {/* Never over the rest timer / transition sheet (the undo bar sits above them in z-order). */}
       {swapUndo && !rest && !transition && (
         <div className="ws-undo" role="status">
-          <span>{isHe ? 'הוחלף ל' : 'Swapped to '}{isHe ? getEnglishName(swapUndo.to) === swapUndo.to ? swapUndo.to : swapUndo.to.replace(/\s*\(.*\)\s*$/, '') : getEnglishName(swapUndo.to)}</span>
-          <button type="button" onClick={undoSwap}>{isHe ? 'בטל' : 'Undo'}</button>
+          <span>{tr('workoutSession.swappedTo')}{isHe ? getEnglishName(swapUndo.to) === swapUndo.to ? swapUndo.to : swapUndo.to.replace(/\s*\(.*\)\s*$/, '') : getEnglishName(swapUndo.to)}</span>
+          <button type="button" onClick={undoSwap}>{tr('common.undo')}</button>
         </div>
       )}
 
@@ -1165,12 +1276,12 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           to have anything worth saving. */}
       <div className="ws-live__cta">
         <button type="button" className="ws-live__early" onClick={handleFinish} disabled={saving || doneSets === 0}>
-          {saving ? (isHe ? 'שומר…' : 'Saving…') : (isHe ? 'סיים מוקדם' : 'Finish early')}
+          {saving ? (tr('t.saving')) : (tr('workoutSession.finishEarly'))}
         </button>
         <button type="button" className="ws-live__primary" onClick={handleSetCta} disabled={saving}>
           {allDone
-            ? (isHe ? 'סיים אימון' : 'Finish workout')
-            : (isHe ? 'סיימתי את הסט' : 'Set complete')}
+            ? (tr('workoutSession.finishWorkout'))
+            : (tr('workoutSession.setComplete'))}
         </button>
       </div>
     </div>
@@ -1179,10 +1290,10 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
 
 // "בחר משקל…" for a loaded exercise (the lib's firstEver sentence); a
 // bodyweight move or a home session (no weight column) gets the reps version.
-function firstHint(rec, isHe, weighted, mode) {
+function firstHint(rec, isHe, weighted, mode, fmtLift) {
   const max = rec.reason?.max ?? null;
   if (mode === 'time' || weighted) {
-    return explain({ ...rec, reason: { code: 'firstEver', max, ...(mode === 'time' ? { kind: 'time' } : {}) } }, isHe);
+    return explain({ ...rec, reason: { code: 'firstEver', max, ...(mode === 'time' ? { kind: 'time' } : {}) } }, isHe, fmtLift);
   }
   if (max == null) return isHe ? 'עבוד בקצב שבו יישארו לך 2–3 חזרות בבטן. מהאימון הבא נציע לבד.' : "Work at a pace that leaves 2–3 reps in the tank. From the next workout we'll suggest it for you.";
   return isHe
@@ -1194,58 +1305,60 @@ function firstHint(rec, isHe, weighted, mode) {
 // up, prominent), 'hold' (neutral), 'calm' (lighter / easier, not alarming).
 // Nothing changes until the user taps the tag.
 function AdaptSuggestion({ rec, tone, isHe, mode, weighted, canSwap, harderEx, onApply, onDismiss, onSwap, onHow }) {
+  const { tr } = useLang();
+  const u = useUnits();
   const code = rec.reason?.code;
   const howLink = (
-    <button type="button" className="ad-link" onClick={onHow}>{isHe ? 'איך זה עובד?' : 'How does this work?'}</button>
+    <button type="button" className="ad-link" onClick={onHow}>{tr('workoutSession.howDoesThisWork')}</button>
   );
 
   // First time ever: guidance only, no button.
   if (rec.action === 'first') {
     return (
       <div className="ad-sug ad-sug--first">
-        <p className="ad-sug__why">{firstHint(rec, isHe, weighted, mode)}</p>
+        <p className="ad-sug__why">{firstHint(rec, isHe, weighted, mode, u.lift)}</p>
         <div className="ad-sug__links">{howLink}</div>
       </div>
     );
   }
 
   const isHarder = rec.action === 'harder';
-  const label = recLabel(rec, isHe);
+  const label = recLabel(rec, isHe, u);
   let why;
   // A short night (sleepEase) keeps its own reason: the lighter weight must be explained.
-  if (rec.firstInRange && rec.action === 'hold' && code !== 'sleepEase') why = firstHint(rec, isHe, weighted, mode);
-  else if (isHarder && harderEx && canSwap) why = explain(rec, isHe).split('. ')[0]; // the button says the rest
-  else why = explain(rec, isHe);
+  if (rec.firstInRange && rec.action === 'hold' && code !== 'sleepEase') why = firstHint(rec, isHe, weighted, mode, u.lift);
+  else if (isHarder && harderEx && canSwap) why = explain(rec, isHe, u.lift).split('. ')[0]; // the button says the rest
+  else why = explain(rec, isHe, u.lift);
   const swapLink = canSwap && (code === 'plateau' || code === 'atMax');
 
   return (
     <div className={`ad-sug ad-sug--${tone}`}>
       {rec.firstInRange && (
-        <span className="ad-sug__note">{isHe ? 'פעם ראשונה בטווח הזה' : 'First time in this range'}</span>
+        <span className="ad-sug__note">{tr('workoutSession.firstTimeInThisRange')}</span>
       )}
       {isHarder ? (
         harderEx && canSwap ? (
           <button type="button" className="ad-tag ad-tag--up" onClick={() => onSwap(harderEx)}>
             <UpIcon />
-            <span>{isHe ? `נסה גרסה קשה יותר: ${exName(harderEx.name, true)}` : `Try a harder version: ${getEnglishName(harderEx.name)}`}</span>
+            <span>{tr('workoutSession.tryAHarderVersion', { v1: exName(harderEx.name, true), v2: getEnglishName(harderEx.name) })}</span>
           </button>
         ) : null
       ) : label ? (
         <button type="button" className={`ad-tag ad-tag--${tone}`} onClick={onApply}
-                aria-label={isHe ? `החל הצעה: ${label}` : `Apply suggestion: ${label}`}>
+                aria-label={tr('workoutSession.applySuggestion', { label })}>
           {tone === 'up' ? <UpIcon /> : tone === 'calm' ? <EaseIcon /> : <SparkIcon />}
-          <span>{tone === 'up' ? (isHe ? `זמן לעלות: ${label}` : `Time to go up: ${label}`) : label}</span>
+          <span>{tone === 'up' ? (tr('workoutSession.timeToGoUp', { label })) : label}</span>
         </button>
       ) : null}
       {why && <p className="ad-sug__why">{why}</p>}
       <div className="ad-sug__links">
         {swapLink && (
           <button type="button" className="ad-link" onClick={() => onSwap(null)}>
-            {isHe ? 'החלף לגרסה דומה' : 'Swap to a similar one'}
+            {tr('workoutSession.swapToASimilarOne')}
           </button>
         )}
         {howLink}
-        <button type="button" className="ad-link ad-link--quiet" onClick={onDismiss}>{isHe ? 'לא היום' : 'Not today'}</button>
+        <button type="button" className="ad-link ad-link--quiet" onClick={onDismiss}>{tr('workoutSession.notToday')}</button>
       </div>
     </div>
   );
@@ -1253,27 +1366,24 @@ function AdaptSuggestion({ rec, tone, isHe, mode, weighted, canSwap, harderEx, o
 
 // "איך זה עובד?" — two plain lines, no promises (R1, R5).
 function HowItWorksSheet({ isHe, onClose }) {
+  const { tr } = useLang();
   return (
     <>
       <div className="sw-scrim" onClick={onClose} />
-      <div className="sw-sheet ad-how" role="dialog" aria-modal="true" aria-label={isHe ? 'איך זה עובד?' : 'How does this work?'}>
+      <div className="sw-sheet ad-how" role="dialog" aria-modal="true" aria-label={tr('workoutSession.howDoesThisWork')}>
         <div className="sw-sheet__grab" aria-hidden="true" />
-        <div className="sw-sheet__title">{isHe ? 'איך זה עובד?' : 'How does this work?'}</div>
+        <div className="sw-sheet__title">{tr('workoutSession.howDoesThisWork')}</div>
         <ul className="ad-how__list">
           <li>
             <span className="ad-how__code">R1</span>
-            <span>{isHe
-              ? 'כשבשני אימונים ברצף הגעת לראש טווח החזרות בכל הסטים, נציע להוסיף קצת משקל, בערך 2.5–5%.'
-              : 'When you reach the top of the rep range on every set in two workouts in a row, we suggest a little more weight, about 2.5–5%.'}</span>
+            <span>{tr('workoutSession.whenYouReachTheTop')}</span>
           </li>
           <li>
             <span className="ad-how__code">R5</span>
-            <span>{isHe
-              ? 'כל כמה שבועות יש שבוע קל יותר, כדי שהגוף יתאושש.'
-              : 'Every few weeks there is a lighter week, so your body can recover.'}</span>
+            <span>{tr('workoutSession.everyFewWeeksThereIs')}</span>
           </li>
         </ul>
-        <button type="button" className="sw-close" onClick={onClose}>{isHe ? 'הבנתי' : 'Got it'}</button>
+        <button type="button" className="sw-close" onClick={onClose}>{tr('common.gotIt')}</button>
       </div>
     </>
   );
@@ -1324,6 +1434,7 @@ function Stepper({ label, value, step, onChange }) {
 // whenever it is ready, when the app returns to the foreground, and on the
 // next touch anywhere if a play() call was ever refused.
 function DemoVideo({ src, label, isHe }) {
+  const { tr } = useLang();
   const ref = useRef(null);
 
   useEffect(() => {
@@ -1348,7 +1459,7 @@ function DemoVideo({ src, label, isHe }) {
   }, [src]);
 
   return (
-    <div className="ws-demo" role="img" aria-label={isHe ? `הדגמת תרגיל: ${label}` : `Exercise demo: ${label}`}>
+    <div className="ws-demo" role="img" aria-label={tr('workoutSession.exerciseDemo', { label })}>
       <video
         ref={ref}
         className="ws-demo__video"
@@ -1371,6 +1482,17 @@ function ClockIcon({ color = 'currentColor' }) {
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round">
       <circle cx="12" cy="13" r="7" />
       <path d="M12 10v3.5l2.5 1.5M9 3h6" />
+    </svg>
+  );
+}
+
+// Small YouTube mark (red rounded rectangle, white play triangle) so it is clear the
+// tutorial link leaves the app. Decorative: the button's text stays its label.
+function YouTubeIcon() {
+  return (
+    <svg className="ws-yt" width="16" height="12" viewBox="0 0 16 12" aria-hidden="true" focusable="false">
+      <rect width="16" height="12" rx="3.2" fill="#FF0000" />
+      <path d="M6.4 3.4v5.2L10.8 6z" fill="#fff" />
     </svg>
   );
 }

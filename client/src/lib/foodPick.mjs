@@ -55,3 +55,66 @@ export function pickPayload(food, grams, isHe) {
     },
   };
 }
+
+// ── suggestions while typing ─────────────────────────────────────────────────
+// The list under the search box is short on purpose: GET /nutrition/search?strong=1 already keeps
+// only strong matches (a name that starts with what was typed, or has a word that does) with the
+// curated foods first. This cap is the same number again, so an older server that ignores the
+// flag cannot make the list long.
+export const SUGGESTION_LIMIT = 5;
+export const capSuggestions = (results) => (Array.isArray(results) ? results.slice(0, SUGGESTION_LIMIT) : []);
+
+// ── household measures ───────────────────────────────────────────────────────
+// `food.units` (from the portions table) = grams of one { unit, slice, tbsp, tsp, cup }, only the ones
+// that are known; `food.serving` = grams of one natural portion. They become chips in the amount
+// picker: "1 unit · 50 g". Specific measures first; the generic "serving" only when it is not the
+// same weight as one of them (a cup of rice IS the serving of rice — show "cup").
+const UNIT_ORDER = ['unit', 'slice', 'cup', 'tbsp', 'tsp'];
+const UNIT_LABEL = {
+  unit: { he: 'יחידה', en: 'unit' },
+  slice: { he: 'פרוסה', en: 'slice' },
+  cup: { he: 'כוס', en: 'cup' },
+  tbsp: { he: 'כף', en: 'tbsp' },
+  tsp: { he: 'כפית', en: 'tsp' },
+  serving: { he: 'מנה', en: 'serving' },
+};
+// How much one tap on − / + changes the count of that measure.
+const UNIT_STEP = { unit: 1, slice: 1, serving: 1, cup: 0.5, tbsp: 0.5, tsp: 0.5 };
+
+export function unitChoices(food, isHe) {
+  const out = [];
+  const seen = new Set();
+  const add = (key, grams) => {
+    const g = Number(grams);
+    if (!(g > 0)) return;
+    const w = Math.round(g * 10) / 10;
+    if (seen.has(w)) return;
+    seen.add(w);
+    out.push({ key, grams: w, step: UNIT_STEP[key], label: UNIT_LABEL[key][isHe ? 'he' : 'en'] });
+  };
+  const u = (food && food.units) || {};
+  for (const k of UNIT_ORDER) add(k, u[k]);
+  add('serving', food && food.serving);
+  return out;
+}
+
+// n of a measure → whole grams inside the allowed range.
+export const gramsForUnit = (unitGrams, count) =>
+  Math.max(MIN_GRAMS, Math.min(MAX_GRAMS, Math.round(Number(unitGrams) * Number(count))));
+
+// The next count after a − / + tap: stays on the measure's own step, never below one step, and never
+// past what would exceed MAX_GRAMS.
+export function stepCount(choice, count, dir) {
+  const step = choice.step || 1;
+  const next = Math.round((Number(count) + dir * step) / step) * step;
+  const max = Math.floor(MAX_GRAMS / choice.grams / step) * step;
+  return Math.max(step, Math.min(max || step, next));
+}
+
+// "1½ cup" / "2 units": the count as written next to the measure.
+export function countText(count, isHe) {
+  const whole = Math.trunc(count);
+  const half = count - whole >= 0.5;
+  if (!half) return String(whole);
+  return whole === 0 ? '½' : `${whole}½`;
+}
