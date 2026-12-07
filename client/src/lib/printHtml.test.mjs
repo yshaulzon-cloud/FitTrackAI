@@ -59,7 +59,7 @@ test('an empty document is refused', async () => {
 test('native: hands the html and the job name to the plugin', async () => {
   const seen = [];
   const plugin = { printHtml: async (o) => { seen.push(o); return { value: true }; } };
-  const out = await printHtml('<html>x</html>', { native: true, jobName: 'my-menu', loadNative: async () => plugin });
+  const out = await printHtml('<html>x</html>', { native: true, jobName: 'my-menu', loadNative: async () => ({ plugin }) });
   assert.equal(out, 'native');
   assert.deepEqual(seen, [{ html: '<html>x</html>', jobName: 'my-menu' }]);
 });
@@ -67,8 +67,16 @@ test('native: hands the html and the job name to the plugin', async () => {
 test('native: a plugin rejection becomes NATIVE_FAILED with its message', async () => {
   const plugin = { printHtml: async () => { throw new Error('Print service unavailable'); } };
   await assert.rejects(
-    printHtml('<html></html>', { native: true, loadNative: async () => plugin }),
+    printHtml('<html></html>', { native: true, loadNative: async () => ({ plugin }) }),
     (e) => e.code === 'NATIVE_FAILED' && /Print service unavailable/.test(e.message),
+  );
+});
+
+test('native: a call that never answers is given up on, so the button comes back', async () => {
+  const plugin = { printHtml: () => new Promise(() => {}) };
+  await assert.rejects(
+    printHtml('<html></html>', { native: true, timeoutMs: 20, loadNative: async () => ({ plugin }) }),
+    (e) => e.code === 'NATIVE_FAILED' && /timed out/.test(e.message),
   );
 });
 

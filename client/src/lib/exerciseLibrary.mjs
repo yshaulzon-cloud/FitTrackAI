@@ -12,7 +12,7 @@
 //   pattern    movement pattern, used to rank similar alternatives
 //   equipment  every item needed; ['none'] = bodyweight. Vocabulary from
 //              server/utils/equipment.js (dumbbells, barbell, machines, bands,
-//              trx, pullup_bar, kettlebell, none); bottles count as 'none'.
+//              trx, pullup_bar, dip_bars, kettlebell, none); bottles count as 'none'.
 //   difficulty 1 easy · 2 intermediate · 3 advanced
 //   easier     id of the easier version (every difficulty-3 move has one)
 //   video      false for entries without a demo clip (the UI falls back)
@@ -32,6 +32,8 @@ export const EXERCISES = [
   x('wide-push-ups', 'שכיבות סמיכה רחבות (Wide Push Ups)', 'חזה', 'push-h', ['none'], 2, 'incline-push-ups'),
   x('incline-push-ups', 'שכיבות סמיכה בשיפוע (Incline Push Ups)', 'חזה', 'push-h', ['none'], 1, 'knee-push-ups'),
   x('knee-push-ups', 'שכיבות סמיכה על הברכיים (Knee Push Ups)', 'חזה', 'push-h', ['none'], 1, null, true),
+  // not in the generated plans (user decision, Dec 2026): offered as a swap to whoever owns dip bars
+  x('dips', 'מקבילים (Dips)', 'חזה', 'push-v', ['dip_bars'], 3, 'push-ups'),
   // back
   x('barbell-row', 'חתירה במוט (Barbell Row)', 'גב', 'pull-h', ['barbell'], 2),
   x('cable-row', 'חתירה בכבל (Cable Row)', 'גב', 'pull-h', ['machines'], 1),
@@ -161,14 +163,19 @@ export function getAlternatives(currentName, { userEquipment, inSession = [], li
       return { e, score };
     })
     .sort((a, b) => b.score - a.score || a.e.id.localeCompare(b.e.id));
-  return scored.slice(0, limit).map(({ e }) => ({ ...e, isEasier: e.id === easier }));
+  const picked = scored.slice(0, limit);
+  // Dips (advanced, vertical push) score below the flat presses, so with a full kit they would never
+  // make the cut, and the swap is their only way in. Whoever ticked dip bars gets them last instead.
+  const dips = userEquipment?.includes('dip_bars') && scored.slice(limit).find(({ e }) => e.id === 'dips');
+  if (dips) picked[picked.length - 1] = dips;
+  return picked.map(({ e }) => ({ ...e, isEasier: e.id === easier }));
 }
 
 // Profiles written before the equipment question hold the coarse values; this
 // mirrors server/utils/equipment.js normalizeEquipment so the client filters
 // alternatives the same way.
 const LEGACY_EQUIPMENT = { gym: ['barbell', 'machines', 'dumbbells'], home: ['dumbbells', 'bands'], none: ['none'] };
-const KNOWN_EQUIPMENT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'kettlebell', 'none'];
+const KNOWN_EQUIPMENT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'dip_bars', 'kettlebell', 'none'];
 export function normalizeUserEquipment(list) {
   if (!Array.isArray(list)) return [];
   const out = new Set();
@@ -183,6 +190,7 @@ export function normalizeUserEquipment(list) {
 export const EQUIPMENT_LABELS = {
   dumbbells: { he: 'דמבלים', en: 'Dumbbells' }, barbell: { he: 'מוט', en: 'Barbell' }, machines: { he: 'מכונה', en: 'Machine' },
   bands: { he: 'גומיות', en: 'Bands' }, trx: { he: 'TRX', en: 'TRX' }, pullup_bar: { he: 'מתח', en: 'Pull-up bar' },
+  dip_bars: { he: 'מקבילים', en: 'Dip bars' },
   kettlebell: { he: 'קטלבל', en: 'Kettlebell' }, none: { he: 'בלי ציוד', en: 'No equipment' },
 };
 export const DIFFICULTY_LABELS = { 1: { he: 'קל', en: 'Easy' }, 2: { he: 'בינוני', en: 'Medium' }, 3: { he: 'מתקדם', en: 'Advanced' } };

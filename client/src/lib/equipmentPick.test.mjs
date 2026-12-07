@@ -12,7 +12,7 @@ const sorted = (a) => [...a].sort();
 
 test('GYM_KIT is every real server equipment value (everything but none)', () => {
   assert.deepEqual(sorted(GYM_KIT), sorted(EQUIPMENT.filter((x) => x !== 'none')));
-  assert.equal(GYM_KIT.length, 7);
+  assert.equal(GYM_KIT.length, 8);
   assert.ok(!GYM_KIT.includes('gym'));
 });
 
@@ -53,7 +53,7 @@ test('gym chip pressed twice clears everything', () => {
 test('removing one item (TRX) turns the gym chip off and keeps the rest', () => {
   const out = toggleEquipment(toggleGymKit([]), 'trx');
   assert.ok(!isGymKitOn(out));
-  assert.equal(out.length, 6);
+  assert.equal(out.length, 7);
   assert.ok(!out.includes('trx'));
 });
 
@@ -74,10 +74,17 @@ test('turning the gym chip off keeps unrelated picks (none other exist today, li
   assert.deepEqual(toggleGymKit([...GYM_KIT]), []);
 });
 
-test('payload with the gym chip on survives normalizeEquipment: 7 existing values, no gym', () => {
+test('payload with the gym chip on survives normalizeEquipment: 8 existing values, no gym', () => {
   const out = toggleGymKit([]);
   const norm = normalizeEquipment(out);
-  assert.equal(norm.length, 7);
+  assert.equal(norm.length, 8);
   assert.deepEqual(sorted(norm), sorted(GYM_KIT));
   assert.ok(!out.includes('gym'));
+});
+
+test('pull-up bar and dip bars are two separate picks', () => {
+  assert.deepEqual(toggleEquipment([], 'pullup_bar'), ['pullup_bar']);
+  assert.deepEqual(toggleEquipment(['pullup_bar'], 'dip_bars'), ['pullup_bar', 'dip_bars']);
+  assert.deepEqual(toggleEquipment(['pullup_bar', 'dip_bars'], 'pullup_bar'), ['dip_bars']);
+  assert.deepEqual(normalizeEquipment(['pullup_bar']), ['pullup_bar']); // the server never adds the other one
 });

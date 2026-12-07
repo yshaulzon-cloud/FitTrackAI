@@ -10,6 +10,7 @@ const Sleep = require('../models/Sleep');
 const Progression = require('../models/Progression');
 const TrainingProgram = require('../models/TrainingProgram');
 const WeighIn = require('../models/WeighIn');
+const WeeklyXP = require('../models/WeeklyXP');
 const { shouldRecordWeighIn, recordWeighIn } = require('../utils/weighIns');
 const { withUserLock } = require('../utils/userLock');
 const { requireRecentAuth } = require('../middleware/recentAuth');
@@ -464,7 +465,7 @@ router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res)
     const userId = req.userId;
     const own = { userId };
     const strip = '-__v -userId';
-    const [user, measurements, nutrition, workouts, sleep, progression, trainingProgram, weighIns] = await Promise.all([
+    const [user, measurements, nutrition, workouts, sleep, progression, trainingProgram, weighIns, weeklyXp] = await Promise.all([
       User.findById(userId).select('email name profile onboardingComplete createdAt updatedAt').lean(),
       Measurement.find(own).select(strip).sort({ date: 1 }).lean(),
       Nutrition.find(own).select(strip).sort({ createdAt: 1 }).lean(),
@@ -473,6 +474,7 @@ router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res)
       Progression.findOne(own).select(strip).lean(),
       TrainingProgram.findOne(own).select(strip).lean(),
       WeighIn.find(own).select(strip).sort({ day: 1 }).lean(),
+      WeeklyXP.find(own).select(strip).sort({ week: 1 }).lean(),
     ]);
     if (!user) return res.status(404).json({ message: 'המשתמש לא נמצא' });
     res.json({
@@ -493,6 +495,7 @@ router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res)
       progression: progression || null,
       trainingProgram: trainingProgram || null,
       weighIns,
+      weeklyXp,
     });
   } catch (error) {
     logError('Export error:', error);

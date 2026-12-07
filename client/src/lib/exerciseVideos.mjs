@@ -48,6 +48,7 @@ const SLUG_BY_ENGLISH = {
   'rear delt fly bottles': 'rear-delt-fly-bottles',
   'knee push ups': 'knee-push-ups',
   'assisted pull ups': 'assisted-pull-ups',
+  'dips': 'dips',
   'lat pulldown': 'lat-pulldown',
   'supported split squat': 'supported-split-squat',
   'staggered stance deadlift': 'staggered-deadlift',

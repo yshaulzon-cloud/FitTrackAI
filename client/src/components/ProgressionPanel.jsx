@@ -2,61 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { useLang } from '../context/LanguageContext';
 import { fmtNumber } from '../lib/format.mjs';
 import { daysWord, streakChip } from '../lib/plural.mjs';
-
-const BADGE_ICONS = {
-  first_workout: '👟', workout_10: '🏋️', workout_25: '🔨', workout_50: '⚡', workout_100: '🏆', workout_200: '🫡',
-  streak_3: '🔥', streak_7: '💎', streak_14: '⭐', streak_30: '👑', streak_60: '🐉', streak_100: '🦅',
-  level_3: '🌱', level_5: '🎓', level_10: '⚔️', level_15: '🛡️', level_20: '🥇', level_30: '💠',
-  first_calorie_goal: '🍽️', first_protein_goal: '🥩',
-  nutrition_streak_7: '🥗', nutrition_streak_4: '🧑‍🍳', nutrition_streak_8: '🏅', nutrition_streak_12: '👨‍🍳',
-  xp_500: '🪙', xp_1000: '💰', xp_2500: '💵', xp_5000: '💎', xp_10000: '🌟', xp_25000: '☀️',
-  first_sleep: '🌙', sleep_7: '😴', sleep_14: '💤', sleep_30: '🛏️', sleep_logs_30: '📋', sleep_logs_100: '📊',
-};
-
-// The prototype tints each badge disc and progress bar by what the badge is
-// about, so a wall of them reads as categories rather than one teal blur.
-function badgeTint(id) {
-  if (id.startsWith('streak_')) return 'var(--streak)';
-  if (id.startsWith('sleep') || id === 'first_sleep') return 'var(--violet)';
-  if (id.startsWith('nutrition_') || id === 'first_calorie_goal' || id === 'first_protein_goal') return 'var(--c-carbs)';
-  if (id.startsWith('xp_')) return 'var(--c-fat)';
-  if (id.startsWith('level_')) return 'var(--c-protein)';
-  return 'var(--accent)'; // workouts
-}
-
-// Small functional-icon set matching the nav bar's stroke-line style (see
-// NavTabIcon in Dashboard.jsx / StIc / ObIcon) — used for the stat-row and
-// streak-card icons, which are category markers, not gamification badges.
-// The 30-entry BADGE_ICONS trophy list above is deliberately left as emoji:
-// per the prototype's own design note, emoji are reserved for gamification
-// celebration, and hand-designing 30 bespoke trophy icons is a separate,
-// much larger pass than this one.
-function StatIcon({ type, color = 'currentColor', size = 17 }) {
-  const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
-  if (type === 'target')   return <svg {...p}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" /></svg>;
-  if (type === 'dumbbell') return <svg {...p}><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" /></svg>;
-  if (type === 'scale')    return <svg {...p}><path d="M12 3v18M7 21h10M5 7h6M5 7l-3 6a3 3 0 0 0 6 0zM17 7l-3 6a3 3 0 0 0 6 0zM12 3l5 4M12 3 7 7" /></svg>;
-  if (type === 'moon')     return <svg {...p}><path d="M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z" /></svg>;
-  if (type === 'flame')    return <svg {...p}><path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z" /></svg>;
-  if (type === 'salad')    return <svg {...p}><path d="M12 8c-1.8-1.8-4.5-2-6-.3-2 2.2-1.8 6.5.5 9.8C8.3 20 10.2 21 12 21s3.7-1 5.5-3.5c2.3-3.3 2.5-7.6.5-9.8-1.5-1.7-4.2-1.5-6 .3z" /><path d="M12 8V5.5" /><path d="M12 6c0-1.5 1-2.5 2.5-2.8" /></svg>;
-  if (type === 'calendar') return <svg {...p}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>;
-  // Calorie-goal streak: a bullseye with a dart in the middle reads as "you hit
-  // the goal" at a glance, which the apple/dome shapes did not at card size.
-  if (type === 'bullseye') return <svg {...p}><circle cx="11" cy="13" r="8" /><circle cx="11" cy="13" r="4.5" /><circle cx="11" cy="13" r="1" fill={color} /><path d="M11 13l8-8M15.5 4.5h4v4" /></svg>;
-  // Week streak: a calendar with a tick, so it is not just "a calendar".
-  if (type === 'calendarCheck') return <svg {...p}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M8.5 15.5l2.5 2.5 4.5-4.5" /></svg>;
-  return null;
-}
-
-const ALL_BADGES = [
-  'first_workout', 'workout_10', 'workout_25', 'workout_50', 'workout_100', 'workout_200',
-  'streak_3', 'streak_7', 'streak_14', 'streak_30', 'streak_60', 'streak_100',
-  'level_3', 'level_5', 'level_10', 'level_15', 'level_20', 'level_30',
-  'first_calorie_goal', 'first_protein_goal',
-  'nutrition_streak_7', 'nutrition_streak_4', 'nutrition_streak_8', 'nutrition_streak_12',
-  'xp_500', 'xp_1000', 'xp_2500', 'xp_5000', 'xp_10000', 'xp_25000',
-  'first_sleep', 'sleep_7', 'sleep_14', 'sleep_30', 'sleep_logs_30', 'sleep_logs_100',
-];
+import { ALL_BADGES, badgeVisual } from '../lib/badgeVisuals.mjs';
+import StatIcon from './StatIcon';
 
 // Threshold map — each badge's required value, used to compute "within reach" progress
 const BADGE_THRESHOLDS = {
@@ -96,48 +43,26 @@ const XP_EVENT_LABELS = {
   sleep_great: 'xpSleepGreat',
 };
 
-// ─── Hero progress ring ───────────────────────────────────
-function LevelRing({ level, percent, label }) {
-  const r = 56;
-  const c = 2 * Math.PI * r;
-  const dash = (Math.min(percent, 100) / 100) * c;
+// A badge medal: the family's line icon and the number that tells it apart. Locked = grey, dashed
+// ring and a small lock, so it cannot be read as earned.
+function Medal({ id, locked = false }) {
+  const { icon, tint, tier } = badgeVisual(id);
   return (
-    <div className="xp-hero__ring-wrap">
-      <svg className="xp-hero__ring-svg" viewBox="0 0 130 130">
-        <defs>
-          {/* Audit P06: XP ring used to fade purple→mint, which made the
-              gamification surface read as a different app (none of the
-              dashboard uses purple). Unified to the streak amber so XP and
-              streaks share one earned-progress color. */}
-          <linearGradient id="levelRingGrad" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0%" stopColor="#36E8C6" />
-            <stop offset="100%" stopColor="#2FE3C2" />
-          </linearGradient>
-        </defs>
-        <circle cx="65" cy="65" r={r} stroke="rgba(255,255,255,0.06)" strokeWidth="10" fill="none" />
-        <circle
-          cx="65" cy="65" r={r}
-          stroke="url(#levelRingGrad)" strokeWidth="10" fill="none"
-          strokeDasharray={`${dash} ${c}`}
-          strokeLinecap="round"
-        />
-      </svg>
-      <div className="xp-hero__ring-text">
-        <span className="xp-hero__ring-level">{label}</span>
-        <span className="xp-hero__ring-num">{level}</span>
-      </div>
+    <div className="bdg-medal" style={{ '--tint': tint }}>
+      <StatIcon type={icon} size={tier ? 20 : 24} />
+      {tier && <span className="bdg-medal__tier" dir="ltr">{tier}</span>}
+      {locked && <span className="bdg-medal__lock"><StatIcon type="lock" size={10} /></span>}
     </div>
   );
 }
 
 // `view` splits the panel into the prototype's Journey sub-tabs:
-//   'prog'   → level ring, streak cards, RPG stat bars, recent XP
+//   'prog'   → level card, streak cards, RPG stat bars, recent XP
 //   'badges' → within-reach / unlocked / locked tiers
 export default function ProgressionPanel({ api, view = 'prog' }) {
   const showProg = view === 'prog';
   const showBadges = view === 'badges';
-  const { t, lang, tr } = useLang();
-  const isHe = lang === 'he';
+  const { t, tr } = useLang();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [unlockedOpen, setUnlockedOpen] = useState(true);
@@ -213,28 +138,24 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
     <>
       {/* Title lives on the Journey tab itself now (prototype). */}
 
-      {/* ─── Hero: Level ring + clear CTA ───────────────────── */}
+      {/* ─── Level: number, total XP and a thin bar to the next one ─── */}
       {showProg && (
-      <div className="xp-hero">
-        <LevelRing level={data.level} percent={data.progressPercent} label={tr('t.xpLevel')} />
-        <div className="xp-hero__info">
-          <div className="xp-hero__total">{fmtNumber(data.totalXP)} XP</div>
-          <div className="xp-hero__cta-text">
-            {isHe ? (
-              <>עוד <strong>{fmtNumber(xpToNext)} XP</strong> לרמה {data.level + 1}</>
-            ) : (
-              <>Need <strong>{fmtNumber(xpToNext)} XP</strong> for level {data.level + 1}</>
-            )}
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--text-3)' }}>
-            {data.progressPercent}% {tr('progressionPanel.toNextLevel')}
-          </div>
+      <div className="lvl">
+        <div className="lvl__row">
+          <div className="lvl__level">{tr('t.xpLevel')} <strong>{data.level}</strong></div>
+          <div className="lvl__total" dir="ltr">{fmtNumber(data.totalXP)} XP</div>
         </div>
-        {data.currentStreak > 0 && (
-          <div className="xp-hero__streak">
-            <StatIcon type="flame" color="var(--streak, #FF9A4D)" size={20} /> {streakChip(data.currentStreak, tr)}
-          </div>
-        )}
+        <div className="xpm__track" aria-hidden="true">
+          <div className="xpm__fill" style={{ width: `${Math.min(100, data.progressPercent || 0)}%` }} />
+        </div>
+        <div className="lvl__foot">
+          <span>{tr('workoutSession.xpToLevel', { toNextLevel: fmtNumber(xpToNext), v1: data.level + 1 })}</span>
+          {data.currentStreak > 0 && (
+            <span className="lvl__streak">
+              <StatIcon type="flame" color="var(--streak)" size={14} /> {streakChip(data.currentStreak, tr)}
+            </span>
+          )}
+        </div>
       </div>
       )}
 
@@ -242,17 +163,17 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
       {showProg && (
       <div className="streak-grid">
         <div className="streak-card">
-          <div className="streak-icon" style={{ '--tint': 'var(--streak, #FF9A4D)' }}><StatIcon type="flame" color="var(--tint)" size={34} /></div>
+          <div className="streak-icon" style={{ '--tint': 'var(--streak, #FF9A4D)' }}><StatIcon type="flame" color="var(--tint)" size={22} /></div>
           <div className="streak-value">{data.currentStreak}<span style={{ fontSize: 14, fontWeight: 400 }}> {daysWord(data.currentStreak, tr)}</span></div>
           <div className="streak-label">{t.currentStreak}</div>
         </div>
         <div className="streak-card">
-          <div className="streak-icon" style={{ '--tint': 'var(--c-carbs, #4D9FFF)' }}><StatIcon type="bullseye" color="var(--tint)" size={34} /></div>
+          <div className="streak-icon" style={{ '--tint': 'var(--c-carbs, #4D9FFF)' }}><StatIcon type="bullseye" color="var(--tint)" size={22} /></div>
           <div className="streak-value">{data.calorieStreak}<span style={{ fontSize: 14, fontWeight: 400 }}> {daysWord(data.calorieStreak, tr)}</span></div>
           <div className="streak-label">{t.longestStreak}</div>
         </div>
         <div className="streak-card">
-          <div className="streak-icon" style={{ '--tint': 'var(--accent, #2FE3C2)' }}><StatIcon type="calendarCheck" color="var(--tint)" size={34} /></div>
+          <div className="streak-icon" style={{ '--tint': 'var(--accent, #2FE3C2)' }}><StatIcon type="calendarCheck" color="var(--tint)" size={22} /></div>
           <div className="streak-value">{data.weekStreaksCompleted}</div>
           <div className="streak-label">{t.weekStreaks}</div>
         </div>
@@ -303,9 +224,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
             <div className="bdg-grid">
               {tiers.unlocked.map(({ id }) => (
                 <div className="bdg-card" key={id}>
-                  <div className="bdg-card__disc" style={{ background: `color-mix(in srgb, ${badgeTint(id)} 11%, transparent)` }}>
-                    <span style={{ fontSize: 22 }}>{BADGE_ICONS[id]}</span>
-                  </div>
+                  <Medal id={id} />
                   <div className="bdg-card__name">{t[`badge_${id}`] || id}</div>
                   <div className="bdg-card__desc">{t[`badge_${id}_desc`] || ''}</div>
                 </div>
@@ -333,7 +252,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
                       <div className="bdg-reach__name">{t[`badge_${id}`] || id}</div>
                       <div className="bdg-reach__desc">{t[`badge_${id}_desc`] || ''}</div>
                       <div className="bdg-reach__track">
-                        <div className="bdg-reach__fill" style={{ width: `${Math.round(pct * 100)}%`, background: badgeTint(id) }} />
+                        <div className="bdg-reach__fill" style={{ width: `${Math.round(pct * 100)}%`, background: badgeVisual(id).tint }} />
                       </div>
                     </div>
                     <span className="bdg-reach__count">{have}/{need}</span>
@@ -359,7 +278,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
             <div className="bdg-grid" style={{ marginTop: 12 }}>
               {tiers.locked.map(({ id }) => (
                 <div className="bdg-card bdg-card--locked" key={id}>
-                  <div className="bdg-card__disc"><span style={{ fontSize: 22 }}>{BADGE_ICONS[id]}</span></div>
+                  <Medal id={id} locked />
                   <div className="bdg-card__name">{t[`badge_${id}`] || id}</div>
                   <div className="bdg-card__desc">{t[`badge_${id}_desc`] || ''}</div>
                 </div>
@@ -383,7 +302,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
             {data.recentXP.map((event, i) => (
               <div className="xp-history-item" key={i}>
                 <span className="xp-history-label">{t[XP_EVENT_LABELS[event.type]] || event.type}</span>
-                <span className="xp-history-amount">+{event.amount} XP</span>
+                <span className="xp-history-amount" dir="ltr">+{event.amount} XP</span>
               </div>
             ))}
           </div>

@@ -278,9 +278,6 @@
 [data-theme="light"] .tier-section__count { background: rgba(15, 23, 42, 0.05); }
 [data-theme="light"] .within-reach-card__bar { background: rgba(15, 23, 42, 0.05); }
 [data-theme="light"] .rpg-stat-bar-track { background: rgba(15, 23, 42, 0.06); }
-[data-theme="light"] .badge-item.locked { background: rgba(15, 23, 42, 0.03); }
-[data-theme="light"] .xp-history-item { background: rgba(15, 23, 42, 0.03); }
-[data-theme="light"] .xp-bar-track { background: rgba(15, 23, 42, 0.06); }
 [data-theme="light"] .hero-feats { border-top-color: rgba(15, 23, 42, 0.10); }
 [data-theme="light"] .hero-feats__item + .hero-feats__item { border-inline-start-color: rgba(15, 23, 42, 0.10); }
 [data-theme="light"] .hero-feat__icon { background: rgba(13, 148, 136, 0.10); border-color: rgba(13, 148, 136, 0.28); }
@@ -1191,22 +1188,32 @@ select:focus-visible {
 .bdg-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .bdg-card {
   background: var(--surface);
-  border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-  border-radius: 18px;
-  padding: 18px 14px;
+  border: 1px solid var(--border-faint);
+  border-radius: 14px;
+  padding: 14px 8px;
   text-align: center;
 }
-.bdg-card__disc {
-  width: 52px; height: 52px; border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+.bdg-medal {
+  position: relative;
+  width: 52px; height: 52px; margin: 0 auto;
+  border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 1.5px solid color-mix(in srgb, var(--tint) 55%, transparent);
+  color: var(--tint);
+}
+.bdg-medal__tier { font-size: 10px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+[data-theme="light"] .bdg-medal { color: color-mix(in srgb, var(--tint) 70%, #000); }
+.bdg-medal__lock {
+  position: absolute; inset-inline-end: -3px; bottom: -3px;
+  width: 17px; height: 17px; border-radius: 50%;
+  background: var(--surface); border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center;
-  margin: 0 auto;
 }
 .bdg-card__name { font-size: 13.5px; font-weight: 600; color: var(--text-1); margin-top: 12px; }
 .bdg-card__desc { font-size: 11.5px; color: var(--text-4); margin-top: 3px; line-height: 1.4; }
 /* Not-yet-earned: same card, drained of the accent and dimmed */
-.bdg-card--locked { border-color: var(--border-faint); opacity: .5; }
-.bdg-card--locked .bdg-card__disc { background: var(--fill-faint); }
+.bdg-card--locked { opacity: .7; }
+.bdg-card--locked .bdg-medal, [data-theme="light"] .bdg-card--locked .bdg-medal { border: 1.5px dashed var(--border-strong); color: var(--text-4); }
 /* Fills the tail of a short row so cards keep their width */
 .bdg-card--ghost { background: none; border: none; padding: 0; }
 .bdg-empty {
@@ -2626,6 +2633,13 @@ select:focus-visible {
   padding: 20px;
   margin-bottom: 20px;
 }
+/* "You can write freely" line above the food field (the placeholder alone reads as search only). */
+.quick-add__hint {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
 .quick-add__row {
   display: flex;
   gap: 10px;
@@ -3170,96 +3184,19 @@ select:focus-visible {
 }
 
 /* ============================================================
-   XP — level hero with ring + tiered achievements
+   XP — level card + tiered achievements
    ============================================================ */
 
-.xp-hero {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(45, 212, 191, 0.10) 100%);
-  border: 1px solid rgba(139, 92, 246, 0.30);
-  border-radius: var(--r-xl);
-  padding: 28px 32px;
-  margin-bottom: 16px;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 24px;
-  align-items: center;
+.lvl {
+  background: var(--surface); border: 1px solid var(--border-faint);
+  border-radius: 16px; padding: 16px 18px; margin: 14px 0 12px;
 }
-/* XP ring — bumped to 200px (audit: prominent visual anchor). On small
-   phones it shrinks but still dominates the card. */
-.xp-hero__ring-wrap {
-  position: relative;
-  width: 200px;
-  height: 200px;
-  filter: drop-shadow(0 16px 40px rgba(139, 92, 246, 0.18));
-}
-.xp-hero__ring-svg {
-  width: 100%; height: 100%;
-  transform: rotate(-90deg);
-}
-.xp-hero__ring-text {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.xp-hero__ring-level {
-  font-family: var(--font-display);
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-3);
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  margin-bottom: 4px;
-}
-.xp-hero__ring-num {
-  font-family: var(--font-display);
-  font-size: 76px;
-  font-weight: 800;
-  color: var(--text-1);
-  letter-spacing: -0.05em;
-  line-height: 1;
-  background: linear-gradient(135deg, #8F8AF7 0%, #2FE3C2 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-@media (max-width: 480px) {
-  .xp-hero__ring-wrap { width: 168px; height: 168px; }
-  .xp-hero__ring-num { font-size: 64px; }
-}
-.xp-hero__info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.xp-hero__total {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--text-1);
-}
-.xp-hero__cta-text {
-  font-size: 15px;
-  color: var(--text-2);
-  line-height: 1.5;
-}
-.xp-hero__cta-text strong { color: var(--accent); }
-.xp-hero__streak {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  background: rgba(245, 158, 11, 0.12);
-  color: var(--warning);
-  padding: 6px 14px;
-  border-radius: var(--r-full);
-  font-weight: 600;
-  white-space: nowrap;
-}
+.lvl__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lvl__level { font-size: 14px; color: var(--text-3); }
+.lvl__level strong { font-family: var(--font-display); font-size: 28px; font-weight: 700; color: var(--text-1); margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
+.lvl__total { font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.lvl__foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 9px; font-size: 12.5px; color: var(--text-3); }
+.lvl__streak { display: inline-flex; align-items: center; gap: 5px; }
 
 .tier-section { margin-bottom: 16px; }
 .tier-section__header {
@@ -3585,14 +3522,6 @@ select:focus-visible {
   .settings-layout--in-detail > .settings-content { display: block; }
   .settings-layout--in-detail .settings-back { display: inline-flex; }
 
-  .xp-hero {
-    grid-template-columns: 1fr;
-    text-align: center;
-    justify-items: center; /* center every cell, including the ring */
-  }
-  .xp-hero__ring-wrap { margin-inline: auto; }
-  .xp-hero__info { align-items: center; }
-  .xp-hero__streak { justify-self: center; }
   .insight-headline { grid-template-columns: 1fr; gap: 10px; }
 }
 
@@ -4077,90 +4006,6 @@ select:focus-visible {
    PROGRESSION / XP — kept from original, retuned to new tokens
    ============================================================ */
 
-.xp-hero-card {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(45, 212, 191, 0.10) 100%);
-  border: 1px solid rgba(139, 92, 246, 0.3);
-  border-radius: var(--r-lg);
-  padding: 28px;
-  margin-bottom: 16px;
-  animation: fadeIn 0.4s ease;
-}
-.xp-hero-top {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  margin-bottom: 20px;
-}
-.xp-level-badge {
-  width: 80px; height: 80px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--violet), var(--violet-deep));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.4), 0 0 60px rgba(139, 92, 246, 0.15);
-  flex-shrink: 0;
-}
-.xp-level-number {
-  font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 800;
-  color: white;
-  line-height: 1;
-}
-.xp-level-label {
-  font-size: 10px;
-  color: rgba(255, 255, 255, 0.7);
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  font-weight: 600;
-}
-
-.xp-info { flex: 1; }
-.xp-total {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--text-1);
-  margin-bottom: 4px;
-}
-.xp-next { font-size: 13px; color: var(--text-3); }
-
-.xp-bar-container { margin-top: 4px; }
-.xp-bar-track {
-  height: 14px;
-  background: rgba(0, 0, 0, 0.3);
-  border-radius: 7px;
-  overflow: hidden;
-  position: relative;
-}
-.xp-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--violet), var(--accent));
-  border-radius: 7px;
-  transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-  z-index: 1;
-}
-.xp-bar-glow {
-  position: absolute;
-  top: 0; left: 0;
-  height: 100%;
-  background: linear-gradient(90deg, var(--violet), var(--accent));
-  border-radius: 7px;
-  filter: blur(6px);
-  opacity: 0.4;
-  z-index: 0;
-}
-.xp-bar-labels {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--text-3);
-}
-
 .streak-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -4169,33 +4014,23 @@ select:focus-visible {
 }
 .streak-card {
   background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--r-lg);
-  padding: 18px 12px;
+  border: 1px solid var(--border-faint);
+  border-radius: 14px;
+  padding: 14px 10px;
   text-align: center;
-  transition: border-color 0.2s;
 }
-.streak-card:hover { border-color: var(--accent); }
-/* 48px disc with a 34px glyph: each card's meaning has to read without its
-   label. --tint is set per card; the disc is that colour at low alpha so the
-   glyph keeps strong contrast in dark and light. */
-.streak-icon {
-  display: flex; align-items: center; justify-content: center;
-  width: 48px; height: 48px; margin: 0 auto 8px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--tint, var(--accent)) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--tint, var(--accent)) 30%, transparent);
-}
-.streak-icon svg { stroke-width: 1.9; flex: none; }
-/* On the white light-theme card the bright tints fall under 3:1 for a graphic;
-   darken just the glyph. */
+/* each card's meaning has to read without its label; --tint is set per card */
+.streak-icon { display: flex; align-items: center; justify-content: center; height: 26px; margin-bottom: 4px; }
+.streak-icon svg { flex: none; }
+/* On the white light-theme card the bright tints fall under 3:1 for a graphic. */
 [data-theme="light"] .streak-icon svg { stroke: color-mix(in srgb, var(--tint, var(--accent)) 72%, #000); }
 .streak-value {
   font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 800;
-  color: var(--accent);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-1);
   margin-bottom: 2px;
+  font-variant-numeric: tabular-nums;
 }
 .streak-label { font-size: 12px; color: var(--text-3); }
 
@@ -4204,106 +4039,98 @@ select:focus-visible {
 .rpg-stat-header { display: flex; align-items: center; gap: 8px; }
 .rpg-stat-icon { font-size: 18px; width: 24px; text-align: center; }
 .rpg-stat-name { flex: 1; font-size: 14px; font-weight: 600; color: var(--text-2); }
-.rpg-stat-value { font-family: var(--font-display); font-size: 18px; font-weight: 800; min-width: 36px; text-align: end; }
-.rpg-stat-bar-track { height: 8px; background: rgba(255, 255, 255, 0.06); border-radius: 4px; overflow: hidden; }
-.rpg-stat-bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+.rpg-stat-value { font-size: 14px; font-weight: 600; min-width: 36px; text-align: end; font-variant-numeric: tabular-nums; }
+.rpg-stat-bar-track { height: 3px; background: rgba(255, 255, 255, 0.06); border-radius: 2px; overflow: hidden; }
+.rpg-stat-bar-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
 
-.badges-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-  gap: 12px;
-}
-.badge-item {
-  display: flex; flex-direction: column;
-  align-items: center; gap: 6px;
-  padding: 14px 8px;
-  border-radius: var(--r-md);
-  text-align: center;
-  transition: all 0.2s;
-}
-.badge-item.earned {
-  background: rgba(139, 92, 246, 0.10);
-  border: 1px solid rgba(139, 92, 246, 0.25);
-}
-.badge-item.locked {
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid var(--border-subtle);
-  opacity: 0.45;
-}
-.badge-item.locked .badge-icon { filter: grayscale(1); }
-.badge-icon-wrapper { position: relative; }
-.badge-icon { font-size: 28px; display: block; }
-.badge-check {
-  position: absolute;
-  bottom: -4px; inset-inline-end: -8px;
-  font-size: 12px;
-  background: var(--success);
-  color: white;
-  width: 18px; height: 18px;
-  border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  font-weight: 700;
-}
-.badge-name { font-size: 11px; font-weight: 600; color: var(--text-1); line-height: 1.2; }
-.badge-desc { font-size: 10px; color: var(--text-3); line-height: 1.2; }
-
-.xp-history { display: flex; flex-direction: column; gap: 8px; }
+.xp-history { display: flex; flex-direction: column; }
 .xp-history-item {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border-radius: var(--r-md);
-  border: 1px solid var(--border-subtle);
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border-faint);
 }
+.xp-history-item:last-child { border-bottom: none; padding-bottom: 0; }
 .xp-history-label { font-size: 13px; color: var(--text-2); }
-.xp-history-amount { font-family: var(--font-display); font-size: 14px; font-weight: 700; color: var(--accent); }
+.xp-history-amount { font-size: 13px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
 
-@keyframes levelUpPulse {
-  0%   { transform: scale(1); box-shadow: 0 0 20px rgba(139, 92, 246, 0.4); }
-  50%  { transform: scale(1.08); box-shadow: 0 0 40px rgba(139, 92, 246, 0.6), 0 0 80px rgba(45, 212, 191, 0.3); }
-  100% { transform: scale(1); box-shadow: 0 0 20px rgba(139, 92, 246, 0.4); }
+/* ── XP: one quiet language ─────────────────────────────────────────
+   The meter (amount, level, thin bar) is the same on the reward card, the
+   workout summary and the level card. No glow, no pulse, no emoji. */
+.xpm__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.xpm__main { font-family: var(--font-display); font-size: 17px; font-weight: 700; color: var(--text-1); font-variant-numeric: tabular-nums; }
+.xpm__side { font-size: 12.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.xpm__track { height: 3px; border-radius: 2px; background: var(--track); margin-top: 8px; overflow: hidden; }
+.xpm__fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width .6s ease; }
+
+.reward {
+  position: fixed; z-index: 9999;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  inset-inline: 0; margin-inline: auto;
+  box-sizing: border-box; width: min(300px, calc(100vw - 32px));
+  padding: 12px 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: var(--shadow-2);
+  animation: rewardIn .22s ease-out;
+  transition: opacity .22s ease, transform .22s ease;
+}
+.reward--out { opacity: 0; transform: translateY(-8px); }
+@keyframes rewardIn { from { opacity: 0; transform: translateY(-8px); } }
+.reward__streak { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+.xpm + .reward__streak { margin-top: 9px; }
+@media (prefers-reduced-motion: reduce) {
+  .reward { animation: none; transition: none; }
+  .xpm__fill { transition: none; }
 }
 
-.xp-level-badge.level-up { animation: levelUpPulse 0.6s ease-in-out 3; }
-
-.xp-toast {
-  position: fixed;
-  top: 24px; left: 50%;
-  transform: translateX(-50%);
-  z-index: 9999;
-  padding: 12px 24px;
-  border-radius: var(--r-md);
-  background: var(--surface);
-  border: 1px solid var(--accent);
-  box-shadow: 0 8px 32px rgba(45, 212, 191, 0.30);
-  transition: all 0.3s ease;
+/* ── Journey → Leaders (weekly XP table) ───────────────────────── */
+.lb-card {
+  margin-top: 14px; margin-bottom: 14px;
+  background: var(--surface); border: 1px solid var(--border-faint);
+  border-radius: 16px; padding: 16px 18px;
 }
-.xp-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-.xp-toast.hide { opacity: 0; transform: translateX(-50%) translateY(-20px); }
-.xp-toast.level-up {
-  border-color: var(--violet);
-  box-shadow: 0 8px 32px rgba(139, 92, 246, 0.4);
-  animation: levelUpPulse 0.6s ease-in-out 2;
+.lb-card__title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--text-1); }
+.lb-card__text { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-3); }
+.lb-week { margin: 16px 0 8px; font-size: 12.5px; color: var(--text-3); }
+.lb-list {
+  list-style: none; margin: 0; padding: 0 16px;
+  background: var(--surface); border: 1px solid var(--border-faint); border-radius: 16px;
 }
-/* Offset the streak toast below the XP toast so the two don't stack on top
-   of each other when a meal log grants XP *and* advances the streak. */
-.xp-toast--streak { top: 92px; border-color: #f59e0b; box-shadow: 0 8px 32px rgba(245, 158, 11, 0.35); }
-.xp-toast--streak .xp-toast-title { color: #f59e0b; }
-.xp-toast-content { display: flex; align-items: center; gap: 10px; }
-.xp-toast-icon { font-size: 22px; display: flex; align-items: center; color: var(--accent); }
-.xp-toast--streak .xp-toast-icon { color: #f59e0b; }
-.xp-toast-xp { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--accent); }
-.xp-toast-title { font-size: 16px; font-weight: 700; color: var(--accent); }
-.xp-toast-detail { font-size: 13px; color: var(--text-2); }
+.lb-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-faint); }
+.lb-row:last-child { border-bottom: none; }
+.lb-row__rank { width: 22px; flex: none; font-size: 13px; color: var(--text-4); font-variant-numeric: tabular-nums; }
+.lb-row__name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.lb-row__name bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-row__me { flex: none; font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-3); }
+.lb-row__xp { flex: none; font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.lb-row--me .lb-row__name, .lb-row--me .lb-row__xp, .lb-row--me .lb-row__rank { color: var(--text-1); font-weight: 700; }
+.lb-note { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+.lb-form { margin-top: 12px; }
+.lb-form__label { display: block; margin-bottom: 6px; font-size: 12.5px; color: var(--text-3); }
+.lb-form__row { display: flex; gap: 8px; }
+.lb-form__input {
+  flex: 1; min-width: 0; box-sizing: border-box;
+  padding: 10px 12px; font-size: 15px; font-family: inherit;
+  background: var(--bg-input); color: var(--text-1);
+  border: 1px solid var(--border-subtle); border-radius: var(--r-md);
+}
+.lb-form__btn {
+  flex: none; padding: 0 16px; font-size: 13px; font-weight: 600; font-family: inherit;
+  border: 1px solid var(--accent); border-radius: var(--r-md);
+  background: none; color: var(--accent); cursor: pointer;
+}
+[data-theme="light"] .lb-form__btn { color: color-mix(in srgb, var(--accent) 60%, #000); }
+.lb-form__btn:disabled { opacity: .45; cursor: default; }
+.lb-form__error { margin-top: 8px; font-size: 12.5px; color: var(--c-protein); }
+.lb-form__leave {
+  display: block; margin: 12px 0 0; padding: 4px 0;
+  background: none; border: none; font-size: 13px; font-family: inherit;
+  color: var(--text-3); text-decoration: underline; cursor: pointer;
+}
 
 /* Mobile fixes for progression */
 @media (max-width: 768px) {
   .streak-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .streak-value { font-size: 22px; }
-  .streak-label { font-size: 10px; }
-  .badges-grid { grid-template-columns: repeat(3, 1fr); }
-  .xp-hero-top { flex-direction: column; text-align: center; }
-  .xp-total { font-size: 24px; }
+  .streak-label { font-size: 10.5px; }
 }
 
 /* ============================================================
@@ -4793,15 +4620,13 @@ svg { overflow: hidden; }
 .ws-done__stat-label { font-size: 12px; color: var(--text-4); margin-top: 3px; }
 .ws-done__xp {
   margin-top: 16px;
-  background: color-mix(in srgb, var(--violet) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--violet) 16%, transparent);
-  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border-faint);
+  border-radius: 14px;
   padding: 14px 18px;
-  display: flex; align-items: center; gap: 12px;
   text-align: start;
 }
-.ws-done__xp span { font-size: 13.5px; color: var(--text-2); }
-.ws-done__xp svg { flex: none; }
+.ws-done__xp-next { margin-top: 8px; font-size: 12.5px; color: var(--text-3); }
 .ws-done__prs {
   margin-top: 12px;
   background: color-mix(in srgb, var(--c-fat) 7%, transparent);

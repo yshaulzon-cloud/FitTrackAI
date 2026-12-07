@@ -5,7 +5,10 @@
 // still hold the coarse values, so everything that reads equipment goes through
 // normalizeEquipment() rather than trusting the stored strings.
 
-const EQUIPMENT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'kettlebell', 'none'];
+// 'pullup_bar' used to mean "pull-up & dip bars"; since Dec 2026 the dip bars are their own item.
+// Profiles that had picked it get 'dip_bars' once, by scripts/add-dip-bars.js (never here, or nobody
+// could own a pull-up bar alone).
+const EQUIPMENT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'dip_bars', 'kettlebell', 'none'];
 
 // What the old coarse answers most likely meant.
 const LEGACY_MAP = {

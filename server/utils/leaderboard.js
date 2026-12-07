@@ -1,0 +1,169 @@
+// The weekly XP table. Opt-in only: a person appears in it after choosing a nickname, and what leaves
+// the server about them is that nickname, the week's XP and the rank — never an id, e-mail or name.
+//
+// One week for everybody: Sunday 00:00 to Saturday 24:00, Israel time. There is no scheduler (free
+// hosting): a finished week is closed by the first request that comes after it, and closing twice
+// changes nothing. The winner gets the 'weekly_champion' badge; it takes at least two people with XP
+// that week, and a tie at the top makes all of them winners.
+const WeeklyXP = require('../models/WeeklyXP');
+const BoardWeek = require('../models/BoardWeek');
+const Progression = require('../models/Progression');
+const { startOfUserDay, startOfUserDayOffset } = require('./dates');
+const { withUserLock } = require('./userLock');
+const { logError } = require('./securityLog');
+
+const BOARD_TZ = 'Asia/Jerusalem';
+const TOP = 20;
+const WINNER_BADGE = 'weekly_champion';
+const NICKNAME_MIN = 2;
+const NICKNAME_MAX = 20;
+
+const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: BOARD_TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
+const weekday = new Intl.DateTimeFormat('en-US', { timeZone: BOARD_TZ, weekday: 'short' });
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const HALF_DAY = 12 * 3600000;
+
+// The instant of Sunday 00:00 (Israel) of the week that holds `date`.
+function weekStart(date = new Date()) {
+  const day = startOfUserDay(BOARD_TZ, date);
+  const index = WEEKDAYS.indexOf(weekday.format(new Date(day.getTime() + HALF_DAY)));
+  return startOfUserDayOffset(BOARD_TZ, -index, day);
+}
+
+const weekKey = (date = new Date()) => ymd.format(new Date(weekStart(date).getTime() + HALF_DAY));
+
+// The first instant after the week that is named by its Sunday ("2026-12-06").
+function weekEndOfKey(key) {
+  const start = weekStart(new Date(`${key}T12:00:00Z`));
+  return startOfUserDayOffset(BOARD_TZ, 7, start);
+}
+
+// Letters and digits of any language, spaces and . _ ' - only: no e-mail addresses, no links with
+// slashes, no invisible direction marks. → the cleaned nickname, or null.
+function cleanNickname(value) {
+  if (typeof value !== 'string') return null;
+  const name = value.normalize('NFC').trim().replace(/ +/g, ' ');
+  const length = [...name].length;
+  if (length < NICKNAME_MIN || length > NICKNAME_MAX) return null;
+  if (!/^[\p{L}\p{M}\p{N} ._'-]+$/u.test(name) || !/[\p{L}\p{N}]/u.test(name)) return null;
+  return name;
+}
+
+// Most XP first; equal XP shares a rank (1, 1, 3).
+function rankRows(rows) {
+  const sorted = [...rows].sort((a, b) => b.xp - a.xp || a.nickname.localeCompare(b.nickname));
+  let rank = 0;
+  return sorted.map((row, i) => {
+    if (i === 0 || row.xp !== sorted[i - 1].xp) rank = i + 1;
+    return { ...row, rank };
+  });
+}
+
+function winnersOf(rows) {
+  const scored = rows.filter((r) => r.xp > 0);
+  if (scored.length < 2) return [];
+  const best = Math.max(...scored.map((r) => r.xp));
+  return scored.filter((r) => r.xp === best);
+}
+
+// ── The weekly counter ──────────────────────────────────
+// A failure here must never cost somebody their XP or block a deletion, so it is logged and swallowed.
+async function addWeeklyXP(userId, amount, date = new Date()) {
+  if (!(amount > 0)) return;
+  try {
+    await WeeklyXP.updateOne({ userId, week: weekKey(date) }, { $inc: { xp: amount } }, { upsert: true });
+  } catch (err) {
+    logError('Weekly XP add error:', err);
+  }
+}
+
+// Taken back from the week it was given in (`grantedAt`), never from the current one. No upsert: a
+// week that was never counted stays uncounted.
+async function removeWeeklyXP(userId, amount, grantedAt = new Date()) {
+  if (!(amount > 0)) return;
+  try {
+    await WeeklyXP.updateOne({ userId, week: weekKey(grantedAt) }, { $inc: { xp: -amount } });
+  } catch (err) {
+    logError('Weekly XP remove error:', err);
+  }
+}
+
+// ── Reading the table ───────────────────────────────────
+// Everyone who joined (and had joined before `before`), with their XP of week `key`.
+async function participantsOf(key, before) {
+  const members = await Progression.find({ 'board.joined': true }).select('userId board').lean();
+  const eligible = before ? members.filter((m) => !m.board.joinedAt || m.board.joinedAt < before) : members;
+  if (!eligible.length) return [];
+  const counters = await WeeklyXP.find({ week: key, userId: { $in: eligible.map((m) => m.userId) } }).select('userId xp').lean();
+  const xpOf = new Map(counters.map((c) => [String(c.userId), Math.max(0, c.xp)]));
+  return eligible.map((m) => ({ userId: String(m.userId), nickname: m.board.nickname, xp: xpOf.get(String(m.userId)) || 0 }));
+}
+
+// What GET /progression/leaderboard answers. Someone who did not join sees no table at all.
+async function boardFor(userId, now = new Date()) {
+  const mine = await Progression.findOne({ userId }).select('board').lean();
+  const start = weekStart(now);
+  const week = { start: weekKey(now), endsAt: startOfUserDayOffset(BOARD_TZ, 7, start).toISOString() };
+  if (!mine?.board?.joined) return { joined: false, week };
+
+  const rows = await participantsOf(week.start);
+  const ranked = rankRows(rows);
+  const pub = (r) => ({ rank: r.rank, nickname: r.nickname, xp: r.xp, isMe: r.userId === String(userId) });
+  const top = ranked.filter((r) => r.xp > 0).slice(0, TOP);
+  // my own row is always there, also with 0 XP or far below the top
+  const me = ranked.find((r) => r.userId === String(userId));
+  if (me && !top.includes(me)) top.push(me);
+  return {
+    joined: true,
+    nickname: mine.board.nickname,
+    week,
+    participants: rows.length,
+    entries: top.map(pub),
+  };
+}
+
+// ── Closing finished weeks ──────────────────────────────
+async function awardWinner(userId) {
+  await withUserLock(userId, () => Progression.updateOne(
+    { userId, 'badges.id': { $ne: WINNER_BADGE } },
+    { $push: { badges: { id: WINNER_BADGE, unlockedAt: new Date() } } },
+  ));
+}
+
+let checkedForWeek = null; // this process has already closed everything before that week
+
+// Safe to call on every request. Must not be called while holding a user lock (awarding takes one).
+async function closeFinishedWeeks(now = new Date()) {
+  const current = weekKey(now);
+  if (checkedForWeek === current) return;
+  const past = await WeeklyXP.distinct('week', { week: { $lt: current } });
+  const done = new Set((await BoardWeek.find({ _id: { $in: past } }).select('_id').lean()).map((w) => w._id));
+  for (const key of past.filter((k) => !done.has(k)).sort()) {
+    const winners = winnersOf(await participantsOf(key, weekEndOfKey(key)));
+    for (const winner of winners) await awardWinner(winner.userId);
+    // marked only after the badges are in: a crash in between repeats a harmless step
+    await BoardWeek.updateOne({ _id: key }, { $setOnInsert: { closedAt: new Date() } }, { upsert: true });
+  }
+  checkedForWeek = current;
+}
+
+function resetClosedCache() { checkedForWeek = null; }
+
+module.exports = {
+  BOARD_TZ,
+  TOP,
+  WINNER_BADGE,
+  NICKNAME_MIN,
+  NICKNAME_MAX,
+  weekStart,
+  weekKey,
+  weekEndOfKey,
+  cleanNickname,
+  rankRows,
+  winnersOf,
+  addWeeklyXP,
+  removeWeeklyXP,
+  boardFor,
+  closeFinishedWeeks,
+  resetClosedCache,
+};

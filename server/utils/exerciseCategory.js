@@ -29,6 +29,7 @@ const PATTERN_BY_ENGLISH = {
   'wide push ups': 'push-h',
   'incline push ups': 'push-h',
   'knee push ups': 'push-h',
+  'dips': 'push-v',
   // back
   'barbell row': 'pull-h',
   'cable row': 'pull-h',

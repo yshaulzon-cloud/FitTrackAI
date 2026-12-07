@@ -345,7 +345,7 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
   // One toast timer at a time, so an older message cannot clear a newer one early.
   const toastTimer = useRef(null);
   // The standard confirmation after a meal is saved, whichever path saved it: what was
-  // added, where the day stands against today's target, and anything that was assumed.
+  // added and, if anything was left out or guessed, a second short line (lib/logFeedback.mjs).
   function showLogged(result, ms) {
     const { text, hasNotes } = describeLogResult(result, isHe, fmtE);
     clearTimeout(toastTimer.current);
@@ -353,7 +353,7 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
     setErrorMessage('');
     setWarnMessage(hasNotes ? text : '');
     setMessage(text);
-    toastTimer.current = setTimeout(() => { setMessage(''); setWarnMessage(''); }, ms || (hasNotes ? 9000 : 4500));
+    toastTimer.current = setTimeout(() => { setMessage(''); setWarnMessage(''); }, ms || 5000);
   }
   const [deletingId, setDeletingId] = useState(null);
   const [lastDeletedMeal, setLastDeletedMeal] = useState(null);
@@ -1309,10 +1309,12 @@ ${content}
       {/* Search + quick chips + toasts belong to the log view only. */}
       <div className="quick-add" style={{ display: menuOpen ? 'none' : undefined }}>
         <form onSubmit={handleAddFood}>
+          <p id="food-free-text-hint" className="quick-add__hint">{tr('nutritionTracker.freeTextHint')}</p>
           <div className="quick-add__row">
             <div className="quick-add__search">
               <input
                 type="text"
+                aria-describedby="food-free-text-hint"
                 placeholder={tr('nutritionTracker.searchFood')}
                 value={foodInput}
                 onChange={(e) => { setFoodInput(e.target.value); setPick(null); setNotFound((nf) => (nf && !nf.manual ? null : nf)); }}

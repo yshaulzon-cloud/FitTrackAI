@@ -47,6 +47,14 @@ const progressionSchema = new mongoose.Schema(
     // Recent XP events (keep last 50 for history display)
     xpHistory: [xpEventSchema],
 
+    // Weekly XP table (utils/leaderboard.js). Off until the user joins and picks a nickname; the
+    // nickname is the only thing about them that other participants see.
+    board: {
+      joined: { type: Boolean, default: false },
+      nickname: { type: String, default: '', maxlength: 20 },
+      joinedAt: { type: Date, default: null },
+    },
+
     // Daily tracking flags (reset each day)
     dailyFlags: {
       date: { type: Date, default: null },
@@ -87,5 +95,7 @@ const progressionSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+progressionSchema.index({ 'board.joined': 1 });
 
 module.exports = mongoose.model('Progression', progressionSchema);

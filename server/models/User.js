@@ -38,7 +38,7 @@ const userSchema = new mongoose.Schema(
       },
       bodyFatPercentage: { type: Number, min: 3, max: 60 },
       city: { type: String, trim: true, maxlength: 60 },
-      // The first seven are what onboarding collects today. 'home' and 'gym'
+      // The first eight are what onboarding collects today. 'home' and 'gym'
       // are the pre-2026 coarse values, kept in the enum so existing profiles
       // still validate on save — Mongoose would otherwise reject an untouched
       // legacy doc the moment the user edits their weight. normalizeEquipment()
@@ -46,7 +46,7 @@ const userSchema = new mongoose.Schema(
       equipment: [{
         type: String,
         enum: [
-          'dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'kettlebell', 'none',
+          'dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'dip_bars', 'kettlebell', 'none',
           'home', 'gym',
         ],
       }],

@@ -41,13 +41,26 @@ export function printErrorMessage(err, isHe) {
     : 'Couldn’t prepare the PDF. Please try again.';
 }
 
+// The plugin is handed over INSIDE an object. A Capacitor plugin is a proxy on which every property is a
+// function, `then` included, so returning it from an async function (or awaiting it) makes JavaScript treat
+// it as a promise that never settles — the PDF buttons stayed on "preparing…" for ever.
 let nativePlugin = null;
 async function loadNativePrintPlugin() {
   if (!nativePlugin) {
     const { registerPlugin } = await import('@capacitor/core');
     nativePlugin = registerPlugin('PrintPdf');
   }
-  return nativePlugin;
+  return { plugin: nativePlugin };
+}
+
+// The native side answers as soon as Android's print dialog is up, and gives up by itself after 20 s
+// (PrintPdfPlugin.LOAD_TIMEOUT_MS). Longer than this means the call got lost: free the button and say so.
+const NATIVE_TIMEOUT_MS = 25000;
+
+function withTimeout(promise, ms) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out')), ms); });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 // html: a complete document (<!DOCTYPE html> … </html>). Two optional buttons inside it are wired in the
@@ -56,20 +69,24 @@ async function loadNativePrintPlugin() {
 // so the buttons are wired from this side instead.)
 //
 // Options (all optional, mostly for tests): native — force the platform; win — the window to open
-// from; loadNative — how to get the native plugin.
+// from; loadNative — resolves to { plugin } (never the plugin itself, see above); timeoutMs.
 //
 // IMPORTANT: in the browser path window.open() must run before any `await`, or the pop-up blocker
 // no longer sees it as a response to the tap.
-export async function printHtml(html, { jobName = 'Areto', native, win, loadNative = loadNativePrintPlugin } = {}) {
+export async function printHtml(html, {
+  jobName = 'Areto', native, win, loadNative = loadNativePrintPlugin, timeoutMs = NATIVE_TIMEOUT_MS,
+} = {}) {
   if (!html) throw new PrintError('EMPTY');
   const host = win || (typeof window !== 'undefined' ? window : undefined);
   const onPhone = native !== undefined ? native : isNativeShell(host);
 
   if (onPhone) {
-    let plugin;
-    try {
-      plugin = await loadNative();
+    const send = async () => {
+      const { plugin } = await loadNative();
       await plugin.printHtml({ html, jobName });
+    };
+    try {
+      await withTimeout(send(), timeoutMs);
     } catch (err) {
       throw new PrintError('NATIVE_FAILED', err?.message || String(err));
     }

@@ -294,7 +294,7 @@ router.delete('/:id', auth, async (req, res) => {
     // Revoke XP and recalculate streak — serialized so a concurrent log/delete
     // can't interleave the read-modify-write (audit #6).
     await withUserLock(req.userId, async () => {
-      await revokeXP(req.userId, 'workout', tz);
+      await revokeXP(req.userId, 'workout', tz, workout.date);
       // If today no longer has any qualifying activity, undo today's streak
       // XP too — must run before recalcStreak, which would otherwise already
       // have moved lastActivityDate off today.

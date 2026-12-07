@@ -18,6 +18,10 @@ export const EXERCISE_CUES = {
     he: 'התחילו מתלייה מלאה, משכו את החזה כלפי המוט, הימנעו מנדנוד.',
     en: 'Start from a dead hang, pull your chest toward the bar, avoid swinging.',
   },
+  'מקבילים (Dips)': {
+    he: 'כתפיים למטה ואחורה, ירדו בשליטה עד שהזרוע העליונה מקבילה לרצפה, ודחפו חזרה בלי לנעול בכוח.',
+    en: 'Shoulders down and back, lower with control until your upper arms are parallel to the floor, then press up.',
+  },
   'כפיפת מרפק (Bicep Curl)': {
     he: 'מרפקים צמודים לגוף, הרימו רק את האמה, בלי לנדנד את הכתפיים.',
     en: 'Keep elbows pinned to your sides and curl only the forearm — no shoulder swing.',

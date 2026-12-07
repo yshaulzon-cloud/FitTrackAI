@@ -15,7 +15,8 @@ export const EQUIPMENT_OPTIONS = [
   { value: 'machines',   he: 'מכונות',        en: 'Machines' },
   { value: 'bands',      he: 'גומיות',        en: 'Resistance bands' },
   { value: 'trx',        he: 'TRX',           en: 'TRX' },
-  { value: 'pullup_bar', he: 'מתח ומקבילים',  en: 'Pull-up & dip bars' },
+  { value: 'pullup_bar', he: 'מתח',           en: 'Pull-up bar' },
+  { value: 'dip_bars',   he: 'מקבילים',       en: 'Dip bars' },
   { value: 'kettlebell', he: 'קטלבל',         en: 'Kettlebell' },
   { value: 'none',       he: 'בלי ציוד',      en: 'No equipment' },
 ];
@@ -23,7 +24,7 @@ export const EQUIPMENT_OPTIONS = [
 export const GYM_LABEL = { he: 'חדר כושר', en: 'Gym' };
 
 // Everything a commercial gym has = every real equipment value except 'none'.
-export const GYM_KIT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'kettlebell'];
+export const GYM_KIT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'dip_bars', 'kettlebell'];
 
 // A single chip. "No equipment" and an actual kit are contradictory, so they
 // evict each other (same behaviour the step always had).

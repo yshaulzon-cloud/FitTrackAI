@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useLang } from '../context/LanguageContext';
+import XpMeter from './XpMeter';
+import { rewardView } from '../lib/rewardSummary.mjs';
 import { useUnits } from '../context/UnitsContext';
 import { getExerciseCue } from '../lib/exerciseCues';
 import { getExerciseVideo, getExerciseVideoSlug } from '../lib/exerciseVideos.mjs';
@@ -249,7 +251,6 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   const [dismissed, setDismissed] = useState(() => (Array.isArray(restore?.dismissed) ? restore.dismissed : []));
   const [howOpen, setHowOpen] = useState(false); // "איך זה עובד?" sheet
   const [nextTime, setNextTime] = useState([]); // finish screen "בפעם הבאה" items
-  const [xpAnimated, setXpAnimated] = useState(0);
   // Program state comes from the server (C10); an old server sends none → a normal build week.
   const phase = program?.phase || 'build';
   const flagOpts = { userId };
@@ -258,7 +259,6 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   const perfApplied = useRef(!!restore);
   const wakeLockRef = useRef(null);
   const touchXRef = useRef(null);
-  const xpTimerRef = useRef(null);
 
   const confetti = useMemo(() => Array.from({ length: 18 }, (_, i) => ({
     left: (i * 5.5) % 100,
@@ -307,7 +307,6 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
     };
   }, []);
 
-  useEffect(() => () => clearInterval(xpTimerRef.current), []);
 
   // ── Rest countdown ──
   useEffect(() => {
@@ -636,20 +635,6 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
       } catch { setNextTime([]); }
       navigator.vibrate?.([100, 60, 100, 60, 200]);
       setSummary(result);
-      const xpTarget = result.xp?.xpGained || 0;
-      setXpAnimated(0);
-      clearInterval(xpTimerRef.current);
-      if (xpTarget > 0) {
-        let cur = 0;
-        xpTimerRef.current = setInterval(() => {
-          cur += Math.max(1, Math.round(xpTarget / 20));
-          if (cur >= xpTarget) {
-            cur = xpTarget;
-            clearInterval(xpTimerRef.current);
-          }
-          setXpAnimated(cur);
-        }, 40);
-      }
     } catch (err) {
       const msg = err?.message || '';
       if (msg === 'alreadyTrainedToday') setError(tr('workoutSession.alreadyLoggedAWorkoutToday'));
@@ -672,12 +657,9 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   // ─────────────────────────── Finish screen ───────────────────────────
   if (summary) {
     const vol = summary.totalVolume || 0;
-    const xpGained = summary.xp?.xpGained || 0;
+    const xpView = rewardView(summary.xp);
     const streak = summary.streak?.currentStreak ?? 0;
     const firstName = (userName || '').trim().split(' ')[0] || '';
-    const nextAt = summary.xp?.xpForNextLevel;
-    const totalXP = summary.xp?.totalXP;
-    const toNextLevel = nextAt != null && totalXP != null ? Math.max(0, nextAt - totalXP) : null;
     const prs = summary.prs || [];
     const doneExercises = exs.filter(e => e.sets.some(s => s.done));
     // Progress against the previous workout. Per exercise: its done sets against the same sets last
@@ -741,16 +723,14 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           </div>
         ) : null}
 
-        {xpGained > 0 && (
+        {xpView && (
           <div className="ws-done__xp">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--violet)"
-                 strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" />
-            </svg>
-            <span>
-              +{xpAnimated} XP
-              {toNextLevel != null && ` · ${tr('workoutSession.xpToLevel', { toNextLevel, v1: (summary.xp?.level ?? 1) + 1 })}`}
-            </span>
+            <XpMeter view={xpView} />
+            {xpView.toNext != null && (
+              <div className="ws-done__xp-next">
+                {tr('workoutSession.xpToLevel', { toNextLevel: xpView.toNext, v1: (xpView.level ?? 1) + 1 })}
+              </div>
+            )}
           </div>
         )}
 

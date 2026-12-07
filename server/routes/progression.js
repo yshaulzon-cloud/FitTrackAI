@@ -1,7 +1,11 @@
 const express = require('express');
 const auth = require('../middleware/auth');
 const Workout = require('../models/Workout');
-const { getProgressionStatus } = require('../utils/progression');
+const Progression = require('../models/Progression');
+const { getProgressionStatus, getProgression } = require('../utils/progression');
+const board = require('../utils/leaderboard');
+const { strictBody } = require('../utils/validate');
+const { withUserLock } = require('../utils/userLock');
 const { generateBMIAnalysis } = require('../utils/calculations');
 const { logError } = require('../utils/securityLog');
 
@@ -11,6 +15,10 @@ const router = express.Router();
 router.get('/status', auth, async (req, res) => {
   try {
     const profile = req.user?.profile || {};
+
+    // Every app start passes here, so a finished week of the XP table is closed soon after it ends
+    // (before the status is read, so a new champion badge is already in it). Never fails the request.
+    await board.closeFinishedWeeks().catch((err) => logError('Close week error:', err));
 
     // Count workouts in current cycle (7-day window from first workout of series)
     const allWorkouts = await Workout.find({ userId: req.userId })
@@ -67,6 +75,52 @@ router.get('/status', auth, async (req, res) => {
   } catch (error) {
     logError('Progression status error:', error);
     res.status(500).json({ message: 'Error loading progression' });
+  }
+});
+
+// ── Weekly XP table (opt-in) ────────────────────────────
+// GET    /progression/leaderboard            → { joined, week } and, only for participants, the table
+// PUT    /progression/leaderboard {nickname} → join, or change the nickname
+// DELETE /progression/leaderboard            → leave (the nickname is removed)
+router.get('/leaderboard', auth, async (req, res) => {
+  try {
+    await board.closeFinishedWeeks();
+    res.json(await board.boardFor(req.userId));
+  } catch (error) {
+    logError('Leaderboard error:', error);
+    res.status(500).json({ message: 'שגיאה בטעינת הטבלה', messageEn: 'Error loading the table' });
+  }
+});
+
+router.put('/leaderboard', auth, strictBody(['nickname']), async (req, res) => {
+  const nickname = board.cleanNickname(req.body.nickname);
+  if (!nickname) {
+    const he = 'כינוי: 2 עד 20 תווים, אותיות, מספרים ורווחים';
+    return res.status(400).json({ code: 'INVALID_NICKNAME', message: he, messageHe: he, messageEn: 'Nickname: 2 to 20 characters, letters, numbers and spaces' });
+  }
+  try {
+    await withUserLock(req.userId, async () => {
+      const prog = await getProgression(req.userId);
+      const joinedAt = prog.board?.joined ? prog.board.joinedAt : new Date();
+      await Progression.updateOne({ userId: req.userId }, { $set: { board: { joined: true, nickname, joinedAt } } });
+    });
+    res.json(await board.boardFor(req.userId));
+  } catch (error) {
+    logError('Leaderboard join error:', error);
+    res.status(500).json({ message: 'שגיאה בשמירה', messageEn: 'Could not save' });
+  }
+});
+
+router.delete('/leaderboard', auth, strictBody([]), async (req, res) => {
+  try {
+    await withUserLock(req.userId, () => Progression.updateOne(
+      { userId: req.userId },
+      { $set: { board: { joined: false, nickname: '', joinedAt: null } } },
+    ));
+    res.json(await board.boardFor(req.userId));
+  } catch (error) {
+    logError('Leaderboard leave error:', error);
+    res.status(500).json({ message: 'שגיאה בשמירה', messageEn: 'Could not save' });
   }
 });
 

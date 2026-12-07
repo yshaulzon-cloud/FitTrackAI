@@ -8,6 +8,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const mongoose = require('mongoose');
 const Progression = require('../models/Progression');
+const WeeklyXP = require('../models/WeeklyXP');
+const { weekKey } = require('./leaderboard');
 const { checkNutritionGoals, revokeXP, XP_REWARDS } = require('./progression');
 const { startOfUserDay, startOfUserDayOffset } = require('./dates');
 
@@ -17,9 +19,13 @@ const TARGETS = { calorieTarget: 2000, macros: { protein: 150 } };
 function withProgression(fields, fn) {
   const doc = new Progression({ userId: new mongoose.Types.ObjectId(), ...fields });
   doc.save = async () => doc; // never touch Mongo
+  const weekly = []; // what the weekly XP counter was told: { week, xp }
   const original = Progression.findOne;
+  const originalWeekly = WeeklyXP.updateOne;
   Progression.findOne = async () => doc;
-  return Promise.resolve(fn(doc, doc.userId)).finally(() => { Progression.findOne = original; });
+  WeeklyXP.updateOne = async (filter, update) => { weekly.push({ week: filter.week, xp: update.$inc.xp }); };
+  return Promise.resolve(fn(doc, doc.userId, weekly))
+    .finally(() => { Progression.findOne = original; WeeklyXP.updateOne = originalWeekly; });
 }
 
 const today = () => startOfUserDay(TZ);
@@ -75,5 +81,26 @@ test('L5 (guard): outside 90%–110% of the target nothing is awarded', async ()
     await checkNutritionGoals(userId, { totalCalories: 1700, totalProtein: 0 }, TARGETS, TZ);
     assert.strictEqual(prog.dailyFlags.calorieGoalMet, false);
     assert.strictEqual(prog.calorieStreak, 2);
+  });
+});
+
+test('weekly table: XP given is counted in this week, XP taken back leaves the week it was given in', async () => {
+  await withProgression({}, async (prog, userId, weekly) => {
+    await checkNutritionGoals(userId, { totalCalories: 2000, totalProtein: 160 }, TARGETS, TZ);
+    assert.deepStrictEqual(weekly, [{ week: weekKey(), xp: XP_REWARDS.calorie_goal + XP_REWARDS.protein_goal }]);
+    await revokeXP(userId, 'protein_goal', TZ);
+    assert.deepStrictEqual(weekly[1], { week: weekKey(), xp: -XP_REWARDS.protein_goal });
+    // never granted today → nothing is taken, from the total or from the week
+    await revokeXP(userId, 'protein_goal', TZ);
+    assert.strictEqual(weekly.length, 2);
+  });
+});
+
+test('weekly table: deleting an old workout takes the XP from that old week, not from this one', async () => {
+  const lastMonth = new Date(Date.now() - 30 * 86400000);
+  await withProgression({ totalXP: 500, totalWorkouts: 3 }, async (prog, userId, weekly) => {
+    await revokeXP(userId, 'workout', TZ, lastMonth);
+    assert.deepStrictEqual(weekly, [{ week: weekKey(lastMonth), xp: -XP_REWARDS.workout }]);
+    assert.notStrictEqual(weekly[0].week, weekKey());
   });
 });

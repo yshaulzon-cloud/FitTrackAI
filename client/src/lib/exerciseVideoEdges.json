@@ -49,5 +49,6 @@
  "lat-pulldown": "linear-gradient(to bottom, #ffffff 0.0%, #ffffff 81.1%, #d4d4d7 81.1%, #d4d4d7 81.5%, #d3d3d3 81.5%, #d3d3d3 81.9%, #fefefe 81.9%, #fefefe 100.0%)",
  "supported-split-squat": "linear-gradient(to bottom, #ffffff 0.0%, #ffffff 100.0%)",
  "staggered-deadlift": "linear-gradient(to bottom, #ffffff 0.0%, #ffffff 86.3%, #f2f2f2 86.3%, #f2f2f2 86.7%, #dde0dc 86.7%, #dde0dc 100.0%)",
- "knee-plank": "linear-gradient(to bottom, #ffffff 0.0%, #ffffff 100.0%)"
+ "knee-plank": "linear-gradient(to bottom, #ffffff 0.0%, #ffffff 100.0%)",
+ "dips": "linear-gradient(to bottom, #ffffff 0.0%, #ffffff 100.0%)"
 }

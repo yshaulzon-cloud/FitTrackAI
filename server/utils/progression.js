@@ -3,6 +3,7 @@ const Workout = require('../models/Workout');
 const Nutrition = require('../models/Nutrition');
 const Sleep = require('../models/Sleep');
 const { startOfUserDay, startOfUserDayOffset } = require('./dates');
+const { addWeeklyXP, removeWeeklyXP } = require('./leaderboard');
 
 // ── XP Rewards ──────────────────────────────────────────
 const XP_REWARDS = {
@@ -117,6 +118,9 @@ const BADGES = [
   { id: 'sleep_30', condition: (p) => (p.sleepStreak || 0) >= 30 },
   { id: 'sleep_logs_30', condition: (p) => (p.totalSleepLogs || 0) >= 30 },
   { id: 'sleep_logs_100', condition: (p) => (p.totalSleepLogs || 0) >= 100 },
+
+  // Given only when a week of the XP table is closed (utils/leaderboard.js), never by a rule here
+  { id: 'weekly_champion', condition: () => false },
 ];
 
 // ── Stat Calculations ───────────────────────────────────
@@ -295,6 +299,7 @@ async function awardXP(userId, eventType) {
   }
 
   await prog.save();
+  await addWeeklyXP(userId, xpAmount);
 
   // Return level-up info
   const leveledUp = prog.level > oldLevel;
@@ -313,7 +318,9 @@ async function awardXP(userId, eventType) {
 }
 
 // Revoke XP when an action is undone (workout/meal deleted)
-async function revokeXP(userId, eventType, tz) {
+// `grantedAt`: when the XP being taken back was given (a deleted workout's date), so the weekly table
+// loses it from that week only. Without it, the date of the removed history entry is used.
+async function revokeXP(userId, eventType, tz, grantedAt) {
   const prog = await getProgression(userId);
   const xpAmount = XP_REWARDS[eventType];
   if (!xpAmount) return;
@@ -338,6 +345,7 @@ async function revokeXP(userId, eventType, tz) {
 
   // Remove most recent matching event from history
   const idx = prog.xpHistory.map(e => e.type).lastIndexOf(eventType);
+  const givenAt = grantedAt || prog.xpHistory[idx]?.date;
   if (idx !== -1) {
     prog.xpHistory.splice(idx, 1);
   }
@@ -369,6 +377,7 @@ async function revokeXP(userId, eventType, tz) {
   }
 
   await prog.save();
+  await removeWeeklyXP(userId, xpAmount, givenAt || new Date());
 }
 
 // Update the general activity streak — consecutive calendar days on which
@@ -457,6 +466,7 @@ async function saveAndAwardStreak(prog) {
   }
 
   await prog.save();
+  await addWeeklyXP(prog.userId, (result.streakDayXP || 0) + (result.streakWeekXP || 0));
 
   return {
     currentStreak: prog.currentStreak,
@@ -522,6 +532,7 @@ async function checkNutritionGoals(userId, todayNutrition, targets, tz) {
   }
 
   await prog.save();
+  await addWeeklyXP(userId, results.reduce((sum, r) => sum + r.xpGained, 0));
   return results;
 }
 
@@ -556,6 +567,8 @@ function awardXPInternal(prog, eventType) {
     level: prog.level,
     leveledUp: prog.level > oldLevel,
     newBadges,
+    xpForCurrentLevel: xpForLevel(prog.level),
+    xpForNextLevel: xpForLevel(prog.level + 1),
   };
 }
 
@@ -621,6 +634,7 @@ async function checkSleepGoal(userId, { hours, recommendedMin, recommendedTarget
   }
 
   await prog.save();
+  await addWeeklyXP(userId, results.reduce((sum, r) => sum + r.xpGained, 0));
   return results;
 }
 

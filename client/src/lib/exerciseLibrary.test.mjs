@@ -9,7 +9,7 @@ import { homeExerciseMap, toHomeExercises } from './homeExercises.mjs';
 import { getExerciseVideoSlug } from './exerciseVideos.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const EQUIPMENT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'kettlebell', 'none'];
+const EQUIPMENT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'dip_bars', 'kettlebell', 'none'];
 
 test('ids are unique and every entry is well formed', () => {
   assert.equal(new Set(EXERCISES.map((e) => e.id)).size, EXERCISES.length);
@@ -205,4 +205,34 @@ test('harderVariant at home never offers a machine or barbell exercise; kit must
   assert.equal(harderVariant('משיכת פולי עליון (Lat Pulldown)', { userEquipment: ['machines'] }), null);
   assert.equal(harderVariant('משיכת פולי עליון (Lat Pulldown)', { userEquipment: ['pullup_bar', 'bands'] }).id, 'assisted-pull-ups');
   assert.equal(harderVariant('משיכת פולי עליון (Lat Pulldown)').id, 'assisted-pull-ups');
+});
+
+test('dips: offered as a swap only to whoever owns dip bars, and has a demo clip', () => {
+  const dips = findExercise('מקבילים (Dips)');
+  assert.equal(dips.id, 'dips');
+  assert.equal(dips.video, true);
+  const push = 'שכיבות סמיכה (Push Ups)';
+  const idsFor = (userEquipment, location) => getAlternatives(push, { userEquipment, location, limit: 20 }).map((e) => e.id);
+  assert.ok(idsFor(['dip_bars']).includes('dips'));
+  assert.ok(idsFor(['dip_bars'], 'home').includes('dips')); // dip bars at home are fine
+  assert.ok(!idsFor(['pullup_bar']).includes('dips')); // a pull-up bar is no longer dip bars
+  assert.equal(equipmentOk(dips, ['none']), false);
+  // the harder version of push ups stays the chest push-up variant
+  assert.equal(harderVariant(push, { userEquipment: ['dip_bars'] }).id, 'decline-push-ups');
+});
+
+test('dips: in the six alternatives of a chest exercise even with a full kit, and only then', () => {
+  const bench = 'לחיצת חזה שטוח (Bench Press)';
+  const kit = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'dip_bars', 'kettlebell'];
+  const full = getAlternatives(bench, { userEquipment: kit });
+  assert.equal(full.length, 6);
+  assert.equal(full[5].id, 'dips');
+  assert.ok(getAlternatives(bench, { userEquipment: ['dumbbells', 'dip_bars'], location: 'home' }).some((e) => e.id === 'dips'));
+  // without dip bars the list is the same five others, and an unanswered equipment question forces nothing
+  const without = getAlternatives(bench, { userEquipment: kit.filter((k) => k !== 'dip_bars') });
+  assert.deepEqual(without.slice(0, 5).map((e) => e.id), full.slice(0, 5).map((e) => e.id));
+  assert.ok(!without.some((e) => e.id === 'dips'));
+  assert.ok(!getAlternatives(bench).some((e) => e.id === 'dips'));
+  // already in today's workout: not offered again
+  assert.ok(!getAlternatives(bench, { userEquipment: kit, inSession: ['מקבילים (Dips)'] }).some((e) => e.id === 'dips'));
 });

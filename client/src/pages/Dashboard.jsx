@@ -18,8 +18,8 @@ import Progress from '../components/Progress';
 import BMICard from '../components/BMICard';
 import AdminPanel from '../components/AdminPanel';
 import ProgressionPanel from '../components/ProgressionPanel';
-import XPToast from '../components/XPToast';
-import StreakToast from '../components/StreakToast';
+import RewardCard from '../components/RewardCard';
+import Leaderboard, { LeaderboardSettings } from '../components/Leaderboard';
 import SleepTracker from '../components/SleepTracker';
 import SettingsSearch from '../components/SettingsSearch';
 import { streakChip, streakHeadline } from '../lib/plural.mjs';
@@ -127,11 +127,11 @@ export default function Dashboard() {
   // Training day / rest day for today (server-computed, see server/utils/dayType.js)
   const [dayType, setDayType] = useState(null);
   const [dailyStreak, setDailyStreak] = useState(() => readCachedStreak());
-  // Journey sub-tab (prototype): 'prog' | 'badges' | 'goals'
+  // Journey sub-tab (prototype): 'prog' | 'badges' | 'board' | 'goals'
   const [journeyView, setJourneyView] = useState('prog');
   const [loading, setLoading] = useState(true);
-  const [xpToast, setXpToast] = useState(null);
-  const [streakToast, setStreakToast] = useState(null);
+  // XP just earned and a streak that just grew share one card: { events: [], streak: number|null }
+  const [reward, setReward] = useState(null);
   // Tracks the last streak value we've seen so we can detect the exact
   // moment it advances (and celebrate) without firing on the initial load.
   const prevStreakRef = useRef(null);
@@ -139,12 +139,12 @@ export default function Dashboard() {
   const isAdmin = profileData?.isAdmin || false;
 
   // "Rate Areto on Google Play" after 15 minutes of use (Android app only; rules in lib/ratePrompt.mjs).
-  // Calm = the data has loaded, no celebration toast is up, and no sheet, dialog, live workout or Settings
+  // Calm = the data has loaded, no reward card is up, and no sheet, dialog, live workout or Settings
   // sub-screen is open: each of those registers a back-button layer, so the only layer left is this
   // component's own tab handler above (1). If another always-on layer is ever added, raise that number,
   // otherwise the ask would never find a calm moment (it fails safe: it just never shows).
   const rate = useRatePrompt({
-    isCalm: () => !loading && !xpToast && !streakToast && backRegistry.size <= 1,
+    isCalm: () => !loading && !reward && backRegistry.size <= 1,
   });
 
   // Keeps local reminders in step with what's already been done today (meals
@@ -226,15 +226,15 @@ export default function Dashboard() {
 
   // Sync the topbar flame with the server streak. When the streak grows
   // (i.e. the user just did the first activity of a new day and kept the
-  // run alive), surface a short celebratory toast. The very first sync
-  // after opening the app only seeds the baseline — it never celebrates.
+  // run alive), say so on the reward card. The very first sync after opening
+  // the app only seeds the baseline — it never says anything.
   function reconcileStreak(serverStreak) {
     if (typeof serverStreak !== 'number') return;
     const prev = prevStreakRef.current;
     setDailyStreak(serverStreak);
     writeCachedStreak(serverStreak);
     if (prev !== null && serverStreak > prev) {
-      setStreakToast(serverStreak);
+      setReward((cur) => ({ events: cur?.events || [], streak: serverStreak }));
     }
     prevStreakRef.current = serverStreak;
   }
@@ -258,7 +258,8 @@ export default function Dashboard() {
     const events = Array.isArray(xpEvents) ? xpEvents : [xpEvents];
     const meaningful = events.filter(e => e && e.xpGained);
     if (meaningful.length > 0) {
-      setXpToast(meaningful);
+      // added to what is already on the card: a sleep log can bring two events one after the other
+      setReward((cur) => ({ events: [...(cur?.events || []), ...meaningful], streak: cur?.streak ?? null }));
     }
   }
 
@@ -279,8 +280,7 @@ export default function Dashboard() {
 
   return (
     <div className="app-layout">
-      {xpToast && <XPToast xpEvents={xpToast} onDone={() => setXpToast(null)} />}
-      {streakToast && <StreakToast streak={streakToast} onDone={() => setStreakToast(null)} />}
+      {reward && <RewardCard events={reward.events} streak={reward.streak} onDone={() => setReward(null)} />}
       {rate.open && <RatePromptSheet onAnswer={rate.answer} />}
       <aside className="sidebar">
         <div className="sidebar-logo">
@@ -383,18 +383,19 @@ export default function Dashboard() {
             <h1 style={{ fontSize: 24, fontWeight: 700, margin: 0, color: 'var(--text-1)' }}>
               {tr('t.progressionTitle')}
             </h1>
-            {/* Sub-tabs (prototype): progress / badges / goals */}
-            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+            {/* Sub-tabs (prototype): progress / badges / weekly leaders / goals */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 14 }}>
               {[
                 { id: 'prog', label: tr('t.tabProgress') },
                 { id: 'badges', label: tr('dashboard.badges') },
+                { id: 'board', label: tr('leaderboard.tab') },
                 { id: 'goals', label: tr('t.tabGoals') },
               ].map((s) => {
                 const on = journeyView === s.id;
                 return (
                   <button key={s.id} type="button" onClick={() => setJourneyView(s.id)}
                     style={{
-                      fontSize: 13, fontWeight: 600, borderRadius: 999, padding: '7px 16px', cursor: 'pointer',
+                      fontSize: 13, fontWeight: 600, borderRadius: 999, padding: '7px 13px', cursor: 'pointer',
                       fontFamily: 'inherit', border: '1px solid var(--border-subtle)',
                       color: on ? '#04241B' : '#93A0B4', background: on ? '#2FE3C2' : 'var(--surface)',
                     }}>
@@ -404,7 +405,10 @@ export default function Dashboard() {
               })}
             </div>
 
-            {journeyView !== 'goals' && <ProgressionPanel api={api} view={journeyView} />}
+            {(journeyView === 'prog' || journeyView === 'badges') && <ProgressionPanel api={api} view={journeyView} />}
+            {journeyView === 'board' && (
+              <Leaderboard api={api} onManage={() => { setSettingsFocus('privacy'); setActiveTab('settings'); }} />
+            )}
             {journeyView === 'goals' && (
               <>
                 <BMICard
@@ -1034,7 +1038,10 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   const isHe = lang === 'he';
 
   // ── Navigation ───────────────────────────────────────────
-  const [screen, setScreen] = useState(() => (focus === 'workoutsPerWeek' || focus === 'body' ? 'body' : 'home'));
+  const [screen, setScreen] = useState(() => {
+    if (focus === 'privacy') return 'privacy'; // from Journey → Leaders: nickname / leave
+    return focus === 'workoutsPerWeek' || focus === 'body' ? 'body' : 'home';
+  });
   // Each Settings sub-screen opens at its top (the page scroll would otherwise carry over from
   // the previous sub-screen). Declared before the "goal reached" effect below on purpose: that
   // one scrolls a field into view afterwards and must win.
@@ -1044,7 +1051,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   const goalFieldRef = useRef(null);
   const [flashGoal, setFlashGoal] = useState(false);
   useEffect(() => {
-    if (focus === 'body') { if (onFocusDone) onFocusDone(); return; }
+    if (focus === 'body' || focus === 'privacy') { if (onFocusDone) onFocusDone(); return; }
     if (focus !== 'workoutsPerWeek') return;
     setFlashGoal(true);
     if (onFocusDone) onFocusDone();
@@ -1146,18 +1153,29 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   //   'json' — the complete machine-readable file (share sheet / download / clipboard, by device), for
   //            moving the data to another service.
   const [exporting, setExporting] = useState(null); // null | 'pdf' | 'json'
+  const [readyReport, setReadyReport] = useState(null); // { html, jobName } when the browser blocked the new tab
 
   // The data is fetched BEFORE the report tab is opened on purpose: the session re-check dialog
   // (REAUTH_REQUIRED) and the 429 message show in this window, which a freshly opened tab would hide.
-  // In the browser the tab opens right after the answer, still from the tap, which Chrome allows; a
-  // browser that does not gets the "allow pop-ups" message, and the JSON button still works.
+  // A browser only lets a tab open within a few seconds of the tap, so when the server is slow (it wakes
+  // up from sleep) the tab is blocked: the finished report is then offered behind a second button.
   async function handleExportReport() {
     if (exporting) return;
     setExporting('pdf');
+    setReadyReport(null);
     try {
       const data = await api('/user/export');
       // (the report's own texts follow the language in 2ו; its dates already follow the variant)
-      await printHtml(buildExportReport(data, isHe, { locale: intlLocale, units: u.units, lang }), { jobName: exportReportJobName(new Date(), isHe) });
+      const page = {
+        html: buildExportReport(data, isHe, { locale: intlLocale, units: u.units, lang }),
+        jobName: exportReportJobName(new Date(), isHe),
+      };
+      try {
+        await printHtml(page.html, { jobName: page.jobName });
+      } catch (err) {
+        if (err?.code !== 'POPUP_BLOCKED') throw err;
+        setReadyReport(page);
+      }
     } catch (err) {
       flashToast(err instanceof PrintError
         ? printErrorMessage(err, isHe)
@@ -1165,6 +1183,13 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     } finally {
       setExporting(null);
     }
+  }
+
+  // Straight from the tap, with nothing awaited first, so the browser allows the tab this time.
+  function openReadyReport() {
+    printHtml(readyReport.html, { jobName: readyReport.jobName })
+      .then(() => setReadyReport(null))
+      .catch((err) => flashToast(printErrorMessage(err, isHe), 6000));
   }
 
   async function handleExportData() {
@@ -1411,6 +1436,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     { screen: 'security', label: tr('t.password') },
     { screen: 'privacy',  label: tr('dashboard.deleteAccount') },
     { screen: 'privacy',  label: tr('dashboard.foodDataSources') },
+    { screen: 'privacy',  label: tr('leaderboard.title') },
   ];
 
   const goalLabels = {
@@ -1961,6 +1987,8 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             <button className="st2-link-btn" onClick={openTerms}>{tr('dashboard.termsOfService')}</button>
           </div>
 
+          <LeaderboardSettings api={api} />
+
           {/* The one place the food databases are credited (lib/foodAttribution.mjs, docs/food-sources.md §8–9).
               Collapsed by default to keep the screen short; opening it shows the full credit text and every
               licence link, so nothing the licences require is dropped. */}
@@ -2001,9 +2029,13 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                 </div>
               </div>
               <div className="st2-danger-actions">
-                <button className="st2-danger-btn" onClick={handleExportReport} disabled={!!exporting}>
-                  {exporting === 'pdf' ? (tr('dashboard.preparing')) : (tr('dashboard.readableReportPdf'))}
-                </button>
+                {readyReport ? (
+                  <button className="st2-danger-btn" onClick={openReadyReport}>{tr('dashboard.openReport')}</button>
+                ) : (
+                  <button className="st2-danger-btn" onClick={handleExportReport} disabled={!!exporting}>
+                    {exporting === 'pdf' ? (tr('dashboard.preparing')) : (tr('dashboard.readableReportPdf'))}
+                  </button>
+                )}
                 <button className="st2-danger-btn" onClick={handleExportData} disabled={!!exporting}>
                   {exporting === 'json' ? (tr('dashboard.exporting')) : (tr('dashboard.jsonFile'))}
                 </button>
