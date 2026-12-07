@@ -23,7 +23,8 @@
           "Profile: name, age, gender, height, weight, body-fat % (optional), city (optional), time zone, experience level.",
           "Goals: training goal and weekly workout count.",
           "Activity logs: meals you record, workouts, sleep entries, body measurements, and dated weigh-ins (saved when you update your weight to a new value).",
-          "Basic usage metadata: sign-in timestamps and in-app actions."
+          "Basic usage metadata: sign-in timestamps and in-app actions.",
+          "XP points per week and, for those who join the weekly leaderboard, a nickname, hidden rows and reports (section 9)."
         ]
       },
       {
@@ -89,13 +90,26 @@
         ]
       },
       {
-        "h": "9. Changes to this policy",
+        "h": "9. Weekly leaderboard",
+        "p": [
+          "Taking part is optional, and only after you accept the rules and pick a nickname."
+        ],
+        "list": [
+          "Other participants see only your nickname, your XP for the week and your rank. They do not see your name, email address or any other data.",
+          "Weekly XP is kept for every account for up to 90 days, and is shown to others only if you joined.",
+          "For participants we also keep the nickname, when the rules were accepted, the rows you hid and any nickname removed after reports.",
+          "A report on a nickname is kept together with that nickname for up to 180 days.",
+          "You can leave at any time and your nickname is removed from the table. Deleting your account also deletes your leaderboard data."
+        ]
+      },
+      {
+        "h": "10. Changes to this policy",
         "p": [
           "We will update this document if anything material changes. The \"last updated\" date is shown at the top."
         ]
       },
       {
-        "h": "10. Contact",
+        "h": "11. Contact",
         "p": [
           "Privacy questions? Email us at bodysync11@gmail.com."
         ]
@@ -104,7 +118,7 @@
   },
   "terms": {
     "title": "Terms of Service",
-    "updated": "Last updated: May 2026",
+    "updated": "Last updated: December 2026",
     "tldr": [
       "Areto is a fitness tool, not medical advice",
       "Consult a professional before material changes to training or diet",
@@ -144,7 +158,8 @@
           "Attempt to bypass, attack, or breach our servers.",
           "Create fake accounts in bulk.",
           "Harvest data from other users.",
-          "Run commercial scraping against the content."
+          "Run commercial scraping against the content.",
+          "Choose a nickname that is offensive, threatening, sexual, racist, misleading or impersonates a person or organisation, or that contains personal details or advertising."
         ]
       },
       {
@@ -172,7 +187,18 @@
         ]
       },
       {
-        "h": "10. Governing law",
+        "h": "10. Leaderboard and nicknames",
+        "p": [
+          "Joining the leaderboard requires accepting its rules. A nickname is content you create, and other participants see it."
+        ],
+        "list": [
+          "You can report or hide a nickname using the three dots next to its row.",
+          "A nickname that breaks the rules is removed. A nickname reported by three participants is removed automatically and cannot be chosen again.",
+          "We may remove a nickname and close an account that breaks the rules. You can also contact us at bodysync11@gmail.com."
+        ]
+      },
+      {
+        "h": "11. Governing law",
         "p": [
           "These terms are governed by the laws of the State of Israel. Exclusive jurisdiction lies with the competent courts of Tel Aviv."
         ]
@@ -219,7 +245,8 @@
           "All nutrition and meal logs.",
           "All workouts and their history.",
           "Sleep entries and body measurements.",
-          "Progression data, XP points, and achievements."
+          "Progression data, XP points, and achievements.",
+          "Your leaderboard nickname, weekly XP and reports on nicknames."
         ]
       },
       {

@@ -21,9 +21,9 @@ const SCRIPT = {
 const shape = (doc) => doc.sections.map((s) => [(s.p || []).length, (s.steps || []).length, (s.list || []).length].join('/'));
 const texts = (doc) => [doc.title, doc.updated, ...(doc.tldr || []), ...(doc.intro ? [doc.intro] : []), ...doc.sections.flatMap((s) => [s.h, ...(s.p || []), ...(s.steps || []), ...(s.list || [])])];
 
-test('the English source: 10 + 10 sections and a 5-section deletion page', () => {
-  assert.equal(en.privacy.sections.length, 10);
-  assert.equal(en.terms.sections.length, 10);
+test('the English source: 11 + 11 sections and a 5-section deletion page', () => {
+  assert.equal(en.privacy.sections.length, 11);
+  assert.equal(en.terms.sections.length, 11);
   assert.equal(en.deleteAccount.sections.length, 5);
 });
 

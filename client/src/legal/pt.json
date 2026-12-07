@@ -24,7 +24,8 @@
         "Perfil: nome, idade, gênero, altura, peso, percentual de gordura corporal (opcional), cidade (opcional), fuso horário, nível de experiência.",
         "Metas: objetivo de treino e número de treinos por semana.",
         "Registros de atividade: refeições que você registra, treinos, registros de sono, medidas corporais e pesagens com data (salvas quando você atualiza seu peso para um novo valor).",
-        "Metadados básicos de uso: datas de login e ações dentro do app."
+        "Metadados básicos de uso: datas de login e ações dentro do app.",
+        "Pontos de experiência (XP) por semana e, para quem entra no ranking semanal, o apelido, as linhas ocultadas e as denúncias (seção 9)."
       ] },
       { "h": "2. Como usamos esses dados", "p": ["Seus dados são usados somente para:"], "list": [
         "Calcular metas de calorias, macros e previsões de peso personalizadas para você.",
@@ -52,13 +53,20 @@
       ] },
       { "h": "7. Cookies e armazenamento local", "p": ["Usamos o localStorage do navegador para guardar seu token de autenticação e suas preferências (idioma, tema, notificações). Não usamos cookies de rastreamento."] },
       { "h": "8. Idade mínima", "p": ["O serviço é destinado a pessoas com 13 anos ou mais. Não coletamos intencionalmente dados de menores de 13 anos."] },
-      { "h": "9. Alterações nesta política", "p": ["Atualizaremos este documento se algo importante mudar. A data de «última atualização» aparece no início."] },
-      { "h": "10. Contato", "p": ["Dúvidas sobre privacidade? Escreva para bodysync11@gmail.com."] }
+      { "h": "9. Ranking semanal", "p": ["A participação é opcional e só começa depois que você aceita as regras e escolhe um apelido."], "list": [
+        "Os outros participantes veem apenas o seu apelido, o seu XP da semana e a sua posição. Eles não veem seu nome, seu e-mail nem nenhum outro dado.",
+        "O XP semanal é guardado em todas as contas por até 90 dias e só é mostrado a outras pessoas se você tiver entrado no ranking.",
+        "De quem participa guardamos também o apelido, o momento em que as regras foram aceitas, as linhas que você ocultou e os apelidos removidos após denúncias.",
+        "Uma denúncia sobre um apelido é guardada junto com esse apelido por até 180 dias.",
+        "Você pode sair a qualquer momento, e seu apelido é removido do ranking. Excluir a conta também exclui os seus dados do ranking."
+      ] },
+      { "h": "10. Alterações nesta política", "p": ["Atualizaremos este documento se algo importante mudar. A data de «última atualização» aparece no início."] },
+      { "h": "11. Contato", "p": ["Dúvidas sobre privacidade? Escreva para bodysync11@gmail.com."] }
     ]
   },
   "terms": {
     "title": "Termos de Serviço",
-    "updated": "Última atualização: maio de 2026",
+    "updated": "Última atualização: dezembro de 2026",
     "tldr": [
       "O Areto é uma ferramenta de fitness, não um aconselhamento médico",
       "Consulte um profissional antes de fazer mudanças importantes no treino ou na dieta",
@@ -73,13 +81,19 @@
         "Tentar contornar, atacar ou invadir nossos servidores.",
         "Criar contas falsas em massa.",
         "Coletar dados de outros usuários.",
-        "Fazer scraping comercial do conteúdo."
+        "Fazer scraping comercial do conteúdo.",
+        "Escolher um apelido ofensivo, ameaçador, sexual, racista ou enganoso, que se passe por uma pessoa ou organização, ou que contenha dados pessoais ou publicidade."
       ] },
       { "h": "6. Estimativas nutricionais", "p": ["Os valores nutricionais das refeições são calculados com base em um banco de dados de alimentos local. São estimativas, não medições exatas: considere-os aproximações, não medições de laboratório."] },
       { "h": "7. Alterações e encerramento", "p": ["Podemos atualizar ou modificar os recursos a qualquer momento. Se encerrarmos o serviço, avisaremos você e permitiremos que baixe seus dados."] },
       { "h": "8. Limitação de responsabilidade", "p": ["O Areto, seus fundadores e colaboradores não são responsáveis por nenhum dano direto ou indireto decorrente do uso do serviço, inclusive mudanças na sua condição física ou de saúde baseadas nas recomendações do app."] },
       { "h": "9. Rescisão", "p": ["Você pode excluir sua conta a qualquer momento em Configurações. Podemos suspender contas que violem estes termos."] },
-      { "h": "10. Lei aplicável", "p": ["Estes termos são regidos pelas leis do Estado de Israel. Os tribunais competentes de Tel Aviv têm jurisdição exclusiva."] }
+      { "h": "10. Ranking e apelidos", "p": ["Para entrar no ranking é preciso aceitar as regras dele. O apelido é um conteúdo criado por você e visto pelos outros participantes."], "list": [
+        "Você pode denunciar ou ocultar um apelido pelos três pontos ao lado da linha.",
+        "Um apelido que viole as regras é removido. Um apelido denunciado por três participantes é removido automaticamente e não pode ser escolhido de novo.",
+        "Podemos remover um apelido e encerrar uma conta que viole as regras. Você também pode nos escrever em bodysync11@gmail.com."
+      ] },
+      { "h": "11. Lei aplicável", "p": ["Estes termos são regidos pelas leis do Estado de Israel. Os tribunais competentes de Tel Aviv têm jurisdição exclusiva."] }
     ]
   },
   "deleteAccount": {
@@ -101,7 +115,8 @@
         "Todos os registros de nutrição e refeições.",
         "Todos os treinos e seu histórico.",
         "Registros de sono e medidas corporais.",
-        "Dados de progressão, pontos de experiência (XP) e conquistas."
+        "Dados de progressão, pontos de experiência (XP) e conquistas.",
+        "Seu apelido no ranking, o XP semanal e as denúncias sobre apelidos."
       ] },
       { "h": "Prazo de retenção", "p": [
         "A exclusão pelo app é imediata: nenhuma cópia dos seus dados é mantida depois. Os pedidos por e-mail são tratados em até 30 dias. A ação é irreversível.",

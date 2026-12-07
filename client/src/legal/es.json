@@ -24,7 +24,8 @@
         "Perfil: nombre, edad, género, estatura, peso, % de grasa corporal (opcional), ciudad (opcional), zona horaria, nivel de experiencia.",
         "Objetivos: objetivo de entrenamiento y número de entrenamientos por semana.",
         "Registros de actividad: comidas que registras, entrenamientos, registros de sueño, medidas corporales y pesajes con fecha (se guardan cuando actualizas tu peso a un valor nuevo).",
-        "Metadatos básicos de uso: fechas de inicio de sesión y acciones dentro de la app."
+        "Metadatos básicos de uso: fechas de inicio de sesión y acciones dentro de la app.",
+        "Puntos de experiencia (XP) por semana y, para quienes se unen a la clasificación semanal, el apodo, las filas ocultadas y las denuncias (sección 9)."
       ] },
       { "h": "2. Cómo los usamos", "p": ["Tus datos se usan solo para:"], "list": [
         "Calcular objetivos de calorías, macros y previsiones de peso personalizados para ti.",
@@ -52,13 +53,20 @@
       ] },
       { "h": "7. Cookies y almacenamiento local", "p": ["Usamos el localStorage del navegador para guardar tu token de autenticación y tus preferencias (idioma, tema, notificaciones). No usamos cookies de seguimiento."] },
       { "h": "8. Edad mínima", "p": ["El servicio está dirigido a personas de 13 años o más. No recopilamos a sabiendas datos de menores de 13 años."] },
-      { "h": "9. Cambios en esta política", "p": ["Actualizaremos este documento si cambia algo importante. La fecha de «última actualización» aparece al principio."] },
-      { "h": "10. Contacto", "p": ["¿Preguntas sobre privacidad? Escríbenos a bodysync11@gmail.com."] }
+      { "h": "9. Clasificación semanal", "p": ["Participar es opcional y solo ocurre después de aceptar las reglas y elegir un apodo."], "list": [
+        "Los demás participantes solo ven tu apodo, tus XP de la semana y tu puesto. No ven tu nombre, tu correo electrónico ni ningún otro dato.",
+        "Los XP semanales se conservan en todas las cuentas hasta 90 días y solo se muestran a otras personas si te has unido.",
+        "De quienes participan guardamos además el apodo, el momento en que se aceptaron las reglas, las filas que ocultaste y los apodos retirados tras denuncias.",
+        "Una denuncia sobre un apodo se conserva junto con ese apodo hasta 180 días.",
+        "Puedes salir en cualquier momento y tu apodo se retira de la clasificación. Al eliminar tu cuenta se eliminan también tus datos de la clasificación."
+      ] },
+      { "h": "10. Cambios en esta política", "p": ["Actualizaremos este documento si cambia algo importante. La fecha de «última actualización» aparece al principio."] },
+      { "h": "11. Contacto", "p": ["¿Preguntas sobre privacidad? Escríbenos a bodysync11@gmail.com."] }
     ]
   },
   "terms": {
     "title": "Términos de servicio",
-    "updated": "Última actualización: mayo de 2026",
+    "updated": "Última actualización: diciembre de 2026",
     "tldr": [
       "Areto es una herramienta de fitness, no asesoramiento médico",
       "Consulta a un profesional antes de hacer cambios importantes en tu entrenamiento o dieta",
@@ -73,13 +81,19 @@
         "Intentar eludir, atacar o vulnerar nuestros servidores.",
         "Crear cuentas falsas de forma masiva.",
         "Recopilar datos de otros usuarios.",
-        "Hacer scraping comercial del contenido."
+        "Hacer scraping comercial del contenido.",
+        "Elegir un apodo ofensivo, amenazante, sexual, racista o engañoso, que suplante a una persona u organización, o que contenga datos personales o publicidad."
       ] },
       { "h": "6. Estimaciones nutricionales", "p": ["Los valores nutricionales de las comidas se calculan con una base de datos de alimentos local. Son estimaciones, no mediciones exactas: tómalas como aproximaciones, no como mediciones de laboratorio."] },
       { "h": "7. Cambios e interrupción del servicio", "p": ["Podemos actualizar o modificar las funciones en cualquier momento. Si dejamos de ofrecer el servicio, te avisaremos y te permitiremos descargar tus datos."] },
       { "h": "8. Limitación de responsabilidad", "p": ["Areto, sus fundadores y colaboradores no son responsables de ningún daño directo o indirecto derivado del uso del servicio, incluidos los cambios en tu estado físico o de salud basados en las recomendaciones de la app."] },
       { "h": "9. Terminación", "p": ["Puedes eliminar tu cuenta en cualquier momento desde Ajustes. Podemos suspender las cuentas que infrinjan estos términos."] },
-      { "h": "10. Ley aplicable", "p": ["Estos términos se rigen por las leyes del Estado de Israel. Los tribunales competentes de Tel Aviv tienen jurisdicción exclusiva."] }
+      { "h": "10. Clasificación y apodos", "p": ["Para unirte a la clasificación debes aceptar sus reglas. El apodo es contenido que tú creas y que los demás participantes ven."], "list": [
+        "Puedes denunciar u ocultar un apodo con los tres puntos que hay junto a su fila.",
+        "Un apodo que incumpla las reglas se retira. Un apodo denunciado por tres participantes se retira automáticamente y no se puede volver a elegir.",
+        "Podemos retirar un apodo y cerrar una cuenta que incumpla las reglas. También puedes escribirnos a bodysync11@gmail.com."
+      ] },
+      { "h": "11. Ley aplicable", "p": ["Estos términos se rigen por las leyes del Estado de Israel. Los tribunales competentes de Tel Aviv tienen jurisdicción exclusiva."] }
     ]
   },
   "deleteAccount": {
@@ -101,7 +115,8 @@
         "Todos los registros de nutrición y comidas.",
         "Todos los entrenamientos y su historial.",
         "Registros de sueño y medidas corporales.",
-        "Datos de progresión, puntos de experiencia (XP) y logros."
+        "Datos de progresión, puntos de experiencia (XP) y logros.",
+        "Tu apodo de la clasificación, los XP semanales y las denuncias sobre apodos."
       ] },
       { "h": "Periodo de conservación", "p": [
         "La eliminación desde la app es inmediata: después no se conserva ninguna copia de tus datos. Las solicitudes por correo se tramitan en un plazo de 30 días. La acción es irreversible.",

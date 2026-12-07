@@ -24,7 +24,8 @@
         "Profil : prénom, âge, sexe, taille, poids, pourcentage de masse grasse (facultatif), ville (facultatif), fuseau horaire, niveau d’expérience.",
         "Objectifs : objectif d’entraînement et nombre d’entraînements par semaine.",
         "Journaux d’activité : repas que vous enregistrez, entraînements, données de sommeil, mensurations et pesées datées (enregistrées lorsque vous mettez votre poids à jour avec une nouvelle valeur).",
-        "Métadonnées d’utilisation de base : dates de connexion et actions effectuées dans l’application."
+        "Métadonnées d’utilisation de base : dates de connexion et actions effectuées dans l’application.",
+        "Les points d’expérience (XP) par semaine et, pour les personnes qui rejoignent le classement hebdomadaire, le pseudo, les lignes masquées et les signalements (section 9)."
       ] },
       { "h": "2. Comment nous les utilisons", "p": ["Vos données servent uniquement à :"], "list": [
         "Calculer des objectifs de calories, de macronutriments et des prévisions de poids personnalisés.",
@@ -52,13 +53,20 @@
       ] },
       { "h": "7. Cookies et stockage local", "p": ["Nous utilisons le localStorage du navigateur pour conserver votre jeton d’authentification et vos préférences (langue, thème, notifications). Aucun cookie de suivi."] },
       { "h": "8. Âge minimum", "p": ["Le service est destiné aux personnes de 13 ans et plus. Nous ne collectons pas sciemment de données auprès de personnes de moins de 13 ans."] },
-      { "h": "9. Modifications de cette politique", "p": ["Nous mettrons ce document à jour en cas de changement important. La date de « dernière mise à jour » figure en haut du document."] },
-      { "h": "10. Contact", "p": ["Une question sur la confidentialité ? Écrivez-nous à bodysync11@gmail.com."] }
+      { "h": "9. Classement hebdomadaire", "p": ["La participation est facultative et ne commence qu’après avoir accepté les règles et choisi un pseudo."], "list": [
+        "Les autres participants ne voient que votre pseudo, vos XP de la semaine et votre rang. Ils ne voient ni votre nom, ni votre adresse e-mail, ni aucune autre donnée.",
+        "Les XP hebdomadaires sont conservés pour chaque compte pendant 90 jours au maximum et ne sont montrés aux autres que si vous avez rejoint le classement.",
+        "Pour les participants, nous conservons aussi le pseudo, le moment où les règles ont été acceptées, les lignes que vous avez masquées et les pseudos retirés après signalement.",
+        "Un signalement visant un pseudo est conservé avec ce pseudo pendant 180 jours au maximum.",
+        "Vous pouvez quitter le classement à tout moment et votre pseudo en est retiré. La suppression de votre compte supprime aussi vos données de classement."
+      ] },
+      { "h": "10. Modifications de cette politique", "p": ["Nous mettrons ce document à jour en cas de changement important. La date de « dernière mise à jour » figure en haut du document."] },
+      { "h": "11. Contact", "p": ["Une question sur la confidentialité ? Écrivez-nous à bodysync11@gmail.com."] }
     ]
   },
   "terms": {
     "title": "Conditions d’utilisation",
-    "updated": "Dernière mise à jour : mai 2026",
+    "updated": "Dernière mise à jour : décembre 2026",
     "tldr": [
       "Areto est un outil de remise en forme, pas un avis médical",
       "Consultez un professionnel avant tout changement important de votre entraînement ou de votre alimentation",
@@ -73,13 +81,19 @@
         "Tenter de contourner, d’attaquer ou de pirater nos serveurs.",
         "Créer de faux comptes en masse.",
         "Collecter les données d’autres utilisateurs.",
-        "Faire du scraping commercial du contenu."
+        "Faire du scraping commercial du contenu.",
+        "Choisir un pseudo injurieux, menaçant, sexuel, raciste ou trompeur, qui usurpe l’identité d’une personne ou d’une organisation, ou qui contient des données personnelles ou de la publicité."
       ] },
       { "h": "6. Estimations nutritionnelles", "p": ["Les valeurs nutritionnelles des repas sont calculées à partir d’une base de données alimentaire locale. Ce sont des estimations et non des mesures exactes : considérez-les comme des approximations, pas comme des mesures de laboratoire."] },
       { "h": "7. Modifications et arrêt du service", "p": ["Nous pouvons mettre à jour ou modifier les fonctionnalités à tout moment. Si nous arrêtons le service, nous vous en informerons et vous permettrons de télécharger vos données."] },
       { "h": "8. Limitation de responsabilité", "p": ["Areto, ses fondateurs et ses contributeurs ne sont pas responsables des dommages directs ou indirects résultant de votre utilisation du service, y compris des changements de votre condition physique ou de votre santé fondés sur les recommandations de l’application."] },
       { "h": "9. Résiliation", "p": ["Vous pouvez supprimer votre compte à tout moment depuis les Paramètres. Nous pouvons suspendre les comptes qui enfreignent ces conditions."] },
-      { "h": "10. Droit applicable", "p": ["Ces conditions sont régies par le droit de l’État d’Israël. Les tribunaux compétents de Tel-Aviv ont compétence exclusive."] }
+      { "h": "10. Classement et pseudos", "p": ["Pour rejoindre le classement, il faut en accepter les règles. Le pseudo est un contenu que vous créez et que les autres participants voient."], "list": [
+        "Vous pouvez signaler ou masquer un pseudo à l’aide des trois points à côté de sa ligne.",
+        "Un pseudo qui enfreint les règles est retiré. Un pseudo signalé par trois participants est retiré automatiquement et ne peut plus être choisi.",
+        "Nous pouvons retirer un pseudo et fermer un compte qui enfreint les règles. Vous pouvez aussi nous écrire à bodysync11@gmail.com."
+      ] },
+      { "h": "11. Droit applicable", "p": ["Ces conditions sont régies par le droit de l’État d’Israël. Les tribunaux compétents de Tel-Aviv ont compétence exclusive."] }
     ]
   },
   "deleteAccount": {
@@ -101,7 +115,8 @@
         "Tous les journaux de nutrition et de repas.",
         "Tous les entraînements et leur historique.",
         "Les données de sommeil et les mensurations.",
-        "Les données de progression, les points d’expérience (XP) et les succès."
+        "Les données de progression, les points d’expérience (XP) et les succès.",
+        "Votre pseudo du classement, les XP hebdomadaires et les signalements concernant des pseudos."
       ] },
       { "h": "Durée de conservation", "p": [
         "La suppression depuis l’application est immédiate : aucune copie de vos données n’est conservée ensuite. Les demandes par e-mail sont traitées sous 30 jours. L’action est irréversible.",

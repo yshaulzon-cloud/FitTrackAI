@@ -24,7 +24,8 @@
         "Profil: nama, usia, jenis kelamin, tinggi badan, berat badan, persentase lemak tubuh (opsional), kota (opsional), zona waktu, tingkat pengalaman.",
         "Tujuan: tujuan latihan dan jumlah latihan per minggu.",
         "Catatan aktivitas: makanan yang Anda catat, latihan, catatan tidur, ukuran tubuh, dan penimbangan bertanggal (disimpan saat Anda memperbarui berat badan ke nilai baru).",
-        "Metadata penggunaan dasar: waktu masuk dan tindakan di dalam aplikasi."
+        "Metadata penggunaan dasar: waktu masuk dan tindakan di dalam aplikasi.",
+        "Poin XP per minggu dan, bagi yang bergabung dengan peringkat mingguan, nama panggilan, baris yang disembunyikan, serta laporan (bagian 9)."
       ] },
       { "h": "2. Cara kami menggunakannya", "p": ["Data Anda hanya digunakan untuk:"], "list": [
         "Menghitung target kalori, makro, dan perkiraan berat badan yang dipersonalisasi untuk Anda.",
@@ -52,13 +53,20 @@
       ] },
       { "h": "7. Cookie dan penyimpanan lokal", "p": ["Kami menggunakan localStorage peramban untuk menyimpan token autentikasi dan preferensi Anda (bahasa, tema, notifikasi). Tidak ada cookie pelacak."] },
       { "h": "8. Usia minimum", "p": ["Layanan ini ditujukan bagi pengguna berusia 13 tahun ke atas. Kami tidak dengan sengaja mengumpulkan data dari pengguna di bawah 13 tahun."] },
-      { "h": "9. Perubahan kebijakan ini", "p": ["Kami akan memperbarui dokumen ini jika ada perubahan penting. Tanggal “terakhir diperbarui” ditampilkan di bagian atas."] },
-      { "h": "10. Kontak", "p": ["Ada pertanyaan tentang privasi? Kirim email ke bodysync11@gmail.com."] }
+      { "h": "9. Peringkat mingguan", "p": ["Keikutsertaan bersifat opsional, dan baru dimulai setelah Anda menyetujui aturan dan memilih nama panggilan."], "list": [
+        "Peserta lain hanya melihat nama panggilan Anda, XP minggu itu, dan peringkat Anda. Mereka tidak melihat nama, alamat email, atau data lain milik Anda.",
+        "XP mingguan disimpan untuk setiap akun paling lama 90 hari, dan hanya ditampilkan kepada orang lain jika Anda bergabung.",
+        "Untuk peserta, kami juga menyimpan nama panggilan, waktu aturan disetujui, baris yang Anda sembunyikan, dan nama panggilan yang dihapus setelah dilaporkan.",
+        "Laporan tentang suatu nama panggilan disimpan bersama nama itu paling lama 180 hari.",
+        "Anda dapat keluar kapan saja dan nama panggilan Anda dihapus dari peringkat. Menghapus akun juga menghapus data peringkat Anda."
+      ] },
+      { "h": "10. Perubahan kebijakan ini", "p": ["Kami akan memperbarui dokumen ini jika ada perubahan penting. Tanggal “terakhir diperbarui” ditampilkan di bagian atas."] },
+      { "h": "11. Kontak", "p": ["Ada pertanyaan tentang privasi? Kirim email ke bodysync11@gmail.com."] }
     ]
   },
   "terms": {
     "title": "Ketentuan Layanan",
-    "updated": "Terakhir diperbarui: Mei 2026",
+    "updated": "Terakhir diperbarui: Desember 2026",
     "tldr": [
       "Areto adalah alat kebugaran, bukan nasihat medis",
       "Konsultasikan dengan profesional sebelum mengubah latihan atau pola makan secara signifikan",
@@ -73,13 +81,19 @@
         "Mencoba menghindari, menyerang, atau menerobos server kami.",
         "Membuat akun palsu secara massal.",
         "Mengambil data dari pengguna lain.",
-        "Melakukan scraping komersial terhadap konten."
+        "Melakukan scraping komersial terhadap konten.",
+        "Memilih nama panggilan yang menyinggung, mengancam, bermuatan seksual, rasis, atau menyesatkan, yang meniru orang atau organisasi lain, atau yang memuat data pribadi atau iklan."
       ] },
       { "h": "6. Perkiraan nutrisi", "p": ["Nilai nutrisi makanan dihitung terhadap basis data makanan lokal. Nilai tersebut adalah perkiraan, bukan pengukuran yang tepat — anggaplah sebagai nilai pendekatan, bukan hasil pengukuran laboratorium."] },
       { "h": "7. Perubahan dan penghentian", "p": ["Kami dapat memperbarui atau mengubah fitur kapan saja. Jika kami menghentikan layanan, kami akan memberi tahu Anda dan memungkinkan Anda mengunduh data Anda."] },
       { "h": "8. Batasan tanggung jawab", "p": ["Areto, para pendirinya, dan para kontributornya tidak bertanggung jawab atas kerugian langsung maupun tidak langsung yang timbul dari penggunaan layanan, termasuk perubahan kondisi fisik atau kesehatan Anda berdasarkan rekomendasi di dalam aplikasi."] },
       { "h": "9. Penghentian akun", "p": ["Anda dapat menghapus akun kapan saja melalui Pengaturan. Kami dapat menangguhkan akun yang melanggar ketentuan ini."] },
-      { "h": "10. Hukum yang berlaku", "p": ["Ketentuan ini diatur oleh hukum Negara Israel. Pengadilan yang berwenang di Tel Aviv memiliki yurisdiksi eksklusif."] }
+      { "h": "10. Peringkat dan nama panggilan", "p": ["Untuk bergabung dengan peringkat Anda harus menyetujui aturannya. Nama panggilan adalah konten yang Anda buat, dan peserta lain melihatnya."], "list": [
+        "Anda dapat melaporkan atau menyembunyikan nama panggilan lewat tiga titik di samping barisnya.",
+        "Nama panggilan yang melanggar aturan akan dihapus. Nama yang dilaporkan oleh tiga peserta dihapus otomatis dan tidak dapat dipilih lagi.",
+        "Kami dapat menghapus nama panggilan dan menutup akun yang melanggar aturan. Anda juga dapat menghubungi kami di bodysync11@gmail.com."
+      ] },
+      { "h": "11. Hukum yang berlaku", "p": ["Ketentuan ini diatur oleh hukum Negara Israel. Pengadilan yang berwenang di Tel Aviv memiliki yurisdiksi eksklusif."] }
     ]
   },
   "deleteAccount": {
@@ -101,7 +115,8 @@
         "Semua catatan nutrisi dan makanan.",
         "Semua latihan beserta riwayatnya.",
         "Catatan tidur dan ukuran tubuh.",
-        "Data progres, poin XP, dan pencapaian."
+        "Data progres, poin XP, dan pencapaian.",
+        "Nama panggilan Anda di peringkat, XP mingguan, dan laporan tentang nama panggilan."
       ] },
       { "h": "Masa penyimpanan", "p": [
         "Penghapusan di dalam aplikasi berlangsung seketika — tidak ada salinan data Anda yang disimpan setelahnya. Permintaan lewat email diproses dalam 30 hari. Tindakan ini tidak dapat dibatalkan.",
