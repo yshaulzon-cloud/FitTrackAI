@@ -1,7 +1,6 @@
 const express = require('express');
 const auth = require('../middleware/auth');
 const Workout = require('../models/Workout');
-const Progression = require('../models/Progression');
 const { getProgressionStatus, getProgression } = require('../utils/progression');
 const board = require('../utils/leaderboard');
 const { strictBody } = require('../utils/validate');
@@ -79,49 +78,64 @@ router.get('/status', auth, async (req, res) => {
 });
 
 // ── Weekly XP table (opt-in) ────────────────────────────
-// GET    /progression/leaderboard            → { joined, week } and, only for participants, the table
-// PUT    /progression/leaderboard {nickname} → join, or change the nickname
-// DELETE /progression/leaderboard            → leave (the nickname is removed)
-router.get('/leaderboard', auth, async (req, res) => {
-  try {
-    await board.closeFinishedWeeks();
-    res.json(await board.boardFor(req.userId));
-  } catch (error) {
-    logError('Leaderboard error:', error);
-    res.status(500).json({ message: 'שגיאה בטעינת הטבלה', messageEn: 'Error loading the table' });
-  }
-});
+// GET    /progression/leaderboard                          → { joined, week } and, for participants, the table
+// PUT    /progression/leaderboard {nickname, acceptRules}  → join (the rules must be accepted), or rename
+// DELETE /progression/leaderboard                          → leave (the nickname is removed)
+// POST   /progression/leaderboard/report {id}              → report a row (it is also hidden from me)
+// POST   /progression/leaderboard/hide {id}                → hide a row from me
+// DELETE /progression/leaderboard/hidden                   → show the hidden rows again
+// Every one answers with the table as it now looks to the caller.
+const BOARD_ERRORS = {
+  INVALID_NICKNAME: [400, 'כינוי: 2 עד 20 תווים, אותיות, מספרים ורווחים', 'Nickname: 2 to 20 characters, letters, numbers and spaces'],
+  RULES_REQUIRED: [400, 'כדי להצטרף צריך לאשר את כללי הטבלה', 'Accept the table rules to join'],
+  NICKNAME_REMOVED: [400, 'הכינוי הזה הוסר מהטבלה, צריך לבחור אחר', 'This nickname was removed from the table, pick another'],
+  NOT_JOINED: [403, 'רק משתתפים בטבלה יכולים לדווח', 'Only participants can report'],
+  ROW_NOT_FOUND: [404, 'השורה כבר לא בטבלה', 'That row is no longer in the table'],
+};
 
-router.put('/leaderboard', auth, strictBody(['nickname']), async (req, res) => {
+function boardError(res, code) {
+  const [status, he, en] = BOARD_ERRORS[code];
+  return res.status(status).json({ code, message: he, messageHe: he, messageEn: en });
+}
+
+// `action` returns nothing (or { ok }) on success, or { code } for a refusal.
+function boardRoute(action) {
+  return async (req, res) => {
+    try {
+      const refused = (await action(req))?.code;
+      if (refused) return boardError(res, refused);
+      res.json(await board.boardFor(req.userId));
+    } catch (error) {
+      logError('Leaderboard error:', error);
+      res.status(500).json({ message: 'שגיאה בטבלה', messageHe: 'שגיאה בטבלה', messageEn: 'The table could not be updated' });
+    }
+  };
+}
+
+const rowId = (req) => (typeof req.body.id === 'string' && /^[0-9a-f]{24}$/.test(req.body.id) ? req.body.id : null);
+
+router.get('/leaderboard', auth, boardRoute(() => board.closeFinishedWeeks()));
+
+router.put('/leaderboard', auth, strictBody(['nickname', 'acceptRules']), boardRoute(async (req) => {
   const nickname = board.cleanNickname(req.body.nickname);
-  if (!nickname) {
-    const he = 'כינוי: 2 עד 20 תווים, אותיות, מספרים ורווחים';
-    return res.status(400).json({ code: 'INVALID_NICKNAME', message: he, messageHe: he, messageEn: 'Nickname: 2 to 20 characters, letters, numbers and spaces' });
-  }
-  try {
-    await withUserLock(req.userId, async () => {
-      const prog = await getProgression(req.userId);
-      const joinedAt = prog.board?.joined ? prog.board.joinedAt : new Date();
-      await Progression.updateOne({ userId: req.userId }, { $set: { board: { joined: true, nickname, joinedAt } } });
-    });
-    res.json(await board.boardFor(req.userId));
-  } catch (error) {
-    logError('Leaderboard join error:', error);
-    res.status(500).json({ message: 'שגיאה בשמירה', messageEn: 'Could not save' });
-  }
-});
+  if (!nickname) return { code: 'INVALID_NICKNAME' };
+  await withUserLock(req.userId, () => getProgression(req.userId)); // join needs the document
+  return board.join(req.userId, nickname, req.body.acceptRules);
+}));
 
-router.delete('/leaderboard', auth, strictBody([]), async (req, res) => {
-  try {
-    await withUserLock(req.userId, () => Progression.updateOne(
-      { userId: req.userId },
-      { $set: { board: { joined: false, nickname: '', joinedAt: null } } },
-    ));
-    res.json(await board.boardFor(req.userId));
-  } catch (error) {
-    logError('Leaderboard leave error:', error);
-    res.status(500).json({ message: 'שגיאה בשמירה', messageEn: 'Could not save' });
-  }
-});
+router.delete('/leaderboard', auth, strictBody([]), boardRoute((req) => board.leave(req.userId)));
+
+router.post('/leaderboard/report', auth, strictBody(['id']), boardRoute((req) => {
+  const id = rowId(req);
+  return id ? board.reportRow(req.userId, id) : { code: 'ROW_NOT_FOUND' };
+}));
+
+router.post('/leaderboard/hide', auth, strictBody(['id']), boardRoute(async (req) => {
+  const id = rowId(req);
+  if (!id) return { code: 'ROW_NOT_FOUND' };
+  await board.hideRow(req.userId, id);
+}));
+
+router.delete('/leaderboard/hidden', auth, strictBody([]), boardRoute((req) => board.showHidden(req.userId)));
 
 module.exports = router;

@@ -53,6 +53,14 @@ const progressionSchema = new mongoose.Schema(
       joined: { type: Boolean, default: false },
       nickname: { type: String, default: '', maxlength: 20 },
       joinedAt: { type: Date, default: null },
+      // random handle of this row: what another participant sends to report or hide it
+      publicId: { type: String, default: '' },
+      rulesAcceptedAt: { type: Date, default: null },
+      // publicIds this user chose not to see
+      hidden: { type: [String], default: [] },
+      // nicknames (lower case) taken out after reports: they cannot be used again
+      removed: { type: [String], default: [] },
+      wasRemoved: { type: Boolean, default: false },
     },
 
     // Daily tracking flags (reset each day)

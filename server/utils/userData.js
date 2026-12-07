@@ -20,11 +20,12 @@ const Progression = require('../models/Progression');
 const TrainingProgram = require('../models/TrainingProgram');
 const WeighIn = require('../models/WeighIn');
 const WeeklyXP = require('../models/WeeklyXP');
+const BoardReport = require('../models/BoardReport');
 const { withUserLock, closeUser } = require('./userLock');
 const { deleteAllFor } = require('./loginGuard');
 
 // Order: the big logs first; Progression / TrainingProgram last (they are recreated lazily from them).
-const USER_DATA_MODELS = [Nutrition, Workout, Sleep, Measurement, WeighIn, WeeklyXP, TrainingProgram, Progression];
+const USER_DATA_MODELS = [Nutrition, Workout, Sleep, Measurement, WeighIn, WeeklyXP, BoardReport, TrainingProgram, Progression];
 
 function supportsTransactions() {
   if (process.env.DB_TRANSACTIONS === 'off') return false;
@@ -61,6 +62,8 @@ function deleteAccount(userId, email) {
     const transaction = supportsTransactions();
     const counts = await inTransaction(async (session) => {
       const c = await deleteData(userId, session);
+      // and what others reported about this person's nickname
+      await BoardReport.deleteMany({ targetId: userId }, session ? { session } : {});
       await User.deleteOne({ _id: userId }, session ? { session } : {});
       return c;
     });

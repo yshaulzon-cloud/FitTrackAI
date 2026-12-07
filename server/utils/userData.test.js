@@ -32,7 +32,8 @@ function stubAll({ failOn = null } = {}) {
     M.deleteMany = async (filter) => {
       calls.push(`${M.modelName}.deleteMany`);
       if (failOn === M.modelName) throw new Error('simulated failure');
-      assert.ok(filter && filter.userId, 'always filtered by userId');
+      // reports ABOUT the person are found by targetId; everything else by userId
+      assert.ok(filter && (filter.userId || (M.modelName === 'BoardReport' && filter.targetId)), 'always filtered by userId');
       return { deletedCount: 1 };
     };
     M.deleteOne = async (filter) => { calls.push(`${M.modelName}.deleteOne`); assert.ok(filter && filter._id); return { deletedCount: 1 }; };

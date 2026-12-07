@@ -1,12 +1,19 @@
-// The weekly XP table. Opt-in only: a person appears in it after choosing a nickname, and what leaves
-// the server about them is that nickname, the week's XP and the rank — never an id, e-mail or name.
+// The weekly XP table. Opt-in only: a person appears in it after accepting the nickname rules and
+// choosing a nickname, and what leaves the server about them is that nickname, the week's XP, the rank
+// and a random row handle (to report or hide it) — never the account id, e-mail or name.
+//
+// Moderation: any participant can report or hide a row. Three different reporters take a nickname out
+// by themselves; an admin can remove or dismiss it sooner (routes/admin.js). A removed nickname cannot
+// be used again.
 //
 // One week for everybody: Sunday 00:00 to Saturday 24:00, Israel time. There is no scheduler (free
 // hosting): a finished week is closed by the first request that comes after it, and closing twice
 // changes nothing. The winner gets the 'weekly_champion' badge; it takes at least two people with XP
 // that week, and a tie at the top makes all of them winners.
+const crypto = require('crypto');
 const WeeklyXP = require('../models/WeeklyXP');
 const BoardWeek = require('../models/BoardWeek');
+const BoardReport = require('../models/BoardReport');
 const Progression = require('../models/Progression');
 const { startOfUserDay, startOfUserDayOffset } = require('./dates');
 const { withUserLock } = require('./userLock');
@@ -17,6 +24,8 @@ const TOP = 20;
 const WINNER_BADGE = 'weekly_champion';
 const NICKNAME_MIN = 2;
 const NICKNAME_MAX = 20;
+const REPORTS_TO_REMOVE = 3;
+const HIDDEN_MAX = 500;
 
 const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: BOARD_TZ, year: 'numeric', month: '2-digit', day: '2-digit' });
 const weekday = new Intl.DateTimeFormat('en-US', { timeZone: BOARD_TZ, weekday: 'short' });
@@ -96,7 +105,9 @@ async function participantsOf(key, before) {
   if (!eligible.length) return [];
   const counters = await WeeklyXP.find({ week: key, userId: { $in: eligible.map((m) => m.userId) } }).select('userId xp').lean();
   const xpOf = new Map(counters.map((c) => [String(c.userId), Math.max(0, c.xp)]));
-  return eligible.map((m) => ({ userId: String(m.userId), nickname: m.board.nickname, xp: xpOf.get(String(m.userId)) || 0 }));
+  return eligible.map((m) => ({
+    userId: String(m.userId), publicId: m.board.publicId || '', nickname: m.board.nickname, xp: xpOf.get(String(m.userId)) || 0,
+  }));
 }
 
 // What GET /progression/leaderboard answers. Someone who did not join sees no table at all.
@@ -104,12 +115,18 @@ async function boardFor(userId, now = new Date()) {
   const mine = await Progression.findOne({ userId }).select('board').lean();
   const start = weekStart(now);
   const week = { start: weekKey(now), endsAt: startOfUserDayOffset(BOARD_TZ, 7, start).toISOString() };
-  if (!mine?.board?.joined) return { joined: false, week };
+  if (!mine?.board?.joined) return { joined: false, week, ...(mine?.board?.wasRemoved && { removed: true }) };
 
   const rows = await participantsOf(week.start);
+  // ranks are the real ones, counted before this user's hidden rows are left out
   const ranked = rankRows(rows);
-  const pub = (r) => ({ rank: r.rank, nickname: r.nickname, xp: r.xp, isMe: r.userId === String(userId) });
-  const top = ranked.filter((r) => r.xp > 0).slice(0, TOP);
+  const hidden = new Set(mine.board.hidden || []);
+  const visible = ranked.filter((r) => !hidden.has(r.publicId));
+  const pub = (r) => {
+    const isMe = r.userId === String(userId);
+    return { rank: r.rank, nickname: r.nickname, xp: r.xp, isMe, ...(!isMe && r.publicId && { id: r.publicId }) };
+  };
+  const top = visible.filter((r) => r.xp > 0).slice(0, TOP);
   // my own row is always there, also with 0 XP or far below the top
   const me = ranked.find((r) => r.userId === String(userId));
   if (me && !top.includes(me)) top.push(me);
@@ -118,8 +135,93 @@ async function boardFor(userId, now = new Date()) {
     nickname: mine.board.nickname,
     week,
     participants: rows.length,
+    // how many have XP this week, hidden rows included: that decides whether there can be a winner
+    scored: rows.filter((r) => r.xp > 0).length,
+    hidden: rows.length - visible.length,
     entries: top.map(pub),
   };
+}
+
+// ── Joining, leaving, moderating ────────────────────────
+const NOT_IN = { joined: false, nickname: '', joinedAt: null };
+const boardFields = (values) => Object.fromEntries(Object.entries(values).map(([k, v]) => [`board.${k}`, v]));
+
+// Join, or change the nickname. The Progression document must exist. → { ok } or { code }.
+async function join(userId, nickname, acceptRules, now = new Date()) {
+  return withUserLock(userId, async () => {
+    const mine = (await Progression.findOne({ userId }).select('board').lean())?.board || {};
+    if (!mine.rulesAcceptedAt && acceptRules !== true) return { code: 'RULES_REQUIRED' };
+    if ((mine.removed || []).includes(nickname.toLowerCase())) return { code: 'NICKNAME_REMOVED' };
+    await Progression.updateOne({ userId }, { $set: boardFields({
+      joined: true,
+      nickname,
+      joinedAt: mine.joined ? mine.joinedAt : now,
+      publicId: mine.publicId || crypto.randomBytes(12).toString('hex'),
+      rulesAcceptedAt: mine.rulesAcceptedAt || now,
+      wasRemoved: false,
+    }) });
+    return { ok: true };
+  });
+}
+
+// Leaving removes the nickname; the choices about what to hide stay for a return.
+async function leave(userId) {
+  await withUserLock(userId, () => Progression.updateOne({ userId }, { $set: boardFields(NOT_IN) }));
+}
+
+async function hideRow(userId, publicId) {
+  await withUserLock(userId, () => Progression.updateOne(
+    { userId, 'board.hidden': { $ne: publicId } },
+    { $push: { 'board.hidden': { $each: [publicId], $slice: -HIDDEN_MAX } } },
+  ));
+}
+
+async function showHidden(userId) {
+  await withUserLock(userId, () => Progression.updateOne({ userId }, { $set: { 'board.hidden': [] } }));
+}
+
+// Take a nickname out of the table (reports or an admin). → true when it was still the one in use.
+async function removeNickname(targetId, nickname) {
+  const result = await withUserLock(targetId, () => Progression.updateOne(
+    { userId: targetId, 'board.joined': true, 'board.nickname': nickname },
+    { $set: { ...boardFields(NOT_IN), 'board.wasRemoved': true }, $addToSet: { 'board.removed': nickname.toLowerCase() } },
+  ));
+  await BoardReport.updateMany({ targetId, nickname }, { $set: { open: false } });
+  return result.modifiedCount > 0;
+}
+
+// A participant reports a row: it is recorded, hidden from the reporter, and removed for everybody once
+// enough different people reported the same nickname. → { ok } or { code }.
+async function reportRow(userId, publicId) {
+  const mine = await Progression.findOne({ userId }).select('board').lean();
+  if (!mine?.board?.joined) return { code: 'NOT_JOINED' };
+  const target = await Progression.findOne({ 'board.publicId': publicId, 'board.joined': true }).select('userId board').lean();
+  if (!target || String(target.userId) === String(userId)) return { code: 'ROW_NOT_FOUND' };
+  const { nickname } = target.board;
+  await BoardReport.updateOne(
+    { userId, targetId: target.userId, nickname },
+    { $setOnInsert: { open: true, createdAt: new Date() } },
+    { upsert: true },
+  );
+  await hideRow(userId, publicId);
+  const reports = await BoardReport.countDocuments({ targetId: target.userId, nickname, open: true });
+  if (reports >= REPORTS_TO_REMOVE) await removeNickname(target.userId, nickname);
+  return { ok: true };
+}
+
+// For the admin screen: open reports, one line per reported nickname.
+async function openReports() {
+  const rows = await BoardReport.aggregate([
+    { $match: { open: true } },
+    { $group: { _id: { targetId: '$targetId', nickname: '$nickname' }, reports: { $sum: 1 }, last: { $max: '$createdAt' } } },
+    { $sort: { reports: -1, last: -1 } },
+    { $limit: 100 },
+  ]);
+  return rows.map((r) => ({ targetId: String(r._id.targetId), nickname: r._id.nickname, reports: r.reports, last: r.last }));
+}
+
+async function dismissReports(targetId, nickname) {
+  await BoardReport.updateMany({ targetId, nickname }, { $set: { open: false } });
 }
 
 // ── Closing finished weeks ──────────────────────────────
@@ -155,6 +257,15 @@ module.exports = {
   WINNER_BADGE,
   NICKNAME_MIN,
   NICKNAME_MAX,
+  REPORTS_TO_REMOVE,
+  join,
+  leave,
+  hideRow,
+  showHidden,
+  reportRow,
+  removeNickname,
+  openReports,
+  dismissReports,
   weekStart,
   weekKey,
   weekEndOfKey,

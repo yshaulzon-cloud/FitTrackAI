@@ -20,6 +20,50 @@ function AIc({ type, size = 16, color = 'currentColor' }) {
   return null;
 }
 
+// Reported nicknames of the weekly XP table (three different reporters remove one by themselves).
+function NicknameReports({ api }) {
+  const { tr } = useLang();
+  const [reports, setReports] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api('/admin/board-reports').then((d) => setReports(d.reports)).catch((err) => console.error('Admin reports error:', err));
+  }, []);
+
+  async function handle(report, action) {
+    setBusy(true);
+    try {
+      const d = await api('/admin/board-reports', {
+        method: 'POST',
+        body: JSON.stringify({ targetId: report.targetId, nickname: report.nickname, action }),
+      });
+      setReports(d.reports);
+    } catch (err) {
+      console.error('Admin report action error:', err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!reports) return null;
+  return (
+    <div className="card">
+      <div className="card-header"><h3>{tr('adminReports.title')}</h3></div>
+      {reports.length === 0 && <p style={{ color: 'var(--text-muted)', fontSize: 13 }}>{tr('adminReports.none')}</p>}
+      {reports.map((r) => (
+        <div key={`${r.targetId}-${r.nickname}`} className="lb-report">
+          <span className="lb-report__name"><bdi>{r.nickname}</bdi></span>
+          <span className="lb-report__count">{tr('adminReports.count', { v1: r.reports })}</span>
+          <div className="lb-row__actions">
+            <button type="button" disabled={busy} onClick={() => handle(r, 'remove')}>{tr('adminReports.remove')}</button>
+            <button type="button" disabled={busy} onClick={() => handle(r, 'dismiss')}>{tr('adminReports.dismiss')}</button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function AdminPanel({ api }) {
   const { t, lang } = useLang();
   const [stats, setStats] = useState(null);
@@ -109,6 +153,8 @@ export default function AdminPanel({ api }) {
           <div className="stat-label">{t.totalMealsAdmin}</div>
         </div>
       </div>
+
+      <NicknameReports api={api} />
 
       {/* User List */}
       <div className="card">

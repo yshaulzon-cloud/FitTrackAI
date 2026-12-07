@@ -1,12 +1,13 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
-const { query } = require('express-validator');
+const { query, body } = require('express-validator');
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Workout = require('../models/Workout');
 const Nutrition = require('../models/Nutrition');
+const board = require('../utils/leaderboard');
 const { securityEvent, logError } = require('../utils/securityLog');
-const { fail } = require('../utils/validate');
+const { fail, strictBody } = require('../utils/validate');
 
 const router = express.Router();
 
@@ -51,6 +52,39 @@ router.get('/stats', async (req, res) => {
     res.status(500).json({ message: 'שגיאה בטעינת נתונים', messageHe: 'שגיאה בטעינת נתונים', messageEn: 'Failed to load the stats' });
   }
 });
+
+// Reported nicknames of the weekly XP table: list, take one out, or close the reports on it.
+router.get('/board-reports', async (req, res) => {
+  try {
+    res.json({ reports: await board.openReports() });
+  } catch (error) {
+    logError('Admin reports error:', error);
+    res.status(500).json({ message: 'שגיאה בטעינת דיווחים', messageHe: 'שגיאה בטעינת דיווחים', messageEn: 'Failed to load the reports' });
+  }
+});
+
+router.post(
+  '/board-reports',
+  strictBody(['targetId', 'nickname', 'action']),
+  [
+    body('targetId').isMongoId(),
+    body('nickname').isString().isLength({ min: 1, max: 20 }),
+    body('action').isIn(['remove', 'dismiss']),
+  ],
+  async (req, res) => {
+    if (fail(req, res)) return;
+    try {
+      const { targetId, nickname, action } = req.body;
+      if (action === 'remove') await board.removeNickname(targetId, nickname);
+      else await board.dismissReports(targetId, nickname);
+      securityEvent(req, 'admin.board-report', { action });
+      res.json({ reports: await board.openReports() });
+    } catch (error) {
+      logError('Admin report action error:', error);
+      res.status(500).json({ message: 'שגיאה בטיפול בדיווח', messageHe: 'שגיאה בטיפול בדיווח', messageEn: 'Could not handle the report' });
+    }
+  }
+);
 
 // GET /admin/users?limit=50&before=<id> — newest first, in pages (security round 3, task 10).
 // Only what the admin screen shows: e-mail, admin flag, onboarding state, join date, goal and weekly
