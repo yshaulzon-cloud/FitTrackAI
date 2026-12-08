@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, useMemo, useId, useDeferredValue } from 'react';
 import { rankItems, highlightParts } from '../lib/searchRank';
 import { useLang } from '../context/LanguageContext';
-import AppIcon from './AppIcon';
+import LineIcon from './LineIcon';
 
 // Show results only once the query is meaningful, and cap the first view so
 // the panel stays short (spec: 5–8 + an explicit "show all").
@@ -86,7 +86,7 @@ export default function SettingsSearch({ items, sections, query, setQuery, onNav
       </label>
 
       <div className="st2-search-box">
-        <AppIcon name="search" size={18} className="st2-search-icon" />
+        <LineIcon name="search" size={18} className="st2-search-icon" />
         <input
           id={`${uid}-input`}
           ref={inputRef}

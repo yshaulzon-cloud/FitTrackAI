@@ -1,40 +1,9 @@
 /* Long-term program UI in the workout tab (tasks 5, 7, 9, 10):
-   program chip, deload / return notes, per-exercise badges, the block summary
-   card and the level-upgrade sheet. Only existing tokens from index.css, so
-   dark and light themes both work. Logical properties only (RTL + LTR). */
+   deload / return notes, per-exercise badges, the block summary card and the
+   level-upgrade sheet. Only existing tokens from index.css, so dark and light
+   themes both work. Logical properties only (RTL + LTR). */
 
-/* ── Program chip + short status line ─────────────────────────────── */
-.pp-chip-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-block-start: 12px;
-}
-.pp-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding-block: 5px;
-  padding-inline: 11px;
-  border-radius: var(--r-full);
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--accent-text, var(--accent));
-  background: var(--accent-glow);
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
-  white-space: nowrap;
-}
-.pp-chip--light {
-  color: var(--violet);
-  background: color-mix(in srgb, var(--violet) 12%, transparent);
-  border-color: color-mix(in srgb, var(--violet) 32%, transparent);
-}
-.pp-chip-sub {
-  font-size: 12px;
-  color: var(--text-3);
-  font-weight: 500;
-}
+/* ── Short status line ────────────────────────────────────────────── */
 .pp-line {
   margin-block-start: 12px;
   font-size: 13px;

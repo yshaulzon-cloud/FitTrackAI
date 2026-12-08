@@ -11,18 +11,6 @@
   .jr-card { padding: 16px; }
 }
 
-.jr-chip {
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-  background: var(--accent-glow);
-  border-radius: var(--r-full);
-  padding: 4px 10px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .jr-line {
   margin: 10px 0 0;
   font-size: 13px;

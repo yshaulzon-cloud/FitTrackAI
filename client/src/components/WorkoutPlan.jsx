@@ -463,23 +463,15 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
     return fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: profile?.timezone || undefined });
   }
 
-  // Chip + this week's note (task 7). Shown on the ready screen only.
+  // This week's note (task 7). Shown on the ready screen only. The block / week
+  // number is deliberately not shown: the notes below say when a week differs.
   const programEl = prog && (
     <div>
-      {!prog.started ? (
+      {!prog.started && (
         <div className="pp-line">
           {prog.startsAt
             ? (tr('workoutPlan.yourLongTermProgramStarts', { v1: fmtProgramDate(prog.startsAt) }))
             : (tr('workoutPlan.yourLongTermProgramStarts2'))}
-        </div>
-      ) : (
-        <div className="pp-chip-row">
-          <span className={'pp-chip' + (progPhase === 'deload' ? ' pp-chip--light' : '')}>
-            {progPhase === 'return'
-              ? (tr('workoutPlan.blockReturnWeek', { blockIndex: prog.blockIndex }))
-              : (tr('workoutPlan.blockWeekOf', { blockIndex: prog.blockIndex, weekInBlock: prog.weekInBlock, blockLength: prog.blockLength }))}
-          </span>
-          {/* In a deload week the banner below says "light week"; no second label here. */}
         </div>
       )}
 

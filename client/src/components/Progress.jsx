@@ -172,11 +172,6 @@ function PlanRoadmapCard({ program, milestones, experience, isHe }) {
     <div className="chart-card jr-card">
       <div className="chart-card__header">
         <div className="chart-card__title">{tr('progress.yourPlan')}</div>
-        {program && started && program.blockIndex > 0 && (
-          <div className="jr-chip">
-            {tr('progress.blockWeekOf', { blockIndex: program.blockIndex, weekInBlock: program.weekInBlock, blockLength: program.blockLength })}
-          </div>
-        )}
       </div>
 
       <ol className="jr-stages">

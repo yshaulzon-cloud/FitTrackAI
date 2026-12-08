@@ -1,0 +1,79 @@
+// The line drawings of the settings screens, in the same hand as the bottom bar's icons (NavTabIcon in
+// pages/Dashboard.jsx): 24×24 box, no fill, one colour, 2.1 stroke, round ends. The colour is the text
+// colour of whatever holds the icon. The rest of the app uses the filled set in AppIcon.jsx.
+const ICONS = {
+  user: (<>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21a7 7 0 0 1 7-7h2a7 7 0 0 1 7 7" />
+  </>),
+  target: (<>
+    <circle cx="12" cy="12" r="9.500" />
+    <circle cx="12" cy="12" r="5.500" />
+    <circle cx="12" cy="12" r="1.500" />
+  </>),
+  // the bar's own dumbbell
+  dumbbell: (<>
+    <path d="M2 9v6M22 9v6M8 12h8" />
+    <rect x="4" y="7" width="4" height="10" rx="1.500" />
+    <rect x="16" y="7" width="4" height="10" rx="1.500" />
+  </>),
+  mail: (<>
+    <rect x="3" y="5" width="18" height="14" rx="2.500" />
+    <path d="m4 7.500 8 5.500 8-5.500" />
+  </>),
+  bell: (<>
+    <path d="M6 8.500a6 6 0 0 1 12 0c0 6.500 2.500 8.500 2.500 8.500h-17S6 15 6 8.500" />
+    <path d="M10.200 20.500a2 2 0 0 0 3.600 0" />
+  </>),
+  moon: <path d="M12 3a6.500 6.500 0 0 0 9 9 9 9 0 1 1-9-9z" />,
+  globe: (<>
+    <circle cx="12" cy="12" r="9.500" />
+    <path d="M2.500 12h19" />
+    <path d="M12 2.500c2.500 2.600 3.800 5.800 3.800 9.500s-1.300 6.900-3.800 9.500c-2.500-2.600-3.800-5.800-3.800-9.500S9.500 5.100 12 2.500z" />
+  </>),
+  sliders: (<>
+    <path d="M3 7h9M18 7h3M3 17h3M12 17h9" />
+    <circle cx="15" cy="7" r="2.800" />
+    <circle cx="9" cy="17" r="2.800" />
+  </>),
+  lock: (<>
+    <rect x="4" y="11" width="16" height="10" rx="2.500" />
+    <path d="M8 11V7.500a4 4 0 0 1 8 0V11" />
+  </>),
+  shieldCheck: (<>
+    <path d="M12 22s8-3.500 8-10V5.500L12 2.500l-8 3V12c0 6.500 8 10 8 10z" />
+    <path d="m8.500 11.800 2.500 2.500 4.500-4.600" />
+  </>),
+  logout: (<>
+    <path d="M9 21H5.500a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2H9" />
+    <path d="m16 17 5-5-5-5M21 12H9.500" />
+  </>),
+  search: (<>
+    <circle cx="10.500" cy="10.500" r="7" />
+    <path d="m20.500 20.500-5-5" />
+  </>),
+  flame: <path d="M12.500 2.500c.5 4 6.500 6.500 6.500 12a7 7 0 0 1-14 0c0-2.500 1-4.300 2.500-5.500.2 1.700 1 2.800 2.300 3.300-.5-3.600.5-7 2.700-9.800z" />,
+  check: <path d="m4.500 12.500 5 5 10-11" />,
+};
+
+export default function LineIcon({ name, size = 24, className = '' }) {
+  const drawing = ICONS[name];
+  if (!drawing) return null;
+  return (
+    <svg
+      className={`line-icon ${className}`.trim()}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {drawing}
+    </svg>
+  );
+}

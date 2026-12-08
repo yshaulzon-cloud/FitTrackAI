@@ -1193,7 +1193,7 @@ select:focus-visible {
   padding: 14px 8px;
   text-align: center;
 }
-.app-icon { display: block; flex: none; }
+.app-icon, .line-icon { display: block; flex: none; }
 .bdg-medal {
   position: relative;
   width: 56px; height: 56px; margin: 0 auto;
@@ -3863,6 +3863,9 @@ select:focus-visible {
 }
 [data-theme="light"] .mobile-nav button { color: #64748b; }
 [data-theme="light"] .mobile-nav button.active { color: #0d9488; }
+/* On-screen keyboard open (lib/useKeyboardClass.js): the window shrinks, which would carry the fixed
+   bar up over the page, on top of the keyboard. !important beats the phone rule that shows the bar. */
+html.kb-open .mobile-nav { display: none !important; }
 
 /* ============================================================
    STICKY BOTTOM CTA (for action screens: Login, Register, Onboarding)
@@ -5582,7 +5585,9 @@ svg { overflow: hidden; }
 }
 .st2-nav-item + .st2-nav-item { border-top: 1px solid var(--border-hairline, rgba(255,255,255,.04)); }
 .st2-nav-item:hover { background: var(--accent-glow); }
-.st2-nav-icon { display: flex; flex: none; }
+/* line icons (components/LineIcon.jsx) in the bar's teal. One 24px box for all, so labels line up; the
+   dumbbell is drawn larger and spills 2px each side, as it does in the bottom bar. */
+.st2-nav-icon { display: flex; flex: none; justify-content: center; width: 24px; color: var(--accent-text, var(--accent)); }
 .st2-nav-text { flex: 1; min-width: 0; }
 .st2-nav-label { font-size: 15px; color: var(--text-1); display: block; }
 .st2-nav-value {
@@ -5608,6 +5613,7 @@ svg { overflow: hidden; }
 }
 .st2-logout-row:hover { background: color-mix(in srgb, var(--c-protein) 10%, transparent); }
 .st2-logout-row span { font-size: 15px; color: var(--c-protein); }
+.st2-logout-row .line-icon, .st2-sheet-icon .line-icon { color: var(--c-protein); }
 
 /* Version label */
 .st2-version {
@@ -5676,6 +5682,10 @@ svg { overflow: hidden; }
 
 /* Goal grid */
 .st2-goal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+/* like the bar: grey until chosen, then teal */
+.st2-goal-grid .goal-icon { display: flex; justify-content: center; color: var(--text-3); }
+.st2-goal-grid .goal-option.selected .goal-icon,
+.st2-live-preview .line-icon { color: var(--accent-text, var(--accent)); }
 
 /* Toggle row */
 .st2-toggle-row {

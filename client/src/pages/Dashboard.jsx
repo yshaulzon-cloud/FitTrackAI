@@ -5,6 +5,7 @@ const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
 import AppIcon from '../components/AppIcon';
+import LineIcon from '../components/LineIcon';
 import { fmtDate, fmtNumber } from '../lib/format.mjs';
 import { useTheme } from '../context/ThemeContext';
 import { useLegal } from '../context/LegalContext';
@@ -41,6 +42,7 @@ import { scrollToTop } from '../lib/scrollTop.mjs';
 import { pushTab, popTab, backRegistry } from '../lib/backStack.mjs';
 import { useBackHandler, useBackGuard } from '../lib/useBackStack';
 import { useRatePrompt } from '../lib/useRatePrompt';
+import { useKeyboardClass } from '../lib/useKeyboardClass';
 import RatePromptSheet from '../components/RatePromptSheet';
 import LanguagePicker from '../components/LanguagePicker';
 import UnitsSettings from '../components/UnitsSettings';
@@ -117,6 +119,8 @@ export default function Dashboard() {
   // opened later is asked before this and closes first. Browser back (web) uses the same layers.
   useBackHandler(true, goBackOneTab);
   useBackGuard();
+  // Keeps the bottom bar from riding up on top of the on-screen keyboard.
+  useKeyboardClass();
   // A field Settings should open straight to, once ('workoutsPerWeek'). Settings
   // clears it as soon as it has opened, so the avatar keeps landing on its home.
   const [settingsFocus, setSettingsFocus] = useState(null);
@@ -1486,7 +1490,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   function NavItem({ sectionId, icon, label, value }) {
     return (
       <button type="button" className="st2-nav-item" onClick={() => setScreen(sectionId)}>
-        <span className="st2-nav-icon"><AppIcon name={icon} size={24} /></span>
+        <span className="st2-nav-icon"><LineIcon name={icon} size={icon === 'dumbbell' ? 28 : 24} /></span>
         <span className="st2-nav-text">
           <span className="st2-nav-label">{label}</span>
         </span>
@@ -1640,7 +1644,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
               ))}
 
               <button type="button" className="st2-logout-row" onClick={() => setSheet('logout')}>
-                <AppIcon name="logout" size={20} />
+                <LineIcon name="logout" size={22} />
                 <span>{tr('dashboard.logOut')}</span>
               </button>
             </>
@@ -1686,7 +1690,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           {liveCalories != null && (
             <div className="st2-live-preview">
               <span style={{ display: 'flex' }}>
-                <AppIcon name="flame" size={18} />
+                <LineIcon name="flame" size={20} />
               </span>
               <span>
                 {tr(u.units.energy === 'kj' ? 'dashboard.dailyTargetLine' : 'dashboard.calorieTargetLine')} <strong>{u.energy(liveCalories, { withUnit: u.units.energy === 'kj' })}</strong>
@@ -1724,7 +1728,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEquipment((prev) => toggleGymKit(prev)); } }}
               style={{ ...chipStyle(isGymKitOn(equipment)), display: 'flex', alignItems: 'center', gap: 6 }}
             >
-              {isGymKitOn(equipment) && <AppIcon name="check" size={16} />}{tr(GYM_LABEL_KEY)}
+              {isGymKitOn(equipment) && <LineIcon name="check" size={16} />}{tr(GYM_LABEL_KEY)}
             </div>
             {EQUIPMENT_OPTIONS.map((eq) => {
               const on = equipment.includes(eq.value);
@@ -1736,7 +1740,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEquipment((prev) => toggleEquipment(prev, eq.value)); } }}
                   style={{ ...chipStyle(on), display: 'flex', alignItems: 'center', gap: 6 }}
                 >
-                  {on && <AppIcon name="check" size={16} />}{eq.key ? tr(eq.key) : eq.label}
+                  {on && <LineIcon name="check" size={16} />}{eq.key ? tr(eq.key) : eq.label}
                 </div>
               );
             })}
@@ -1762,10 +1766,10 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             {[
               { value: 'cut',      icon: 'flame',    label: t.goalCut,      desc: t.goalCutDesc },
               { value: 'bulk',     icon: 'dumbbell', label: t.goalBulk,     desc: t.goalBulkDesc },
-              { value: 'maintain', icon: 'target',   tone: 'violet', label: t.goalMaintain, desc: t.goalMaintainDesc },
+              { value: 'maintain', icon: 'target',   label: t.goalMaintain, desc: t.goalMaintainDesc },
             ].map(g => (
               <button key={g.value} type="button" className={`goal-option${goal === g.value ? ' selected' : ''}`} onClick={() => setGoal(g.value)}>
-                <div className="goal-icon"><AppIcon name={g.icon} tone={g.tone} size={30} style={{ margin: '0 auto' }} /></div>
+                <div className="goal-icon"><LineIcon name={g.icon} size={30} /></div>
                 <div className="goal-label">{g.label}</div>
                 <div className="goal-desc">{g.desc}</div>
               </button>
@@ -1774,7 +1778,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           {liveCalories != null && (
             <div className="st2-live-preview">
               <span style={{ display: 'flex' }}>
-                <AppIcon name="flame" size={18} />
+                <LineIcon name="flame" size={20} />
               </span>
               <span>
                 {tr('dashboard.dailyTargetLine')} <strong>{u.energy(liveCalories, { brackets: false })}</strong>
@@ -1837,7 +1841,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       {screen === 'language' && (
         <div className="st2-screen">
           <label className="st2-label">{t.language}</label>
-          <LanguagePicker value={variant} onSelect={setLanguage} />
+          <LanguagePicker value={variant} onSelect={setLanguage} lineIcons />
           <UnitsSettings />
         </div>
       )}
@@ -1939,7 +1943,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
               )}
               {pwStep === 'done' && (
                 <div style={{ color: 'var(--success, #22c55e)', fontSize: 16, marginTop: 10, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <AppIcon name="check" size={20} />{tr('dashboard.passwordChanged')}
+                  <LineIcon name="check" size={20} />{tr('dashboard.passwordChanged')}
                 </div>
               )}
               {pwStep === 'idle' && pwError && <div className="error-message" style={{ marginTop: 10 }}>{pwError}</div>}
@@ -2045,7 +2049,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             <div className="st2-sheet-handle" aria-hidden="true" />
             {sheet === 'logout' && (
               <>
-                <div className="st2-sheet-icon"><AppIcon name="logout" size={30} /></div>
+                <div className="st2-sheet-icon"><LineIcon name="logout" size={28} /></div>
                 <div className="st2-sheet-title">{tr('dashboard.logOut2')}</div>
                 <div className="st2-sheet-sub">{tr('dashboard.yourDataIsSavedYou')}</div>
                 <button className="st2-sheet-confirm-btn" onClick={() => logout && logout()}>{t.logout}</button>
@@ -2099,7 +2103,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       )}
 
       {/* ── Toast ─────────────────────────────────────────────── */}
-      {toast.msg && <div className="st2-toast">{toast.ok && <AppIcon name="check" size={18} />}{toast.msg}</div>}
+      {toast.msg && <div className="st2-toast">{toast.ok && <LineIcon name="check" size={18} />}{toast.msg}</div>}
     </div>
   );
 }
