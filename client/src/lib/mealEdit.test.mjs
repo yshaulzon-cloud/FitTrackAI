@@ -52,8 +52,8 @@ test('rebuildMeal: totals equal the sum of the items, text follows the items, fl
   const items = replaceWithFood(setItemGrams(meal.items, 0, 300), 1, rice);
   const m = rebuildMeal(meal, items);
   assert.deepEqual(totalsOf(items), { calories: m.calories, protein: m.protein, carbs: m.carbs, fat: m.fat });
-  assert.equal(m.he, 'עוף + קינואה');
-  assert.equal(m.en, 'עוף-en + קינואה');
+  assert.equal(m.he, 'עוף + קינואה (200 גרם)'); // a food from the search carries its weight
+  assert.equal(m.en, 'עוף-en + קינואה (200 g)');
   assert.equal(m.edited, true);
   assert.equal(m.type, 'lunch');
 });
@@ -80,4 +80,64 @@ test('menuHasUserState: eaten today or edited meals protect the menu from a rebu
   assert.equal(menuHasUserState(menu, { date: 'OLD', idxs: [0] }, 'D'), false); // yesterday's ticks do not count
   assert.equal(menuHasUserState({ meals: [{ edited: true }] }, { date: 'D', idxs: [] }, 'D'), true);
   assert.equal(menuHasUserState(null, null, 'D'), false);
+});
+
+import { countOf, stepCount, setItemCount, fillForms, measureWords } from './mealEdit.mjs';
+
+const egg = {
+  name: { he: '2 ביצים', en: '2 eggs' }, grams: 100, calories: 155, protein: 13, carbs: 1, fat: 11,
+  measure: {
+    by: 'count', per: 50, split: false,
+    he: { food: 'ביצים', line: { one: 'ביצה אחת', other: '{n} ביצים' }, amount: { other: '{n}' }, numbers: {}, decimal: '.' },
+    en: { food: 'egg', line: { one: '1 egg', other: '{n} eggs' }, amount: { other: '{n}' }, numbers: {}, decimal: '.' },
+  },
+};
+const milk = {
+  name: { he: 'כוס חלב', en: '1 cup milk', text: '1 taza de leche', textLang: 'es' }, grams: 244, calories: 146, protein: 8, carbs: 12, fat: 8,
+  measure: {
+    by: 'count', per: 244, split: true,
+    he: { food: 'חלב', line: { one: 'כוס חלב', other: '{n} כוסות חלב', part: '{n} כוס חלב', 1.5: 'כוס וחצי חלב' }, amount: { one: 'כוס', other: '{n} כוסות', part: '{n} כוס' }, numbers: { 0.75: 'שלושת רבעי' }, decimal: '.' },
+    en: { food: 'milk', line: { one: '1 cup milk', other: '{n} cups milk', part: '{n} cup milk' }, amount: { one: '1 cup', other: '{n} cups', part: '{n} cup' }, numbers: { 0.75: '3/4' }, decimal: '.' },
+    text: { food: 'leche', line: { one: '{n} taza de leche', other: '{n} tazas de leche', part: '{n} taza de leche' }, amount: { other: '{n} tazas' }, numbers: { 0.75: '3/4' }, decimal: ',' },
+  },
+};
+const rice2 = {
+  name: { he: 'כוס אורז (160 גרם)', en: '1 cup rice (160 g)' }, grams: 160, calories: 208, protein: 4, carbs: 45, fat: 0,
+  measure: { by: 'grams', he: { food: 'אורז', line: 'אורז ({g} גרם)' }, en: { food: 'rice', line: 'rice ({g} g)' } },
+};
+
+test('a counted food moves by whole units and its line follows ("2 ביצים" → "ביצה אחת")', () => {
+  assert.equal(countOf(egg), 2);
+  const one = setItemCount([egg], 0, stepCount(egg, -1))[0];
+  assert.deepEqual([one.grams, one.name.he, one.name.en, one.calories], [50, 'ביצה אחת', '1 egg', 78]);
+  assert.equal(stepCount(one, -1), 1); // never below one
+  const back = setItemCount([one], 0, stepCount(one, 1))[0];
+  assert.deepEqual([back.grams, back.name.he, back.calories, back.protein], [100, '2 ביצים', 155, 13]); // no rounding drift
+});
+
+test('a split measure goes by quarters below one and halves above it, in each language', () => {
+  assert.equal(stepCount(milk, 1), 1.5);
+  const less = setItemCount([milk], 0, stepCount(milk, -1))[0];
+  assert.deepEqual([less.grams, less.name.he, less.name.en, less.name.text], [183, 'שלושת רבעי כוס חלב', '3/4 cup milk', '3/4 taza de leche']);
+  const more = setItemCount([milk], 0, 1.5)[0];
+  assert.deepEqual([more.name.he, more.name.text], ['כוס וחצי חלב', '1,5 tazas de leche']);
+  assert.equal(fillForms(milk.measure.he, milk.measure.he.amount, 0.75, 'he'), 'שלושת רבעי כוס');
+});
+
+test('a weighed food is changed in grams and rewritten with its weight', () => {
+  const [more] = setItemGrams([rice2], 0, 170);
+  assert.deepEqual([more.name.he, more.name.en], ['אורז (170 גרם)', 'rice (170 g)']);
+});
+
+test('measureWords: Hebrew, the language of the meal, else English', () => {
+  assert.equal(measureWords(milk, 'he').words.food, 'חלב');
+  assert.equal(measureWords(milk, 'es').words.food, 'leche');
+  assert.equal(measureWords(milk, 'fr').words.food, 'milk');
+});
+
+test('rebuildMeal: menu items keep their wording, a searched food gets its weight in the app language', () => {
+  const items = addFood([egg, { ...milk }], { name: 'quinoa', nameHe: 'קינואה', nameEn: 'quinoa', textLang: 'es', cal: 120, p: 4, c: 21, f: 2 }, 100);
+  const m = rebuildMeal({ type: 'breakfast' }, items, { gramWord: 'g' });
+  assert.equal(m.he, '2 ביצים + כוס חלב + קינואה (100 גרם)');
+  assert.equal(m.text, '2 eggs + 1 taza de leche + quinoa (100 g)');
 });

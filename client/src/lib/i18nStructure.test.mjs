@@ -91,7 +91,7 @@ test('every call passes a value for each placeholder of its text', () => {
 });
 
 // Keys of the old `t.someKey` object are read as t.name, t['name'] or through a computed key; the computed ones are listed here.
-const DYNAMIC_T_PREFIXES = ['badge_', 'classification', 'goal', 'level', 'kg', 'cm'];
+const DYNAMIC_T_PREFIXES = ['badge_', 'classification', 'goal', 'level', 'kg', 'cm', 'sleepQuality_'];
 test('no orphan keys: every catalog key is used somewhere', () => {
   const all = SOURCES.map((s) => s.text).join('\n');
   const orphans = [];
@@ -134,14 +134,12 @@ test('no catalog text holds a stray brace or a leftover template marker', () => 
   assert.deepEqual(bad, []);
 });
 
-// Text still written as `isHe ? 'עברית' : 'English'` has not moved to the catalogs. What is left is a documented list (module-level
-// helpers that are not components: they have no `tr` in scope, and a few data-driven names). The numbers may only go down.
+// Text still written as `isHe ? 'עברית' : 'English'` has not moved to the catalogs. What is left on purpose: the Android channel
+// description (notification wording is Hebrew / English, from the owner's document), four language codes in the export report
+// and the Hebrew date line of the workout tab.
+// The numbers may only go down.
 const LEFTOVER = {
-  'App.jsx': 2, 'components/LevelUpgradeSheet.jsx': 10, 'components/NutritionTracker.jsx': 1,
-  'components/Progress.jsx': 4, 'components/WorkoutPlan.jsx': 1, 'components/WorkoutSession.jsx': 6, 'lib/dayTypeNote.mjs': 4,
-  'lib/exportReport.mjs': 6, 'lib/foodAttribution.mjs': 4, 'lib/foodPick.mjs': 2, 'lib/goalSuggestion.mjs': 11,
-  'lib/logFeedback.mjs': 16, 'lib/manualMeal.mjs': 11, 'lib/mealEdit.mjs': 1, 'lib/notifications.js': 1, 'lib/printHtml.js': 2,
-  'lib/workoutAdapt.mjs': 35, 'lib/workoutProgress.mjs': 3, 'pages/Login.jsx': 6, 'pages/OnboardingFlow.jsx': 8,
+  'components/WorkoutPlan.jsx': 1, 'lib/exportReport.mjs': 4, 'lib/notifications.js': 1,
 };
 test('literal isHe pairs: only the documented leftovers, and never more of them', () => {
   const grew = [];

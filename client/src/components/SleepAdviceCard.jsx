@@ -1,12 +1,6 @@
 import { useLang } from '../context/LanguageContext';
-
-function MoonIcon({ size = 16 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#8F8AF7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z" />
-    </svg>
-  );
-}
+import AppIcon from './AppIcon';
+import { adviceText } from '../lib/sleepAdvice.mjs';
 
 const btn = (primary) => ({
   flex: 1, minHeight: 42, borderRadius: 12, cursor: 'pointer', fontFamily: 'inherit', fontSize: 14, fontWeight: 700,
@@ -27,12 +21,12 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
   const { lang, tr } = useLang();
   const isHe = lang === 'he';
   if (!advice || advice.level === 'none') return null;
-  const text = isHe ? advice.he : advice.en;
+  const text = adviceText(advice, tr);
 
   if (advice.level === 'note') {
     return (
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: compact ? 0 : 14, fontSize: 12.5, lineHeight: 1.5, color: 'var(--text-3)' }}>
-        <span style={{ flex: 'none', marginTop: 2 }}><MoonIcon size={14} /></span>
+        <span style={{ flex: 'none', marginTop: 2 }}><AppIcon name="moon" size={15} /></span>
         <span>{text}</span>
       </div>
     );
@@ -51,7 +45,7 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <MoonIcon />
+        <AppIcon name="moon" size={18} />
         <span style={{ fontSize: 13, fontWeight: 800, color: '#8F8AF7' }}>
           {tr('sleepAdviceCard.basedOnYourSleep')}
         </span>

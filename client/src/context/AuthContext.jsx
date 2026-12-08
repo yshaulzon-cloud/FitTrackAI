@@ -54,15 +54,15 @@ export function AuthProvider({ children }) {
   }
 
   function pickMsg(data) {
-    const isHe = getEffectiveLang() === 'he';
-    if (isHe) return data.messageHe || data.message || serverMessage(isHe);
-    return data.messageEn || data.message || serverMessage(isHe);
+    // the server words its messages in Hebrew and English only
+    if (getEffectiveLang() === 'he') return data.messageHe || data.message || serverMessage(tr);
+    return data.messageEn || data.message || serverMessage(tr);
   }
 
   // fetch + JSON that never leaks "Failed to fetch" or "Unexpected token <" to the screen (QA Q3):
   // a dropped connection becomes a localised error with code NETWORK, a non-JSON body becomes {}.
   async function request(url, options) {
-    const res = await fetchOrNetworkError(fetch, url, options, getEffectiveLang() === 'he');
+    const res = await fetchOrNetworkError(fetch, url, options, tr);
     const data = await readJsonSafe(res);
     return { res, data };
   }

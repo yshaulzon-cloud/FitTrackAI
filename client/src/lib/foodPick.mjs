@@ -4,6 +4,8 @@
 //   { name, nameHe, nameEn, cal, p, c, f, fb, serving }   — values per 100 g,
 // `serving` = grams of one natural portion (an egg, a pita) or null when unknown.
 
+import { foodName } from './mealLine.mjs';
+
 export const MIN_GRAMS = 1;
 export const MAX_GRAMS = 2000;
 
@@ -42,12 +44,13 @@ export function shareOfTarget(value, target) {
 }
 
 // The POST /nutrition/log body for this pick. The numbers are the ones the user saw
-// in the picker, so what is saved is exactly what was on screen.
-export function pickPayload(food, grams, isHe) {
+// in the picker, so what is saved is exactly what was on screen. `loc` = { tr, isHe };
+// the name is the one the search showed (food.name is already in the language that was asked for).
+export function pickPayload(food, grams, { tr, isHe }) {
   const n = portionNumbers(food, grams);
-  const name = isHe ? (food.nameHe || food.name) : (food.nameEn || food.name);
+  const name = foodName(food, isHe);
   return {
-    description: isHe ? `${n.grams} גרם ${name}` : `${n.grams} g ${name}`,
+    description: tr('measure.gramsOfFood', { grams: n.grams, name }),
     nutrition: {
       calories: n.calories, protein: n.protein, carbs: n.carbs, fat: n.fat, fiber: n.fiber,
       englishName: food.nameEn || null,
@@ -70,18 +73,18 @@ export const capSuggestions = (results) => (Array.isArray(results) ? results.sli
 // picker: "1 unit · 50 g". Specific measures first; the generic "serving" only when it is not the
 // same weight as one of them (a cup of rice IS the serving of rice — show "cup").
 const UNIT_ORDER = ['unit', 'slice', 'cup', 'tbsp', 'tsp'];
-const UNIT_LABEL = {
-  unit: { he: 'יחידה', en: 'unit' },
-  slice: { he: 'פרוסה', en: 'slice' },
-  cup: { he: 'כוס', en: 'cup' },
-  tbsp: { he: 'כף', en: 'tbsp' },
-  tsp: { he: 'כפית', en: 'tsp' },
-  serving: { he: 'מנה', en: 'serving' },
+const UNIT_LABEL_KEY = {
+  unit: 'measure.unit',
+  slice: 'measure.slice',
+  cup: 'measure.cup',
+  tbsp: 'measure.tbsp',
+  tsp: 'measure.tsp',
+  serving: 'measure.serving',
 };
 // How much one tap on − / + changes the count of that measure.
 const UNIT_STEP = { unit: 1, slice: 1, serving: 1, cup: 0.5, tbsp: 0.5, tsp: 0.5 };
 
-export function unitChoices(food, isHe) {
+export function unitChoices(food, tr) {
   const out = [];
   const seen = new Set();
   const add = (key, grams) => {
@@ -90,7 +93,7 @@ export function unitChoices(food, isHe) {
     const w = Math.round(g * 10) / 10;
     if (seen.has(w)) return;
     seen.add(w);
-    out.push({ key, grams: w, step: UNIT_STEP[key], label: UNIT_LABEL[key][isHe ? 'he' : 'en'] });
+    out.push({ key, grams: w, step: UNIT_STEP[key], label: tr(UNIT_LABEL_KEY[key]) });
   };
   const u = (food && food.units) || {};
   for (const k of UNIT_ORDER) add(k, u[k]);

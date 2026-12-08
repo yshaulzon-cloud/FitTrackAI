@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { GYM_KIT, EQUIPMENT_OPTIONS, toggleEquipment, isGymKitOn, toggleGymKit } from './equipmentPick.mjs';
+import { HE, EN } from './testTr.mjs';
 
 const require = createRequire(import.meta.url);
 const { EQUIPMENT, normalizeEquipment } = require('../../../server/utils/equipment.js');
@@ -18,7 +19,7 @@ test('GYM_KIT is every real server equipment value (everything but none)', () =>
 
 test('EQUIPMENT_OPTIONS: one chip per server value, in server order, with both languages', () => {
   assert.deepEqual(EQUIPMENT_OPTIONS.map((o) => o.value), EQUIPMENT);
-  for (const o of EQUIPMENT_OPTIONS) assert.ok(o.he && o.en, o.value);
+  for (const o of EQUIPMENT_OPTIONS) assert.ok(o.label || (HE.tr(o.key) && EN.tr(o.key)), o.value);
 });
 
 test('single chip: toggles on and off', () => {

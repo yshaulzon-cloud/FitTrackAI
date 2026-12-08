@@ -11,28 +11,18 @@ export function roundedDeltaPct(deltaPct) {
   return Math.round(Math.abs(n));
 }
 
-// → { label, summary, detail }   detail is only set on rest days
-export function dayTypeNote({ type, deltaPct } = {}, isHe = true) {
+// → { label, summary, detail }   detail is only set on rest days.   `tr` = the translator of useLang().
+export function dayTypeNote({ type, deltaPct } = {}, tr) {
   const isTraining = type === 'training';
   const pct = roundedDeltaPct(deltaPct);
-  const higher = Number(deltaPct) > 0;
 
-  const label = isTraining
-    ? (isHe ? 'יום אימון' : 'Training day')
-    : (isHe ? 'יום מנוחה' : 'Rest day');
+  const label = isTraining ? tr('dayNote.trainingDay') : tr('dayNote.restDay');
 
   let summary;
-  if (pct === 0) {
-    summary = isHe ? 'היעד היום כרגיל.' : 'Today\'s target is as usual.';
-  } else if (isHe) {
-    summary = `היעד היום ${higher ? 'גבוה' : 'נמוך'} בכ-${pct}% מהרגיל. הממוצע השבועי נשאר אותו דבר.`;
-  } else {
-    summary = `Today's target is about ${pct}% ${higher ? 'above' : 'below'} usual. Your weekly average stays the same.`;
-  }
+  if (pct === 0) summary = tr('dayNote.asUsual');
+  else summary = Number(deltaPct) > 0 ? tr('dayNote.higher', { pct }) : tr('dayNote.lower', { pct });
 
-  const detail = isTraining ? null : (isHe
-    ? 'מנוחה היא חלק מהאימון: השרירים נבנים בזמן ההתאוששות. תיעוד ארוחה או שינה ישמור על הרצף גם היום.'
-    : 'Rest is part of training: muscle is built while you recover. Logging a meal or sleep today still keeps your streak.');
+  const detail = isTraining ? null : tr('dayNote.restDetail');
 
   return { label, summary, detail };
 }

@@ -1,24 +1,30 @@
 // Structured items for a suggested-menu meal.
 //
-// The 30 menu plans (data/mealPlans.js) write each meal as foods with explicit weights
-// ("150 גרם חזה עוף + 200 גרם סלט ירקות"), and the meal's calories / protein / carbs / fat are
-// computed from the food database when that module loads; they are the authoritative numbers. This module splits the line into items
-// and gives each one a share of those totals, so the UI can show per-food
-// nutrition and the user can edit a single food:
+// The menu plans (data/mealPlans.js) keep each meal as data (`parts`: food and grams), and the meal's calories /
+// protein / carbs / fat are computed from the food database when that module loads; they are the authoritative
+// numbers. This module turns the parts into items and gives each one a share of those totals, so the UI can show
+// per-food nutrition and the user can edit a single food:
 //
-//   item = { name: { he, en }, grams, calories, protein, carbs, fat, estimated }
+//   item = { name: { he, en }, grams, calories, protein, carbs, fat, estimated, measure }
+//
+// `name` is the food as the menu writes it, amount included ("2 ביצים", "כוס אורז (160 גרם)"); `measure` is what the
+// meal editor needs to change that amount by count or by grams (utils/menuLine.js). Grams and numbers come from the
+// parts, never from reading the words back.
 //
 // How an item's share is worked out
-//   1. find the food in FOOD_DB (values per 100 g) by the longest key contained
-//      in the component text; the quantity comes from an explicit amount
-//      ("150 גרם", "200 מ״ל"), else a count × a typical unit weight, else 100 g;
+//   1. the food and the grams of the part; a meal without parts is read from its line: the food in FOOD_DB by the
+//      longest name in the text, the quantity from an explicit amount ("150 גרם"), else a count × a typical unit
+//      weight, else 100 g;
 //   2. raw nutrition = per-100 g × grams / 100 (0 when the food is not in FOOD_DB);
 //   3. the raw values are scaled so the items add up to the meal's totals
 //      (largest-remainder rounding: the sums are exactly equal, never off by 1).
 // An item is `estimated: true` when the food is not in FOOD_DB (no nutrition basis); `quantityGuessed` marks a quantity
 // that was not written in the menu line. The UI marks estimated items with "~".
-const { estimator } = require('./calculations');
+const { estimator, FOOD_DB } = require('./calculations');
 const { mealText, mealParts } = require('./mealText');
+const { writePart, editMeasure } = require('./menuLine');
+
+const entryById = new Map(FOOD_DB.map((e) => [e.id, e]));
 
 const MACROS = ['calories', 'protein', 'carbs', 'fat'];
 
@@ -71,12 +77,32 @@ function splitComponents(line) {
   return String(line || '').split(/\s+\+\s+|\s*\+\s*(?=\S)/).map((s) => s.trim()).filter(Boolean);
 }
 
-// Items for one meal ({ he, en, calories, protein, carbs, fat }).
-function parseMealItems(meal) {
+// the items of a meal that is data
+function fromParts(parts) {
+  return parts.map((part) => {
+    const food = entryById.get(part.id) || null;
+    const he = editMeasure(part, 'he');
+    return {
+      he: writePart(part, 'he').text,
+      en: writePart(part, 'en').text,
+      grams: Math.round(part.amount * 10) / 10,
+      estimated: !food,
+      quantityGuessed: false,
+      nutrition: food ? per(food, part.amount) : { calories: 0, protein: 0, carbs: 0, fat: 0 },
+      measure: he.by === 'count' ? { by: 'count', per: he.per, split: he.split, he: wording(he), en: wording(editMeasure(part, 'en')) }
+        : { by: 'grams', he: wording(he), en: wording(editMeasure(part, 'en')) },
+    };
+  });
+}
+// the words of a measure in one language (what is the same for every language stays outside)
+const wording = (m) => (m.by === 'count' ? { food: m.food, line: m.line, amount: m.amount, numbers: m.numbers, decimal: m.decimal } : { food: m.food, line: m.line });
+
+// the items of a meal that is only a line of text
+function fromText(meal) {
   const heParts = splitComponents(meal.he);
   const enParts = splitComponents(meal.en);
   const useEn = enParts.length === heParts.length;
-  const raw = heParts.map((he, i) => {
+  return heParts.map((he, i) => {
     // The Hebrew line first; its English twin only if the Hebrew names no food.
     // Food and quantity come from the same reading, so they always agree.
     const found = analyse(he) || (useEn ? analyse(enParts[i]) : null);
@@ -85,12 +111,20 @@ function parseMealItems(meal) {
     const nutrition = food ? per(food, q.grams) : { calories: 0, protein: 0, carbs: 0, fat: 0 };
     return { he, en: useEn ? enParts[i] : he, grams: q.grams, estimated: !food, quantityGuessed: q.guessed, nutrition };
   });
+}
+
+// Items for one meal ({ he, en, calories, protein, carbs, fat, parts? }).
+function parseMealItems(meal) {
+  const raw = Array.isArray(meal.parts) ? fromParts(meal.parts) : fromText(meal);
   if (raw.length === 0) return [];
 
   // Calories decide each item's weight; a macro the matched foods lack entirely
   // falls back to the calorie split, so no item ends up with an empty share.
   const calW = raw.map((r) => r.nutrition.calories);
-  const out = raw.map((r) => ({ name: { he: r.he, en: r.en }, grams: r.grams, estimated: r.estimated, quantityGuessed: r.quantityGuessed }));
+  const out = raw.map((r) => ({
+    name: { he: r.he, en: r.en }, grams: r.grams, estimated: r.estimated, quantityGuessed: r.quantityGuessed,
+    ...(r.measure ? { measure: r.measure } : {}),
+  }));
   const calAlloc = allocate(meal.calories || 0, calW);
   calAlloc.forEach((v, i) => { out[i].calories = v; });
   for (const key of ['protein', 'carbs', 'fat']) {
@@ -103,13 +137,18 @@ function parseMealItems(meal) {
 
 // Same meal with `items` attached. Never mutates the input (menu plans are shared).
 // With `lang` (a UI language tag, task 2h) the meal also carries `text`: the line written from the food names and the
-// amounts in that language (utils/mealText.js), and each item's name gets `text` (its part of the line) and `food`
-// (just the food's name). `he` and `en` are unchanged.
+// amounts in that language (utils/mealText.js); each item's name gets `text` (its part of the line) and `food` (just
+// the food's name), and its measure gets the words of that language too. `he` and `en` are unchanged.
 function withItems(meal, lang = null) {
   const items = parseMealItems(meal);
   if (!lang) return { ...meal, items };
   const parts = mealParts(meal, lang);
-  if (parts.length === items.length) items.forEach((it, i) => { it.name = { ...it.name, text: parts[i].text, food: parts[i].name }; });
+  if (parts.length === items.length) {
+    items.forEach((it, i) => {
+      it.name = { ...it.name, text: parts[i].text, food: parts[i].name };
+      if (it.measure) it.measure = { ...it.measure, text: wording(editMeasure(meal.parts[i], lang)) };
+    });
+  }
   return { ...meal, items, text: mealText(meal, lang) };
 }
 

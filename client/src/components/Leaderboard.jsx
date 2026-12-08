@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { useLang } from '../context/LanguageContext';
 import { useLegal } from '../context/LegalContext';
 import { fmtNumber } from '../lib/format.mjs';
-import StatIcon from './StatIcon';
+import AppIcon from './AppIcon';
+import { layoutBoard } from '../lib/boardLayout.mjs';
 
 function useBoard(api) {
   const [board, setBoard] = useState(null);
@@ -94,6 +95,63 @@ function LoadState({ failed, onRetry }) {
   );
 }
 
+// The ⋮ of someone else's row, and what it opens: report or hide (Google Play's rules for content users write).
+function MoreButton({ entry, open, onToggle }) {
+  const { tr } = useLang();
+  return (
+    <button type="button" className="lb-row__more" aria-expanded={open}
+      aria-label={tr('leaderboard.options', { v1: entry.nickname })} onClick={onToggle}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
+    </button>
+  );
+}
+
+function RowActions({ busy, onReport, onHide }) {
+  const { tr } = useLang();
+  return (
+    <div className="lb-row__actions">
+      <button type="button" disabled={busy} onClick={onReport}>{tr('leaderboard.report')}</button>
+      <button type="button" disabled={busy} onClick={onHide}>{tr('leaderboard.hide')}</button>
+    </div>
+  );
+}
+
+// First in the middle and highest. The list order stays first, second, third (for screen readers);
+// only the columns are swapped.
+const PODIUM_COLUMN = [2, 1, 3];
+
+function Podium({ rows, openRow, onToggle }) {
+  const { tr } = useLang();
+  return (
+    <ol className="lb-podium">
+      {PODIUM_COLUMN.map((column, i) => {
+        const e = rows[i];
+        if (!e) {
+          return (
+            <li key={`empty-${column}`} className={`lb-pod lb-pod--${i + 1} lb-pod--empty`} style={{ order: column }} aria-hidden="true">
+              <span className="lb-pod__step" />
+            </li>
+          );
+        }
+        // the real rank decides the height and the medal: two first places stand equally high
+        return (
+          <li key={e.id || 'me'} className={`lb-pod lb-pod--${e.rank <= 3 ? e.rank : 'other'}${e.isMe ? ' lb-pod--me' : ''}`} style={{ order: column }}>
+            <span className="sr-only">{e.rank}</span>
+            <span className="lb-pod__crown">{e.rank === 1 && <AppIcon name="crown" size={30} />}</span>
+            <bdi className="lb-pod__name">{e.nickname}</bdi>
+            {e.isMe && <span className="lb-row__me">{tr('leaderboard.me')}</span>}
+            <span className="lb-pod__xp" dir="ltr">{fmtNumber(e.xp)} XP</span>
+            <span className="lb-pod__step" aria-hidden="true">
+              {e.rank <= 3 ? <AppIcon name="medal" rank={e.rank} size={36} /> : <span className="lb-pod__number">{e.rank}</span>}
+            </span>
+            {e.id && <MoreButton entry={e} open={openRow === e.id} onToggle={() => onToggle(e.id)} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 // Journey → Leaders
 export default function Leaderboard({ api, onManage }) {
   const { tr } = useLang();
@@ -122,7 +180,7 @@ export default function Leaderboard({ api, onManage }) {
   if (!board.joined) {
     return (
       <div className="lb-card">
-        <div className="lb-card__title"><StatIcon type="trophy" color="var(--c-fat)" size={18} /> {tr('leaderboard.title')}</div>
+        <div className="lb-card__title"><AppIcon name="trophy" size={20} /> {tr('leaderboard.title')}</div>
         <p className="lb-card__text">{tr('leaderboard.explain')}</p>
         <p className="lb-card__text">{tr('leaderboard.prize')}</p>
         <Membership api={api} board={board} onChange={setBoard} />
@@ -132,34 +190,43 @@ export default function Leaderboard({ api, onManage }) {
 
   const entries = board.entries || [];
   const scored = board.scored ?? entries.filter((e) => e.xp > 0).length;
+  const { podium, rest, apart } = layoutBoard(entries);
+  const toggle = (id) => setOpenRow(openRow === id ? null : id);
+  const actions = (id) => ({ busy, onReport: () => moderate('report', post(id), 'leaderboard.reported'), onHide: () => moderate('hide', post(id)) });
+  const openOnPodium = podium.find((e) => e.id && e.id === openRow);
+  const row = (e) => (
+    <li key={e.id || 'me'} className={`lb-row${e.rank === 4 || e.rank === 5 ? ' lb-row--high' : ''}${e.isMe ? ' lb-row--me' : ''}`}>
+      <span className="lb-row__rank">{e.xp > 0 ? e.rank : '–'}</span>
+      <span className="lb-row__name">
+        <bdi>{e.nickname}</bdi>
+        {e.isMe && <span className="lb-row__me">{tr('leaderboard.me')}</span>}
+      </span>
+      <span className="lb-row__xp" dir="ltr">{fmtNumber(e.xp)} XP</span>
+      {e.id ? <MoreButton entry={e} open={openRow === e.id} onToggle={() => toggle(e.id)} /> : <span className="lb-row__more" aria-hidden="true" />}
+      {e.id && openRow === e.id && <RowActions {...actions(e.id)} />}
+    </li>
+  );
   return (
     <>
-      <div className="lb-week">{tr('leaderboard.week')}</div>
-      <ol className="lb-list">
-        {entries.map((e, i) => (
-          <li key={e.id || `me-${i}`} className={`lb-row${e.isMe ? ' lb-row--me' : ''}`}>
-            <span className="lb-row__rank">{e.xp > 0 ? e.rank : '–'}</span>
-            <span className="lb-row__name">
-              <bdi>{e.nickname}</bdi>
-              {e.isMe && <span className="lb-row__me">{tr('leaderboard.me')}</span>}
-            </span>
-            <span className="lb-row__xp" dir="ltr">{fmtNumber(e.xp)} XP</span>
-            {e.id ? (
-              <button type="button" className="lb-row__more" aria-expanded={openRow === e.id}
-                aria-label={tr('leaderboard.options', { v1: e.nickname })}
-                onClick={() => setOpenRow(openRow === e.id ? null : e.id)}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
-              </button>
-            ) : <span className="lb-row__more" aria-hidden="true" />}
-            {e.id && openRow === e.id && (
-              <div className="lb-row__actions">
-                <button type="button" disabled={busy} onClick={() => moderate('report', post(e.id), 'leaderboard.reported')}>{tr('leaderboard.report')}</button>
-                <button type="button" disabled={busy} onClick={() => moderate('hide', post(e.id))}>{tr('leaderboard.hide')}</button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
+      <div className="lb-week"><AppIcon name="trophy" size={20} /> {tr('leaderboard.week')}</div>
+      {podium.length > 0 && (
+        <div className="lb-stage">
+          <Podium rows={podium} openRow={openRow} onToggle={toggle} />
+          {openOnPodium && (
+            <div className="lb-stage__actions">
+              <bdi>{openOnPodium.nickname}</bdi>
+              <RowActions {...actions(openOnPodium.id)} />
+            </div>
+          )}
+        </div>
+      )}
+      {rest.length > 0 && <ol className="lb-list">{rest.map(row)}</ol>}
+      {apart && (
+        <>
+          {podium.length > 0 && <div className="lb-gap" aria-hidden="true"><i /><i /><i /></div>}
+          <ol className="lb-list">{row(apart)}</ol>
+        </>
+      )}
       {scored === 0 && <p className="lb-note">{tr('leaderboard.empty')}</p>}
       {scored < 2 && <p className="lb-note">{tr('leaderboard.needTwo')}</p>}
       {message && <p className="lb-note" role="status">{message}</p>}

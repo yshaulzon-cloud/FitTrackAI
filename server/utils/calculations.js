@@ -401,7 +401,7 @@ const { FOOD_DB } = require('../data/foods');
  * Returns null when no food is recognised.
  */
 const { createEstimator } = require('./foodText');
-const estimator = createEstimator(FOOD_DB, require('../data/portions'), { foods: require('../data/foods').FOODS });
+const estimator = createEstimator(FOOD_DB, require('../data/portions'), { foods: require('../data/foods').FOODS, aliases: require('../data/menuWords').aliases });
 
 function estimateNutrition(description) {
   return estimator.estimate(description);

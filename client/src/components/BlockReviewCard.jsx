@@ -3,6 +3,7 @@ import LevelUpgradeSheet, { levelName } from './LevelUpgradeSheet';
 import { useUnits } from '../context/UnitsContext';
 import { weeklyAverage, weeklyTargetText, formatSignedKg } from '../lib/bodyWeightReview.mjs';
 import '../styles/program-plan.css';
+import { exerciseName } from '../lib/exerciseNames.mjs';
 import { useLang } from '../context/LanguageContext';
 
 // Task 10: "Block N summary". Contract C12:
@@ -13,13 +14,6 @@ import { useLang } from '../context/LanguageContext';
 // The level-upgrade offer (task 9) lives only here, and only when the caller
 // can act on it (onUpgradeAccept passed).
 
-const englishPart = (name) => {
-  const m = String(name || '').match(/\(([^)]+)\)/);
-  return m ? m[1] : String(name || '');
-};
-// "לחיצת חזה שטוח (Bench Press)" → "לחיצת חזה שטוח": the narrow rows cut the
-// full name mid-parenthesis, and mixed-direction text truncates badly.
-const hebrewPart = (name) => String(name || '').replace(/\s*\([^)]*\)\s*$/, '') || String(name || '');
 const round1 = (n) => Math.round(n * 10) / 10;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const signed = (n, digits = 1) => {
@@ -121,7 +115,7 @@ export default function BlockReviewCard({ review, upgrade, isHe, onDismiss, onUp
               const cls = ch > 0 ? 'pp-up' : ch < 0 ? 'pp-down' : '';
               return (
                 <div key={l.name} className="pp-row">
-                  <span className="pp-row-name">{isHe ? hebrewPart(l.name) : englishPart(l.name)}</span>
+                  <span className="pp-row-name">{exerciseName(l.name, isHe)}</span>
                   <span className="pp-row-val" dir="ltr">{u.lift(round1(l.startE1rm), { withUnit: false })} → {u.lift(round1(l.endE1rm))}</span>
                   <span className={cls} dir="ltr">{signed(ch)}%</span>
                 </div>

@@ -1,7 +1,9 @@
 // Run with:  node --test src/lib/sleepWeek.test.mjs   (from client/)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sleepWeek, nightsLabel } from './sleepWeek.mjs';
+import fs from 'node:fs';
+import { sleepWeek, QUALITIES } from './sleepWeek.mjs';
+import { makeTranslator } from './i18n.mjs';
 
 // Wednesday 25 Nov 2026, mid-afternoon, device-local. The window is Thu 19 … Wed 25.
 const TODAY = new Date(2026, 10, 25, 15, 30);
@@ -104,10 +106,29 @@ test('days array: oldest first, today last', () => {
   assert.equal(w.days[6].hours, 8);
 });
 
-test('nightsLabel', () => {
-  assert.equal(nightsLabel(5, true), 'מתוך 5 לילות');
-  assert.equal(nightsLabel(1, true), 'מתוך לילה אחד');
-  assert.equal(nightsLabel(2, true), 'מתוך 2 לילות');
-  assert.equal(nightsLabel(5, false), 'from 5 nights');
-  assert.equal(nightsLabel(1, false), 'from 1 night');
+const catalog = (id) => JSON.parse(fs.readFileSync(new URL(`../locales/${id}.json`, import.meta.url), 'utf8'));
+const LANGS = ['he', 'en', 'zh', 'hi', 'es', 'fr', 'ar', 'bn', 'pt', 'ru', 'ur', 'id'];
+const translator = (id) => makeTranslator({ variant: id, locale: id, catalogs: { [id]: catalog(id), en: catalog('en'), he: catalog('he') } });
+
+test('"from N nights" follows the plural rules of the language', () => {
+  const label = (id, count) => translator(id).tr('plural.fromNights', { count });
+  assert.equal(label('he', 1), 'מתוך לילה אחד');
+  assert.equal(label('he', 2), 'מתוך 2 לילות');
+  assert.equal(label('he', 5), 'מתוך 5 לילות');
+  assert.equal(label('en', 1), 'from 1 night');
+  assert.equal(label('en', 5), 'from 5 nights');
+  assert.equal(label('ar', 2), 'من ليلتين');
+  assert.equal(label('ar', 5), 'من 5 ليالٍ');
+  assert.equal(label('ru', 5), 'за 5 ночей');
+  assert.equal(label('ru', 2), 'за 2 ночи');
+});
+
+test('every sleep quality and the "under 4 hours" chip have their own text in every language', () => {
+  for (const id of LANGS) {
+    const own = catalog(id);
+    for (const q of QUALITIES) assert.ok(own[`t.sleepQuality_${q}`], `${id}: t.sleepQuality_${q} is missing`);
+    assert.ok(own['sleepTracker.underFourHours'], `${id}: sleepTracker.underFourHours is missing`);
+  }
+  // A "<4" symbol is mirrored to "4>" inside right-to-left text.
+  for (const id of ['he', 'ar', 'ur']) assert.ok(!catalog(id)['sleepTracker.underFourHours'].includes('<'), `${id}: use words, not "<"`);
 });

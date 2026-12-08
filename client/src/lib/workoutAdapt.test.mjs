@@ -6,6 +6,7 @@ import {
   recommend, planNextTime, easeForSleep, markTooHard, restoreTooHard, tooHardAtFor, clearTooHard, tooHardKey,
   isAdaptEnabled, setAdaptEnabled, explain,
 } from './workoutAdapt.mjs';
+import { HE, EN } from './testTr.mjs';
 
 // A session in the C6 shape: sess(date, targetReps, [reps, weight], ...)
 const sess = (date, targetReps, ...sets) => ({ date, targetReps, phase: 'build', tooHard: false, sets: sets.map(([reps, weight]) => ({ reps, weight })) });
@@ -76,16 +77,16 @@ test('Leg Press: 15×100 in 12-15 and 9×100 in 8-10 → on the 8-10 day "same w
 test('no session in this range → weight of the latest build session, no increase, firstInRange', () => {
   const r = recommend({ recent: [sess('2026-11-07', '12-15', ...three(15, 100)), sess('2026-11-03', '12-15', ...three(15, 100))], targetReps: '8-10', name: LEG_PRESS });
   assert.deepEqual([r.action, r.weight, r.reps, r.firstInRange, r.reason.code], ['hold', 100, 8, true, 'firstInRange']);
-  assert.match(explain(r, true), /פעם ראשונה בטווח 8-10/);
-  assert.match(explain(r, true), /בחר משקל שאיתו תגיע ל-10 חזרות ועוד יישארו לך 2–3 בבטן/);
-  assert.match(explain(r, false), /First time in the 8-10 range/);
+  assert.match(explain(r, HE), /פעם ראשונה בטווח 8-10/);
+  assert.match(explain(r, HE), /בחר משקל שאיתו תגיע ל-10 חזרות ועוד יישארו לך 2–3 בבטן/);
+  assert.match(explain(r, EN), /First time in the 8-10 range/);
 });
 
 test('no history at all → action first with the first-time sentence', () => {
   const r = recommend({ recent: [], targetReps: '8-12', name: BENCH });
   assert.deepEqual([r.action, r.weight, r.reason.code], ['first', null, 'firstEver']);
-  assert.equal(explain(r, true), 'בחר משקל שאיתו תגיע ל-12 חזרות ועוד יישארו לך 2–3 בבטן. מהאימון הבא נציע לבד.');
-  assert.match(explain(r, false), /12 reps.*2–3 left in the tank/);
+  assert.equal(explain(r, HE), 'בחר משקל שאיתו תגיע ל-12 חזרות ועוד יישארו לך 2–3 בבטן. מהאימון הבא נציע לבד.');
+  assert.match(explain(r, EN), /12 reps.*2–3 left in the tank/);
   // only a placeholder or only empty sets: still nothing to build on
   assert.equal(recommend({ recent: [{ date: 'd', targetReps: '8-12', tooHard: true, sets: [] }], targetReps: '8-12' }).action, 'first');
   assert.equal(recommend({ recent: [{ date: 'd', sets: [] }], targetReps: '8-12' }).action, 'first');
@@ -121,11 +122,11 @@ test('Bench 40 kg 12/12/12 in 8-12: once → hold with oneMore; twice → 42.5 �
   const s1 = sess('2026-11-01', '8-12', ...three(12, 40));
   const once = recommend({ recent: [s1], targetReps: '8-12', name: BENCH });
   assert.deepEqual([once.action, once.weight, once.reps, once.reason.code], ['hold', 40, 12, 'oneMore']);
-  assert.equal(explain(once, true), 'עוד אימון אחד כזה ועולים במשקל');
+  assert.equal(explain(once, HE), 'עוד אימון אחד כזה ועולים במשקל');
   const twice = recommend({ recent: [sess('2026-11-04', '8-12', ...three(12, 40)), s1], targetReps: '8-12', name: BENCH });
   assert.deepEqual([twice.action, twice.weight, twice.reps, twice.reason.code], ['increase', 42.5, 8, 'readyTwice']);
-  assert.equal(explain(twice, true), 'פעמיים ברצף הגעת ל-12 חזרות בכל הסטים עם 40 ק״ג');
-  assert.equal(explain(twice, false), 'Twice in a row you hit 12 reps on every set at 40 kg');
+  assert.equal(explain(twice, HE), 'פעמיים ברצף הגעת ל-12 חזרות בכל הסטים עם 40 ק״ג');
+  assert.equal(explain(twice, EN), 'Twice in a row you hit 12 reps on every set at 40 kg');
   assert.equal(twice.perHand, false);
 });
 
@@ -159,14 +160,14 @@ test('Lateral Raise 8 kg (step > 10 %): 15/15/15 twice → 8 kg × 17 (repsFirst
   const r = recommend({ recent: [s15b, s15a], targetReps: '12-15', name: LATERAL });
   assert.deepEqual([r.action, r.weight, r.reps, r.reason.code], ['hold', 8, 17, 'repsFirst']);
   assert.equal(r.perHand, true);
-  assert.equal(explain(r, true), 'הקפיצה הבאה גדולה מדי, אז קודם עוד 2 חזרות');
+  assert.equal(explain(r, HE), 'הקפיצה הבאה גדולה מדי, אז קודם עוד 2 חזרות');
   const s17a = sess('2026-11-08', '12-15', ...three(17, 8));
   const one17 = recommend({ recent: [s17a, s15b, s15a], targetReps: '12-15', name: LATERAL });
   assert.deepEqual([one17.action, one17.weight, one17.reps, one17.reason.code], ['hold', 8, 17, 'oneMore']);
   const two17 = recommend({ recent: [sess('2026-11-11', '12-15', ...three(17, 8)), s17a, s15b], targetReps: '12-15', name: LATERAL });
   assert.deepEqual([two17.action, two17.weight, two17.reps, two17.reason.code], ['increase', 9, 12, 'readyTwice']);
-  assert.match(explain(two17, true), /17 חזרות בכל הסטים עם 8 ק״ג לכל יד/);
-  assert.match(explain(two17, false), /8 kg per hand/);
+  assert.match(explain(two17, HE), /17 חזרות בכל הסטים עם 8 ק״ג לכל יד/);
+  assert.match(explain(two17, EN), /8 kg per hand/);
 });
 
 test('increase rounding is never below one real step', () => {
@@ -234,14 +235,14 @@ test('Push Ups 15/15/15 in 10-15 twice → harder: Decline Push Ups (once → on
   const s1 = sess('2026-11-01', '10-15', ...three(15, 0));
   const once = recommend({ recent: [s1], targetReps: '10-15', name: PUSH_UPS, location: 'home' });
   assert.deepEqual([once.action, once.reason.code], ['hold', 'oneMore']);
-  assert.match(explain(once, true), /עולים שלב/);
+  assert.match(explain(once, HE), /עולים שלב/);
   const r = recommend({ recent: [sess('2026-11-04', '10-15', ...three(15, 0)), s1], targetReps: '10-15', name: PUSH_UPS, location: 'home' });
   assert.equal(r.action, 'harder');
   assert.equal(r.reason.code, 'harder');
   assert.equal(r.harder.name, 'שכיבות סמיכה רגליים מוגבהות (Decline Push Ups)');
   assert.equal(r.reps, 10);
-  assert.match(explain(r, true), /נסה גרסה קשה יותר: שכיבות סמיכה רגליים מוגבהות$/);
-  assert.match(explain(r, false), /Try a harder version: Decline Push Ups$/);
+  assert.match(explain(r, HE), /נסה גרסה קשה יותר: שכיבות סמיכה רגליים מוגבהות$/);
+  assert.match(explain(r, EN), /Try a harder version: Decline Push Ups$/);
 });
 
 test('bodyweight without a harder variant (D7): +1 rep up to top+5, then +1 set up to 5, then the limit', () => {
@@ -265,7 +266,7 @@ test('bodyweight without a harder variant (D7): +1 rep up to top+5, then +1 set 
 test('Plank 60/60/60 → next target 65 s; +5 s steps stop at 90 s', () => {
   const r = recommend({ recent: [timedSess('2026-11-01', '45-60 שניות', 60, 60, 60)], targetReps: '45-60 שניות', name: PLANK, mode: 'time' });
   assert.deepEqual([r.action, r.durationSec, r.reason.code], ['increase', 65, 'timeAdd']);
-  assert.match(explain(r, true), /החזקת 60 שניות בכל הסטים. הפעם 65 שניות/);
+  assert.match(explain(r, HE), /החזקת 60 שניות בכל הסטים. הפעם 65 שניות/);
   const near = recommend({ recent: [timedSess('2026-11-01', '45-60 שניות', 88)], targetReps: '45-60 שניות', name: PLANK, mode: 'time' });
   assert.equal(near.durationSec, 90);
   // plank has no harder version: at 90 s it stays at the limit
@@ -380,7 +381,7 @@ test('phase return → −10 % on a real step, bottom of the range', () => {
 test('plateau → −10 % rounded with the plateau sentence', () => {
   const r = recommend({ recent: [sess('2026-11-15', '8-12', ...three(8, 60))], targetReps: '8-12', name: BENCH, plateau: true });
   assert.deepEqual([r.action, r.weight, r.reason.code], ['decrease', 55, 'plateau']); // 54 → 55
-  assert.equal(explain(r, true), 'תקוע 3 אימונים: נוריד 10% ונבנה חזרה');
+  assert.equal(explain(r, HE), 'תקוע 3 אימונים: נוריד 10% ונבנה חזרה');
 });
 
 // ── prefill and "next time" ───────────────────────────────────────────────
@@ -442,21 +443,21 @@ test('every reason code has a Hebrew and an English sentence', () => {
     for (const extra of [{}, { kind: 'time' }, { kind: 'bodyweight' }, { kind: 'weight' }]) {
       for (const weight of [0, 40]) {
         const rec = { weight, perHand: false, reason: { code, reps: 10, from: 40, min: 8, max: 12, name: PUSH_UPS, to: 11, sets: 4, sec: 90, fromSec: 60, toSec: 65, ...extra } };
-        const he = explain(rec, true); const en = explain(rec, false);
+        const he = explain(rec, HE); const en = explain(rec, EN);
         assert.ok(he.length > 5 && !/undefined|null|NaN/.test(he), `${code} he: ${he}`);
         assert.ok(en.length > 5 && !/undefined|null|NaN/.test(en), `${code} en: ${en}`);
         assert.ok(/[א-ת]/.test(he), `${code} he is Hebrew`);
       }
     }
   }
-  assert.equal(explain(null, true), '');
+  assert.equal(explain(null, HE), '');
 });
 
 test('no sentence promises results or a fixed schedule', () => {
   const codes = ['readyTwice', 'topPlusTwo', 'oneMore', 'repsFirst', 'plateau', 'harder', 'bwAddRep', 'bwAddSet', 'timeAdd', 'timeHarder', 'deload', 'return', 'firstInRange', 'firstEver', 'atMax'];
   for (const code of codes) {
     const rec = { weight: 40, reason: { code, reps: 10, from: 40, min: 8, max: 12, name: PUSH_UPS, to: 11, sets: 4, sec: 90, fromSec: 60, toSec: 65 } };
-    for (const s of [explain(rec, true), explain(rec, false)]) {
+    for (const s of [explain(rec, HE), explain(rec, EN)]) {
       assert.ok(!/שריר|שומן|muscle|fat|כל \d+ שבועות|every \d+ weeks|guarantee|מובטח/i.test(s), `${code}: ${s}`);
     }
   }

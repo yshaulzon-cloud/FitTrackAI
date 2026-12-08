@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
+import AppIcon from './AppIcon';
 import { useUnits } from '../context/UnitsContext';
 import { fmtDate } from '../lib/format.mjs';
 import WorkoutSession, { readActiveSession, clearActiveSession } from './WorkoutSession';
@@ -15,25 +16,11 @@ import { useBackHandler } from '../lib/useBackStack';
 import { cycleStatus } from '../lib/workoutCycle.mjs';
 import { isAdaptEnabled, sessionsFor, recommend, isPerHand, tooHardAtFor } from '../lib/workoutAdapt.mjs';
 import BlockReviewCard from './BlockReviewCard';
+import { exerciseName, englishName, repsText } from '../lib/exerciseNames.mjs';
+import { translateDayName } from '../lib/dayNames.mjs';
+import { muscleName } from '../lib/muscles.mjs';
 import '../styles/program-plan.css';
 
-// Muscle group translations
-const muscleGroupMap = {
-  'חזה': 'Chest', 'גב': 'Back', 'כתפיים': 'Shoulders', 'זרועות': 'Arms',
-  'רגליים': 'Legs', 'תאומים': 'Calves', 'ליבה': 'Core', 'אירובי': 'Cardio', 'כללי': 'General',
-};
-
-// Extract English name from "Hebrew (English)" format
-function getEnglishName(name) {
-  const match = name.match(/\(([^)]+)\)/);
-  return match ? match[1] : name;
-}
-
-// Get display name based on language
-function getExerciseName(name, lang) {
-  if (lang === 'he') return name;
-  return getEnglishName(name);
-}
 
 function fmtClock(totalSec) {
   const m = Math.floor(totalSec / 60);
@@ -41,10 +28,6 @@ function fmtClock(totalSec) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
-function getMuscleGroup(group, lang) {
-  if (lang === 'he') return group;
-  return muscleGroupMap[group] || group;
-}
 
 // A day name may carry a trailing "(focus)" — the training emphasis, e.g.
 // "פלג גוף עליון (כוח)". We split it off so the title stays clean and the focus
@@ -60,29 +43,15 @@ function splitDay(day) {
   return { base: m[1].trim(), focus };
 }
 
-function translateDay(s, lang) {
-  if (lang === 'he') return s;
-  return s
-    .replace(/יום א'/g, 'Day 1').replace(/יום ב'/g, 'Day 2').replace(/יום ג'/g, 'Day 3')
-    .replace(/יום ד'/g, 'Day 4').replace(/יום ה'/g, 'Day 5').replace(/יום ו'/g, 'Day 6')
-    .replace('פלג גוף עליון', 'Upper Body').replace('פלג גוף תחתון', 'Lower Body')
-    .replace('אירובי קל', 'Light Cardio').replace('ליבה', 'Core')
-    .replace('Full Body קל / אירובי', 'Light Full Body / Cardio')
-    .replace('Full Body + ליבה', 'Full Body + Core')
-    .replace('אירובי קל + ליבה', 'Light Cardio + Core');
-}
-
 // The clean day title (no focus annotation), translated.
-function getDayName(day, lang) {
-  return translateDay(splitDay(day).base, lang);
+function getDayName(day, lang, tr) {
+  return translateDayName(splitDay(day).base, lang === 'he', tr);
 }
 
 // The focus subtitle (or null): the training emphasis, translated.
-function getDayFocus(day, lang) {
+function getDayFocus(day, lang, tr) {
   const { focus } = splitDay(day);
-  if (!focus) return null;
-  if (lang === 'he') return focus;
-  return focus.replace('כוח', 'Strength').replace('היפרטרופיה', 'Hypertrophy');
+  return focus ? translateDayName(focus, lang === 'he', tr) : null;
 }
 
 // Adjust exercises and sets based on available time
@@ -258,9 +227,9 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       else if (LOWER_GROUPS.has(g)) lower++;
     }
     if (upper === 0 && lower === 0) return null;
-    if (lower > upper) return lang === 'he' ? 'תחתון' : 'Lower';
-    if (upper > lower) return lang === 'he' ? 'עליון' : 'Upper';
-    return lang === 'he' ? 'גוף מלא' : 'Full';
+    if (lower > upper) return tr('workoutPlan.splitLower');
+    if (upper > lower) return tr('workoutPlan.splitUpper');
+    return tr('workoutPlan.splitFull');
   }
 
   function getDuration(dayName) {
@@ -313,7 +282,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
         }),
       });
       if (showXP && result?.xp) showXP(result.xp);
-      setMessage(`"${getDayName(day.day, lang)}" ${t.workoutSaved}`);
+      setMessage(`"${getDayName(day.day, lang, tr)}" ${t.workoutSaved}`);
       setTimeout(() => setMessage(''), 3000);
       setCompletingDay(null);
       onComplete();
@@ -326,8 +295,8 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
     }
   }
 
-  function getYouTubeLinks(exerciseName) {
-    const en = getEnglishName(exerciseName);
+  function getYouTubeLinks(rawName) {
+    const en = englishName(rawName);
     // Split on " / " to get multiple exercise names
     const parts = en.split(' / ').map(p => p.trim()).filter(Boolean);
     return parts.map(name => ({
@@ -373,8 +342,8 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
   const dateLabel = isHe
     ? `יום ${heDows[nowD.getDay()]} · ${nowD.getDate()}.${nowD.getMonth() + 1}`
     : fmtDate(nowD, { weekday: 'short', month: 'short', day: 'numeric' });
-  const dayTitle = currentDay ? getDayName(currentDay.day, lang) : (tr('workoutPlan.workoutPlan'));
-  const muscleChip =[...new Set((currentDay?.exercises || []).map((e) => getMuscleGroup(e.muscleGroup, lang)).filter(Boolean))].slice(0, 3).join(' · ');
+  const dayTitle = currentDay ? getDayName(currentDay.day, lang, tr) : (tr('workoutPlan.workoutPlan'));
+  const muscleChip =[...new Set((currentDay?.exercises || []).map((e) => muscleName(e.muscleGroup, lang === 'he', tr)).filter(Boolean))].slice(0, 3).join(' · ');
   const lastWorkout = workouts[0] || null; // history is sorted newest-first
   const lastVolume = lastWorkout?.totalVolume || 0;
   const lastDurMin = lastWorkout?.durationMinutes || 0;
@@ -383,7 +352,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
   for (const ex of adjExercises0) {
     const p = perfMap[ex.name];
     if (p?.bestWeight > 0 && (!topPr || p.bestWeight > topPr.weight)) {
-      topPr = { name: isHe ? ex.name : getEnglishName(ex.name), weight: p.bestWeight };
+      topPr = { name: exerciseName(ex.name, isHe), weight: p.bestWeight };
     }
   }
   // Per-exercise "last time" (task 5): the top set of the latest BUILD session
@@ -673,7 +642,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
               </span>
             </div>
             <div style={{ fontSize: 14, color: 'var(--text-2)', fontWeight: 600, marginBottom: 12 }}>
-              {getDayName(resumeAvailable.dayName, lang)}{resumeTotal ? ` · ${resumeDone}/${resumeTotal} ${tr('t.sets')}` : ''}
+              {getDayName(resumeAvailable.dayName, lang, tr)}{resumeTotal ? ` · ${resumeDone}/${resumeTotal} ${tr('t.sets')}` : ''}
             </div>
             <div style={{ height: 6, borderRadius: 99, background: 'var(--border-subtle)', overflow: 'hidden' }}>
               <div style={{ width: `${resumePct}%`, height: '100%', borderRadius: 99, background: '#FF9A4D' }} />
@@ -711,26 +680,26 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
         <div>
           {reviewEl}
           <div style={{ textAlign: 'center', padding: '20px 0 18px' }}>
-            <div style={{ width: 72, height: 72, margin: '0 auto 14px', borderRadius: 99, background: 'var(--accent-glow, rgba(47,227,194,.12))', border: '2px solid rgba(47,227,194,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, color: 'var(--accent)', fontWeight: 900 }}>✓</div>
+            <AppIcon name="check" size={72} style={{ margin: '0 auto 14px' }} />
             <div style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 900, color: 'var(--text-1)', marginBottom: 4 }}>
               {tr('workoutPlan.todaySWorkoutIsDone')}
             </div>
             <div style={{ fontSize: 14, color: 'var(--text-3)', fontWeight: 500 }}>
-              {getDayName(todayWorkout?.dayName || dayTitle, lang)}. {tr('workoutPlan.greatWork')}
+              {getDayName(todayWorkout?.dayName || dayTitle, lang, tr)}. {tr('workoutPlan.greatWork')}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
             <div style={{ flex: 1, textAlign: 'center', padding: '14px 6px', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text-1)', fontFamily: 'var(--font-display)' }}>{todayWorkout?.durationMinutes || 0}</div>
+              <div style={{ fontSize: 20, fontWeight: 900, lineHeight: '32px', color: 'var(--text-1)', fontFamily: 'var(--font-display)' }}>{todayWorkout?.durationMinutes || 0}</div>
               <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 600 }}>{tr('common.minutes')}</div>
             </div>
             <div style={{ flex: 1, textAlign: 'center', padding: '14px 6px', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)' }}>
-              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--text-1)', fontFamily: 'var(--font-display)' }}>{u.volume(todayWorkout?.totalVolume || 0, { withUnit: false })}</div>
+              <div style={{ fontSize: 20, fontWeight: 900, lineHeight: '32px', color: 'var(--text-1)', fontFamily: 'var(--font-display)' }}>{u.volume(todayWorkout?.totalVolume || 0, { withUnit: false })}</div>
               <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 600 }}>{`${u.liftLabel} ${tr('common.volume')}`}</div>
             </div>
             <div style={{ flex: 1, textAlign: 'center', padding: '14px 6px', borderRadius: 14, background: 'var(--accent-glow, rgba(47,227,194,.07))', border: '1px solid rgba(47,227,194,.3)' }}>
-              <div style={{ fontSize: 20, fontWeight: 900, color: 'var(--accent)', fontFamily: 'var(--font-display)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z" /></svg>
+              <div style={{ fontSize: 20, fontWeight: 900, height: 32, color: 'var(--accent)', fontFamily: 'var(--font-display)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                <img className="streak-flame" src="/streak-logo.png" alt="" />
                 {dailyStreak}
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>{tr('workoutPlan.streak')}</div>
@@ -740,9 +709,9 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 14, borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)', marginBottom: 4 }}>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 11.5, color: 'var(--text-3)', fontWeight: 700, marginBottom: 2 }}>{tr('workoutPlan.nextWorkout')}</div>
-                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>{getDayName(nextDay.day, lang)}</div>
-                {getDayFocus(nextDay.day, lang) && (
-                  <div style={{ fontSize: 11.5, color: 'var(--text-4)', fontWeight: 600, marginTop: 1 }}>{getDayFocus(nextDay.day, lang)}</div>
+                <div style={{ fontSize: 15, fontWeight: 800, color: 'var(--text-1)' }}>{getDayName(nextDay.day, lang, tr)}</div>
+                {getDayFocus(nextDay.day, lang, tr) && (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-4)', fontWeight: 600, marginTop: 1 }}>{getDayFocus(nextDay.day, lang, tr)}</div>
                 )}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600 }}>
@@ -787,13 +756,13 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 16 }}>
             {workouts.slice(0, maxPerWeek).map((w, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', borderRadius: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)' }}>
-                <div style={{ width: 26, height: 26, borderRadius: 99, background: 'var(--accent-glow, rgba(47,227,194,.13))', color: 'var(--accent)', fontSize: 13, fontWeight: 900, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}>✓</div>
+                <AppIcon name="check" size={26} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 4 }}>
                     {w.location === 'home' && (
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flex: 'none' }}><path d="M4 11l8-7 8 7M6 10v9h12v-9" /></svg>
+                      <AppIcon name="home" size={15} />
                     )}
-                    {getDayName(w.dayName, lang) || (tr('t.workout'))}
+                    {getDayName(w.dayName, lang, tr) || (tr('t.workout'))}
                   </div>
                   <div style={{ fontSize: 11.5, color: 'var(--text-3)' }}>{fmtDate(w.date)}</div>
                 </div>
@@ -851,8 +820,8 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
               {tr('workoutPlan.yourNextWorkout')}
             </div>
             <div style={{ fontSize: 21, fontWeight: 700, marginTop: 8, color: 'var(--text-1)' }}>{dayTitle}</div>
-            {currentDay && getDayFocus(currentDay.day, lang) && (
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-3)', marginTop: 2 }}>{getDayFocus(currentDay.day, lang)}</div>
+            {currentDay && getDayFocus(currentDay.day, lang, tr) && (
+              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-3)', marginTop: 2 }}>{getDayFocus(currentDay.day, lang, tr)}</div>
             )}
             <div style={{ display: 'flex', gap: 14, marginTop: 10, fontSize: 13, color: '#93A0B4', flexWrap: 'wrap' }}>
               <span>{adjExercises0.length} {tr('common.exercises')}</span>
@@ -909,10 +878,10 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                       <span style={{ width: 8, height: 8, borderRadius: 99, flex: 'none', background: MUSCLE_DOT[ex.muscleGroup] || accentVar }} />
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ display: 'block', fontSize: 14, fontWeight: 600, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {getExerciseName(ex.name, lang)}
+                          {exerciseName(ex.name, lang === 'he')}
                         </span>
                         <span style={{ display: 'block', fontSize: 12, color: '#7C8798', marginTop: 2 }}>
-                          {ex.sets}×{ex.reps}
+                          {ex.sets}×{repsText(ex.reps, lang === 'he', tr)}
                           {last?.text ? ` · ${last.text}` : ''}
                           {last?.first && <span className="pp-first">{` · ${tr('workoutPlan.firstTimeInThisRange')}`}</span>}
                           {ex.programNote === 'extraSet' && (
@@ -943,7 +912,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {days.map((d, i) => {
-              const name = getDayName(d.day, lang);
+              const name = getDayName(d.day, lang, tr);
               const done = doneDayNames.has(d.day);
               const isToday = !done && i === safeDayIdx;
               const exCount = (homeMode ? toHomeExercises(d.exercises) : d.exercises)?.length || 0;
@@ -961,7 +930,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                     fontSize: 13, fontWeight: 700, color: done || isToday ? accentVar : '#7C8798',
                   }}>
                     {done
-                      ? <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={accentVar} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+                      ? <AppIcon name="check" size={20} />
                       : (tr('workoutPlan.texta335d7', { v1: i + 1 }))}
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
@@ -1026,10 +995,10 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
           >
             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
               <div style={{ marginBottom: '8px', display: 'flex', justifyContent: 'center' }}>
-                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" /></svg>
+                <AppIcon name="dumbbell" size={52} />
               </div>
               <h3 style={{ color: 'var(--text-primary)', marginBottom: '4px', fontSize: '18px' }}>
-                {getExerciseName(selectedExercise.name, lang)}
+                {exerciseName(selectedExercise.name, lang === 'he')}
               </h3>
               {selectedExercise.muscleGroup && (
                 <span style={{
@@ -1039,7 +1008,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                   padding: '3px 12px',
                   borderRadius: '12px',
                 }}>
-                  {getMuscleGroup(selectedExercise.muscleGroup, lang)}
+                  {muscleName(selectedExercise.muscleGroup, lang === 'he', tr)}
                 </span>
               )}
             </div>
@@ -1062,10 +1031,10 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
               <div style={{ width: '1px', background: 'var(--border)' }} />
               <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--accent)' }}>
-                  {selectedExercise.reps}
+                  {repsText(selectedExercise.reps, lang === 'he', tr)}
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  {lang === 'he' ? 'חזרות' : 'reps'}
+                  {tr('common.reps')}
                 </div>
               </div>
             </div>
@@ -1081,7 +1050,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                 onClick={() => window.open(link.url, '_blank')}
                 style={{ width: '100%', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
               >
-                ▶ {link.name}
+                <AppIcon name="play" tone="pink" size={20} /> {link.name}
               </button>
             ))}
 
@@ -1172,7 +1141,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                onClick={(e) => e.stopPropagation()}>
             <div style={{ textAlign: 'center', marginBottom: 18 }}>
               <h3 style={{ color: 'var(--text-primary)', marginBottom: 4, fontSize: 18 }}>{tr('workoutPlan.todaySWorkoutSummary')}</h3>
-              <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{getDayName(todayWorkout.dayName, lang)}</span>
+              <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>{getDayName(todayWorkout.dayName, lang, tr)}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column' }}>
               {(todayWorkout.exercises || []).filter((ex) => !isPlaceholder(ex)).map((ex, i) => {
@@ -1182,11 +1151,11 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
                 const top = done.reduce((m, s) => (s.weight || 0) > (m?.weight || 0) ? s : m, done[0]);
                 const detail = ex.mode === 'time'
                   ? fmtClock(done.reduce((n, s) => n + (s.durationSec || 0), 0))
-                  : done.length > 0 ? `${done.length}×${top?.reps || '—'}${top?.weight ? ` @ ${top.weight}` : ''}` : `${ex.sets || 0}×${ex.reps || '—'}`; // legacy fallback
+                  : done.length > 0 ? `${done.length}×${top?.reps || '—'}${top?.weight ? ` @ ${top.weight}` : ''}` : `${ex.sets || 0}×${repsText(ex.reps, lang === 'he', tr) || '—'}`; // legacy fallback
                 return (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 2px', borderTop: i > 0 ? '1px solid var(--border-hairline)' : 'none' }}>
                     <span style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: MUSCLE_DOT[ex.muscleGroup] || 'var(--accent)' }} />
-                    <span style={{ flex: 1, minWidth: 0, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getExerciseName(ex.name, lang)}</span>
+                    <span style={{ flex: 1, minWidth: 0, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exerciseName(ex.name, lang === 'he')}</span>
                     <span dir="ltr" style={{ color: 'var(--text-4)', flex: 'none', fontVariantNumeric: 'tabular-nums' }}>{detail}</span>
                   </div>
                 );
@@ -1319,10 +1288,10 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
                 >
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {getDayName(w.dayName, lang) || (tr('t.workout'))}
+                      {getDayName(w.dayName, lang, tr) || (tr('t.workout'))}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 2 }}>
-                      {fmtWorkoutDate(w.date)} · {sum.minutes} {tr('workoutPlan.min')} · {isHe ? (sum.exerciseCount === 1 ? 'תרגיל אחד' : sum.exerciseCount + ' תרגילים') : (sum.exerciseCount + (sum.exerciseCount === 1 ? ' exercise' : ' exercises'))}
+                      {fmtWorkoutDate(w.date)} · {sum.minutes} {tr('workoutPlan.min')} · {tr('plural.exercisesCount', { count: sum.exerciseCount })}
                       {sum.volume > 0 ? ' · ' + u.volume(sum.volume) + (tr('workoutPlan.volume')) : ''}
                     </div>
                   </div>
@@ -1336,7 +1305,7 @@ function RecentWorkouts({ api, profile, refreshKey, onChanged }) {
                       return (
                         <div key={ei} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: ei > 0 ? '1px solid var(--border-hairline)' : 'none' }}>
                           <span style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: MUSCLE_DOT[ex.muscleGroup] || 'var(--accent)' }} />
-                          <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{getExerciseName(ex.name, lang)}</span>
+                          <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{exerciseName(ex.name, lang === 'he')}</span>
                           {cmp && (
                             <span
                               style={{ flex: 'none', fontSize: 12, fontWeight: 700, color: cmp.direction === 'up' ? 'var(--accent-text, var(--accent))' : cmp.direction === 'down' ? '#B7791F' : 'var(--text-3)' }}

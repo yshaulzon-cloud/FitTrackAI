@@ -76,6 +76,22 @@ test('every plan in the data: items add up to each meal exactly, nothing is nega
   console.log(`# ${meals} meals, ${items} items, ${Math.round((100 * estimated) / items)}% estimated`);
 });
 
+test('the items of a menu meal come from its parts: the written amount, the exact grams, and how to change them', () => {
+  const meal = mealPlans['1000-1500'][0].meals[0]; // 2 hard-boiled eggs + vegetables 150 g + a slice of bread
+  const items = parseMealItems(meal);
+  assert.deepStrictEqual(items.map((i) => i.name.he), ['2 ביצים קשות', 'מנת ירקות (150 גרם)', 'פרוסת לחם מלא']);
+  assert.deepStrictEqual(items.map((i) => i.grams), meal.parts.map((p) => p.amount));
+  assert.deepStrictEqual(items.map((i) => i.measure.by), ['count', 'grams', 'count']);
+  assert.strictEqual(items[0].measure.per, 50);
+  assert.strictEqual(items[0].measure.split, false);
+  assert.strictEqual(items[0].measure.he.line.other, '{n} ביצים קשות');
+  assert.strictEqual(items[1].measure.he.line, 'ירקות ({g} גרם)');
+  assert.strictEqual(items[2].measure.he.amount.one, 'פרוסה');
+  const es = withItems(meal, 'es');
+  assert.strictEqual(es.items[0].measure.text.line.one, '{n} huevo duro');
+  assert.ok(es.items[0].name.text.startsWith('2 huevos'));
+});
+
 test('withItems does not mutate the shared plan data', () => {
   const meal = { he: '2 ביצים + לחם', en: '2 eggs + bread', calories: 250, protein: 15, carbs: 20, fat: 10 };
   const copy = JSON.parse(JSON.stringify(meal));

@@ -30,15 +30,9 @@ export function isNativeShell(win = typeof window !== 'undefined' ? window : und
 }
 
 // The message to show when printHtml() throws, in the interface language.
-export function printErrorMessage(err, isHe) {
-  if (err?.code === 'POPUP_BLOCKED') {
-    return isHe
-      ? 'הדפדפן חסם את פתיחת הדף. אפשרו חלונות קופצים לאתר ונסו שוב.'
-      : 'The browser blocked the page from opening. Allow pop-ups for this site and try again.';
-  }
-  return isHe
-    ? 'לא הצלחנו להכין את ה-PDF. נסו שוב.'
-    : 'Couldn’t prepare the PDF. Please try again.';
+export function printErrorMessage(err, tr) {
+  if (err?.code === 'POPUP_BLOCKED') return tr('print.blocked');
+  return tr('print.failed');
 }
 
 // The plugin is handed over INSIDE an object. A Capacitor plugin is a proxy on which every property is a

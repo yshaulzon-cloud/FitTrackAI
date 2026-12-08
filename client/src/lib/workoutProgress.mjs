@@ -94,11 +94,11 @@ export function progressBadge(p) {
 
 // The one-line sentence. Positive: "progress of X%"; negative: neutral wording (it is not
 // progress); zero: "no change".
-export function progressText(p, isHe) {
+export function progressText(p, tr) {
   if (p === null || p === undefined) return '';
-  if (p > 0) return isHe ? `התקדמות של ${p}% לעומת האימון הקודם` : `Progress of ${p}% vs. your last workout`;
+  if (p > 0) return tr('progressText.up', { pct: p });
   // The signed number is a left-to-right isolate (U+2066 … U+2069): in a right-to-left sentence a
   // bare "−41%" otherwise renders as "41%−".
-  if (p < 0) return isHe ? `⁦−${Math.abs(p)}%⁩ לעומת האימון הקודם` : `⁦−${Math.abs(p)}%⁩ vs. your last workout`;
-  return isHe ? 'ללא שינוי לעומת האימון הקודם' : 'No change vs. your last workout';
+  if (p < 0) return tr('progressText.down', { pct: `\u2066−${Math.abs(p)}%\u2069` });
+  return tr('progressText.same');
 }

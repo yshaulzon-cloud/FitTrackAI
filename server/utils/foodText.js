@@ -27,6 +27,8 @@ const NIQQUD = /[֑-ׇ]/g;
 const HEBREW = /[א-ת]/;
 const RE_HAN = /\p{Script=Han}/u;
 const BREAK = '|';
+// marks a weight written in brackets: "כוס אורז (160 גרם)" (see markBracketWeights)
+const PAREN = '\u0003';
 
 // ── text → words ──────────────────────────────────────────────────────────
 // Latin unit words of the language packs that can be glued to a number ("200gramos", "2tazas", "3cuillères")
@@ -48,7 +50,7 @@ function normalizeText(input) {
   t = t.replace(/(^|[^\p{L}])(l|d|j|n|s|c|m|t|qu)['’](?=\p{L})/gu, '$1$2 '); // l'huile, d'olive → l huile, d olive
   t = t.replace(/["״“”'׳’`]/g, '');                                          // קוטג' → קוטג
   t = t.replace(/[-–—־_]/g, ' ');
-  t = t.replace(/[^\p{L}\p{M}\p{N}%\u0001\u0002|\s]/gu, ' ');
+  t = t.replace(/[^\p{L}\p{M}\p{N}%\u0001\u0002\u0003|\s]/gu, ' ');
   t = t.replace(/(?<![\p{L}\p{M}])\p{M}+/gu, ' ');                          // a mark with no letter (emoji selector)
   t = t.replace(DIGIT_THEN_LETTER, '$1 ').replace(LETTER_THEN_DIGIT, '$1 '); // 3ביצים → 3 ביצים, 鸡胸肉200克 → 鸡胸肉 200 克
   t = t.replace(/(^|\s)ו(?=\d)/g, '$1ו ');                                    // ו200 → ו 200
@@ -142,8 +144,9 @@ const UNIT_WORDS = {
   pack: ['חבילה', 'חבילת', 'חבילות', 'אריזה', 'אריזת', 'pack', 'package'],
   bite: ['ביס', 'ביסים', 'bite', 'bites'],
   sip: ['שלוק', 'שלוקים', 'לגימה', 'sip', 'sips'],
-  piece: ['יחידה', 'יחידות', 'יח', 'piece', 'pieces', 'pcs', 'חתיכה', 'חתיכות', 'פיסה'],
+  piece: ['יחידה', 'יחידות', 'יח', 'piece', 'pieces', 'pcs', 'חתיכה', 'חתיכות', 'פיסה', 'נתח', 'נתחים', 'נתחי'],
 };
+UNIT_WORDS.pack.push('גביע', 'גביעים', 'גביעי', 'pot', 'pots');
 for (const [u, words] of Object.entries(PACK.units)) UNIT_WORDS[u].push(...words);
 // a measure of several words ("cuillère à soupe", "sendok makan") is read as ONE word: its spaces become "_"
 const UNIT_PHRASES = [];
@@ -161,6 +164,19 @@ UNIT_PHRASES.sort((a, b) => b.length - a.length);
 const glued = (w) => !!w && (w[0] === 'ו' || (w[0] === 'و' && w.length > 2));
 const unitOf = (w) => UNIT_OF.get(w) || (glued(w) ? UNIT_OF.get(w.slice(1)) : undefined);
 const NEEDS_NUMBER = new Set(['g', 'ml']);
+const WEIGHT_UNITS = new Set(['g', 'kg', 'ml', 'l']);
+
+// A weight or volume in brackets after a food is that food's real amount, and wins over the household measure written
+// in front of it: "כוס אורז (160 גרם)" is 160 g of rice, not one cup. The brackets are dropped by normalizeText, so
+// the weight is marked first.
+const BRACKET_WEIGHT = /[(（]\s*(\d+(?:[.,]\d+)?)\s*([^\d()（）]{1,14}?)\.?\s*[)）]/g;
+function markBracketWeights(text) {
+  return String(text).replace(BRACKET_WEIGHT, (match, number, unit) => {
+    const words = normalizeText(`1 ${unit}`).split(' ');
+    if (words.length < 2 || !WEIGHT_UNITS.has(unitOf(words.slice(1).join('_')))) return match;
+    return ` ${PAREN} ${number} ${unit} `;
+  });
+}
 const nzSet = (list) => new Set(list.map((w) => normalizeText(w)));
 const withPack = (set, key) => { for (const w of PACK.lists[key]) set.add(normalizeText(w)); return set; };
 const HEAPED = withPack(nzSet(['גדושה', 'גדושות', 'heaped', 'heaping']), 'heaped');
@@ -347,6 +363,16 @@ function createEstimator(db, portions = [], options = {}) {
       for (const w of words) if (RE_HAN.test(w)) { hanWords.add(w); if ([...w].length === 1 && !PACK_HAN.has(w)) hanSingle.add(w); }
     }
   });
+  for (const alias of options.aliases || []) {
+    const ei = db.findIndex((e) => e.id === alias.id);
+    if (ei < 0) continue;
+    for (const name of alias.names) {
+      const words = tokenize(name);
+      if (!words.length) continue;
+      addIndex(ei, words);
+      for (const w of words) if (RE_HAN.test(w)) { hanWords.add(w); if ([...w].length === 1 && !PACK_HAN.has(w)) hanSingle.add(w); }
+    }
+  }
   const segmentHan = hanWords.size ? createSegmenter([...hanWords, ...PACK_HAN], hanSingle) : null;
 
   const specOf = new Array(db.length).fill(null);
@@ -515,6 +541,12 @@ function createEstimator(db, portions = [], options = {}) {
     while (i < tokens.length) {
       if (taken[i] || tokens[i] === BREAK) { i++; continue; }
       const tok = tokens[i];
+      if (tok === PAREN) {
+        const v = numberOf(tokens[i + 1] || '');
+        const u = unitOf(tokens[i + 2] || '');
+        if (v !== null && WEIGHT_UNITS.has(u)) { groups.push({ start: i, end: i + 3, value: v, unit: u, paren: true }); i += 3; } else i++;
+        continue;
+      }
       if (i > 0 && taken[i - 1] && (tok === 'וחצי' || (!HEBREW.test(tok) && halfAt(i) && !taken[i + halfAt(i)]))) { const h = halfAt(i) || 1; groups.push({ start: i, end: i + h, value: 1.5, afterOnly: true }); i += h; continue; }
       const bare = Object.hasOwn(NUMBER_WORDS, tok) ? tok : ((tok[0] === 'ו' && tok.length > 2) || (tok[0] === 'و' && tok.length > 3) ? tok.slice(1) : tok);
       // "לא הרבה X" is a small amount, not a negation
@@ -609,12 +641,21 @@ function createEstimator(db, portions = [], options = {}) {
     const beforeOf = (f) => groups.findIndex((x, gi) => !used.has(gi) && !x.afterOnly && same(x, f) && x.end <= f.start && gapOk(x.end, f.start));
     const afterOf = (f) => groups.findIndex((x, gi) => !used.has(gi) && same(x, f) && x.start >= f.end && gapOk(f.end, x.start));
     const take = (f, gi) => { if (gi >= 0) { used.add(gi); f.qty = groups[gi]; } };
+    // a weight in brackets belongs to the food it follows; the measure written in front of that food is the same amount
+    groups.forEach((g, gi) => {
+      if (!g.paren) return;
+      const f = [...foods].reverse().find((x) => same(g, x) && x.end <= g.start);
+      if (!f || f.qty) return;
+      take(f, gi);
+      const front = beforeOf(f);
+      if (front >= 0) used.add(front);
+    });
     const clauses = [...new Set(foods.map((f) => clauseOf[f.start]))];
     for (const cl of clauses) {
       const fs = foods.filter((f) => clauseOf[f.start] === cl);
       const behind = fs.map((f) => groups.findIndex((x) => same(x, f) && x.start >= f.end && gapOk(f.end, x.start)));
       const foodFirst = fs.length > 1 && behind.every((gi) => gi >= 0) && new Set(behind).size === behind.length;
-      for (const f of fs) if (foodFirst) take(f, afterOf(f)); else take(f, beforeOf(f));
+      for (const f of fs) if (!f.qty) take(f, foodFirst ? afterOf(f) : beforeOf(f));
       for (const f of fs) if (!f.qty) { if (foodFirst) take(f, beforeOf(f)); else take(f, afterOf(f)); }
     }
     return used;
@@ -631,6 +672,7 @@ function createEstimator(db, portions = [], options = {}) {
     const measure = (grams, known) => ({ grams, assumed: !known, basis: 'measure' });
     const plain = () => (serving ? { grams: serving, assumed: true, basis: 'serving' } : { grams: 100, assumed: true, basis: 'default' });
     let r;
+    if (qty && qty.paren) return { grams: qty.value * (qty.unit === 'kg' || qty.unit === 'l' ? 1000 : 1), assumed: false, basis: 'written' };
     if (!qty) r = plain();
     else if (qty.amount) {
       const base = plain();
@@ -682,7 +724,7 @@ function createEstimator(db, portions = [], options = {}) {
   }
 
   function parse(text) {
-    let norm = ` ${normalizeText(text)} `;
+    let norm = ` ${normalizeText(markBracketWeights(text))} `;
     for (const id of IDIOMS) norm = norm.split(` ${id} `).join(' ');
     for (const p of UNIT_PHRASES) {
       norm = norm.split(` ${p} `).join(` ${p.replace(/ /g, '_')} `);
@@ -703,7 +745,7 @@ function createEstimator(db, portions = [], options = {}) {
     const inGroup = new Set();
     for (const g of groups) for (let k = g.start; k < g.end; k++) inGroup.add(k);
     for (const f of foods) if (f.sizeAt !== undefined) inGroup.add(f.sizeAt);
-    const unmatched = tokens.filter((w, k) => w !== BREAK && !taken[k] && !inGroup.has(k) && (RE_HAN.test(w) ? w.length >= 2 : w.length >= 3)
+    const unmatched = tokens.filter((w, k) => w !== BREAK && w !== PAREN && !taken[k] && !inGroup.has(k) && (RE_HAN.test(w) ? w.length >= 2 : w.length >= 3)
       && numberOf(w) === null && !/^\d/.test(w) && !unitOf(w) && !STOPWORDS.has(w) && !FILLER.has(w) && !NEGATORS.has(w)
       && !NEG_POST.has(w) && !WEAK_NUMBER_WORDS.has(w) && !SANDWICH_WORDS.has(w) && !DESCRIPTOR_WORDS.has(w) && !FRIED.has(w) && !HEAPED.has(w) && !isLexicon(w) && !isCommon(w));
 
@@ -772,7 +814,21 @@ function createEstimator(db, portions = [], options = {}) {
     };
   }
 
-  return { parse, estimate, tokenize, portionOf: (entry) => { const ei = db.indexOf(entry); if (ei < 0) return null; const s = specOf[ei]; const sv = servingFor[ei]; return s || sv ? { ...(s || {}), serving: (s && s.serving) || sv || undefined } : null; } };
+  function measureGrams(id, kind) {
+    const ei = idToEi.get(id);
+    if (ei === undefined) return null;
+    const S = specOf[ei] || {};
+    const M = measuresOf[ei];
+    if (kind === 'unit') return S.unit || M.unit || (M.small && M.large ? (M.small + M.large) / 2 : M.small || M.large || null);
+    if (kind === 'tbsp') return S.tbsp || M.tbsp || (S.tsp || M.tsp ? (S.tsp || M.tsp) * 3 : null);
+    if (kind === 'tsp') return S.tsp || M.tsp || (S.tbsp || M.tbsp ? (S.tbsp || M.tbsp) / 3 : null);
+    if (kind === 'slice') return S.slice || M.slice || null;
+    if (kind === 'cup') return S.cup || M.cup || null;
+    if (kind === 'scoop') return S.scoop || null;
+    return null;
+  }
+
+  return { parse, estimate, tokenize, measureGrams, portionOf: (entry) => { const ei = db.indexOf(entry); if (ei < 0) return null; const s = specOf[ei]; const sv = servingFor[ei]; return s || sv ? { ...(s || {}), serving: (s && s.serving) || sv || undefined } : null; } };
 }
 
 function levenshtein(a, b) {

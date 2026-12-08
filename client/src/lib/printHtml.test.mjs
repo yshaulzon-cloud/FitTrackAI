@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { printHtml, PrintError, escapeHtml, printErrorMessage, isNativeShell } from './printHtml.js';
+import { HE, EN } from './testTr.mjs';
 
 function fakeTab() {
   const handlers = {};
@@ -95,13 +96,13 @@ test('the platform is detected from Capacitor, and a missing window is not nativ
 });
 
 test('error messages exist in both languages and differ for a blocked pop-up', () => {
-  const he = printErrorMessage(new PrintError('NATIVE_FAILED'), true);
-  const en = printErrorMessage(new PrintError('NATIVE_FAILED'), false);
+  const he = printErrorMessage(new PrintError('NATIVE_FAILED'), HE.tr);
+  const en = printErrorMessage(new PrintError('NATIVE_FAILED'), EN.tr);
   assert.match(he, /PDF/);
   assert.match(en, /PDF/);
   assert.notEqual(he, en);
-  assert.notEqual(printErrorMessage(new PrintError('POPUP_BLOCKED'), false), en);
-  assert.match(printErrorMessage(new PrintError('POPUP_BLOCKED'), true), /חלונות קופצים/);
+  assert.notEqual(printErrorMessage(new PrintError('POPUP_BLOCKED'), EN.tr), en);
+  assert.match(printErrorMessage(new PrintError('POPUP_BLOCKED'), HE.tr), /חלונות קופצים/);
 });
 
 test('escapeHtml neutralises markup, quotes and ampersands, and tolerates null', () => {

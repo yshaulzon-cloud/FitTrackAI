@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateManualMeal, manualErrorText, MANUAL_LIMITS } from './manualMeal.mjs';
+import { HE, EN } from './testTr.mjs';
 
 test('a complete entry becomes the description + numbers the server expects, marked manual', () => {
   const r = validateManualMeal({ name: '  חטיף חלבון ', calories: '210', protein: '20', carbs: '18', fat: '7' });
@@ -39,9 +40,9 @@ test('0 kcal is allowed (a glass of water)', () => {
 test('every error code has a sentence in both languages', () => {
   for (const field of ['name', 'calories', 'protein', 'carbs', 'fat']) {
     for (const code of ['required', 'invalid', 'too-big', 'too-long']) {
-      assert.ok(manualErrorText(field, code, true).length > 5, `he ${field}/${code}`);
-      assert.ok(manualErrorText(field, code, false).length > 5, `en ${field}/${code}`);
+      assert.ok(manualErrorText(field, code, HE.tr).length > 5, `he ${field}/${code}`);
+      assert.ok(manualErrorText(field, code, EN.tr).length > 5, `en ${field}/${code}`);
     }
   }
-  assert.match(manualErrorText('protein', 'too-big', false), /400/);
+  assert.match(manualErrorText('protein', 'too-big', EN.tr), /400/);
 });

@@ -27,33 +27,33 @@ function signed(v, scale = 1) {
 
 // One row per preview field that has both numbers. Exported for reuse/tests.
 // `rate` ({ scale, label }, from useUnits().bodyWeightRate) writes the weekly weight rate in the person's unit; kg when absent.
-export function upgradeRows(preview, isHe, isRtl = isHe, rate = null) {
+export function upgradeRows(preview, tr, isRtl = false, rate = null) {
   if (!preview) return [];
   const rows = [];
-  const kg = rate?.label || (isHe ? 'ק״ג' : 'kg');
+  const kg = rate?.label || tr('t.kg');
   const scale = rate?.scale || 1;
   const pair = (p) => (p && p.from !== undefined && p.to !== undefined ? p : null);
 
   const sets = pair(preview.sets);
   if (sets && num(sets.from) !== null && num(sets.to) !== null) {
-    rows.push({ key: 'sets', label: isHe ? 'סטים לתרגיל (בסיס)' : 'Sets per exercise (base)', value: `${sets.from} → ${sets.to}` });
+    rows.push({ key: 'sets', label: tr('levelUpgrade.setsPerExercise'), value: `${sets.from} → ${sets.to}` });
   }
   const len = pair(preview.blockLength);
   if (len && num(len.from) !== null && num(len.to) !== null) {
-    rows.push({ key: 'blockLength', label: isHe ? 'אורך בלוק' : 'Block length', value: isHe ? `${len.from} → ${len.to} שבועות` : `${len.from} → ${len.to} weeks` });
+    rows.push({ key: 'blockLength', label: tr('levelUpgrade.blockLength'), value: tr('levelUpgrade.weeksChange', { from: len.from, to: len.to }) });
   }
   const dl = pair(preview.deloadPlanned);
   if (dl) {
-    const txt = (b) => (b ? (isHe ? 'בסוף כל בלוק' : 'end of each block') : (isHe ? 'רק כשההתקדמות נעצרת' : 'only on a plateau'));
-    rows.push({ key: 'deload', label: isHe ? 'שבוע קל' : 'Light week', value: dl.from === dl.to ? txt(dl.to) : `${txt(dl.from)} ${isRtl ? '←' : '→'} ${txt(dl.to)}` }); // text-only row stays in the page direction
+    const txt = (b) => (b ? tr('levelUpgrade.deloadEachBlock') : tr('levelUpgrade.deloadOnPlateau'));
+    rows.push({ key: 'deload', label: tr('common.lightWeek'), value: dl.from === dl.to ? txt(dl.to) : `${txt(dl.from)} ${isRtl ? '←' : '→'} ${txt(dl.to)}` }); // text-only row stays in the page direction
   }
   const pr = pair(preview.protein);
   if (pr && num(pr.from) !== null && num(pr.to) !== null) {
-    rows.push({ key: 'protein', label: isHe ? 'יעד חלבון יומי' : 'Daily protein target', value: isHe ? `${Math.round(pr.from)} → ${Math.round(pr.to)} ג׳` : `${Math.round(pr.from)} → ${Math.round(pr.to)} g` });
+    rows.push({ key: 'protein', label: tr('levelUpgrade.proteinTarget'), value: `${Math.round(pr.from)} → ${Math.round(pr.to)} ${tr('common.g')}` });
   }
   const wr = pair(preview.weeklyWeightTarget);
   if (wr && num(wr.from) !== null && num(wr.to) !== null) {
-    rows.push({ key: 'weeklyRate', label: isHe ? 'קצב שבועי במשקל הגוף' : 'Weekly body-weight rate', value: `${signed(wr.from, scale)} → ${signed(wr.to, scale)} ${kg}` });
+    rows.push({ key: 'weeklyRate', label: tr('levelUpgrade.weeklyRate'), value: `${signed(wr.from, scale)} → ${signed(wr.to, scale)} ${kg}` });
   }
   return rows;
 }
@@ -78,7 +78,7 @@ export default function LevelUpgradeSheet({ upgrade, isHe, onAccept, onLater, on
 
   const to = upgrade?.to;
   const { bodyWeightRate } = useUnits();
-  const rows = upgradeRows(upgrade?.preview, isHe, isRtl, bodyWeightRate);
+  const rows = upgradeRows(upgrade?.preview, tr, isRtl, bodyWeightRate);
 
   async function run(kind, fn) {
     if (!fn || busy) return;

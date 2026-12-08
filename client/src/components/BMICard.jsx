@@ -1,21 +1,12 @@
 import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
 import { fmtNumber } from '../lib/format.mjs';
+import { weekLetters } from '../lib/weekdays.mjs';
 import { useUnits } from '../context/UnitsContext';
 import { daysLabel } from '../lib/plural.mjs';
 import { historyTargetFor } from '../lib/dayTarget.mjs';
 import { useBackHandler } from '../lib/useBackStack';
-
-// Small line-icon set matching the app's nav-icon style (see StIc in
-// Dashboard.jsx / ObIcon in OnboardingFlow.jsx) — used in place of the
-// target/flame/dumbbell/scale emoji this file used to render as plain glyphs.
-function Ic({ type, color = 'currentColor', size = 18 }) {
-  const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
-  if (type === 'target')   return <svg {...p}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" /></svg>;
-  if (type === 'flame')    return <svg {...p}><path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z" /></svg>;
-  if (type === 'dumbbell') return <svg {...p}><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" /></svg>;
-  return null;
-}
+import AppIcon from './AppIcon';
 
 // No `icon` field — the status dot in the render is a plain CSS circle in
 // `color` (see the BMI classification pill), not an emoji glyph.
@@ -493,9 +484,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
   // ─── Build 14-day energy-balance dataset (real /nutrition/history) ──
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const dayLabelsHe = ['א','ב','ג','ד','ה','ו','ש'];
-  const dayLabelsEn = ['S','M','T','W','T','F','S'];
-  const dayLabels = isHe ? dayLabelsHe : dayLabelsEn;
+  const dayLabels = weekLetters(isHe);
 
   const calorieTarget = calorieTargetProp > 0 ? calorieTargetProp : 0; // 0 = not loaded; no invented 2000
 
@@ -638,7 +627,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
             borderRadius: 'var(--r-md)',
             marginTop: 8,
           }}>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}><Ic type="target" color="var(--success, #22c55e)" size={36} /></div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}><AppIcon name={Math.abs(profile.weight - targetWeight) < 0.5 ? 'trophy' : 'target'} size={48} /></div>
             <div style={{
               fontFamily: 'var(--font-display)',
               fontSize: 18,
@@ -659,7 +648,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
               style={{ width: 'auto', padding: '12px 22px', display: 'inline-flex', alignItems: 'center', gap: 8 }}
               onClick={() => { setNewGoalChoice(null); setShowNewGoalModal(true); }}
             >
-              <Ic type="target" />
+              <AppIcon name="bullseye" size={20} />
               {tr('bMICard.pickANewGoal')}
             </button>
           </div>
@@ -795,7 +784,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
             </div>
           ) : (
             <div style={{ padding: 14, background: 'rgba(34, 197, 94, 0.06)', borderRadius: 'var(--r-md)', border: '1px solid rgba(34, 197, 94, 0.20)', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: 'var(--success)' }}>
-              ✓
+              <AppIcon name="check" size={36} />
             </div>
           )}
         </div>
@@ -1013,12 +1002,12 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
                       transition: 'all 0.15s',
                     }}
                   >
-                    <span style={{ display: 'flex' }}><Ic type={g.icon} color={g.accent} size={24} /></span>
+                    <span style={{ display: 'flex' }}><AppIcon name={g.icon} size={30} /></span>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>{g.label}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{g.desc}</div>
                     </div>
-                    {sel && <span style={{ color: g.accent, fontSize: 20, fontWeight: 800 }}>✓</span>}
+                    {sel && <AppIcon name="check" size={22} />}
                   </button>
                 );
               })}

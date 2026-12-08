@@ -12,8 +12,8 @@
 //   { level: 'none' | 'note' | 'adjust',
 //     short:  last night was a "short night" (≤ 6 h),
 //     ease:   when the user approves, load suggestions drop one weight step,
-//     reason: { code, hours, min, max, previousHours, consecutive }  (machine-readable),
-//     he, en: one sentence in each language (null when level is 'none') }
+//     reason: { code, hours, min, max, previousHours, consecutive }  (machine-readable) }
+// adviceText(advice, tr) words it in the user's language (null when level is 'none').
 //
 // Levels:  none   → say nothing        note → a quiet sentence, no behaviour change
 //          adjust → a card the user approves or skips; only 'adjust' can change anything
@@ -30,7 +30,7 @@ const fmt = (h) => (Number.isInteger(h) ? String(h) : String(Math.round(h * 10) 
 
 export function sleepAdvice({ hours, range, isTrainingDay = false, previousHours = null } = {}) {
   const r = range && Number.isFinite(range.min) && Number.isFinite(range.max) ? range : DEFAULT_RANGE;
-  const base = { level: 'none', short: false, ease: false, he: null, en: null };
+  const base = { level: 'none', short: false, ease: false };
 
   // No log today → nothing to go on. No guessing from older nights.
   if (!valid(hours)) return { ...base, reason: { code: 'no_log', hours: null, min: r.min, max: r.max, previousHours: null, consecutive: false } };
@@ -39,40 +39,27 @@ export function sleepAdvice({ hours, range, isTrainingDay = false, previousHours
   const consecutive = short && valid(previousHours) && previousHours <= SHORT_NIGHT_MAX_HOURS;
   const prev = valid(previousHours) ? previousHours : null;
   const reason = (code) => ({ code, hours, min: r.min, max: r.max, previousHours: prev, consecutive });
-  const h = fmt(hours);
 
   if (short && isTrainingDay) {
-    if (consecutive) {
-      return {
-        level: 'adjust', short: true, ease: true, reason: reason('short_consecutive_training'),
-        he: `זה הלילה השני ברצף עם שינה קצרה (${fmt(previousHours)} ו-${h} שעות). אחרי כמה לילות כאלה אימון מרגיש קשה יותר מהרגיל. אפשר להתחיל צעד משקל אחד קל יותר מההצעה, ולהעלות אם מרגישים טוב.`,
-        en: `That's a second short night in a row (${fmt(previousHours)} and ${h} h). After a few nights like that, training feels harder than usual. You can start one weight step lighter than suggested, and go up if it feels good.`,
-      };
-    }
-    return {
-      level: 'adjust', short: true, ease: true, reason: reason('short_training'),
-      he: `ישנת ${h} שעות. אחרי שינה קצרה אימון מרגיש בדרך כלל קשה יותר והביצועים יורדים מעט. אפשר להתחיל צעד משקל אחד קל יותר מההצעה, ולהעלות אם מרגישים טוב.`,
-      en: `You slept ${h} h. After short sleep a workout usually feels harder and performance dips slightly. You can start one weight step lighter than suggested, and go up if it feels good.`,
-    };
+    return { level: 'adjust', short: true, ease: true, reason: reason(consecutive ? 'short_consecutive_training' : 'short_training') };
   }
-
-  if (short) {
-    return {
-      level: 'note', short: true, ease: false, reason: reason('short_rest'),
-      he: `ישנת ${h} שעות, מתחת לטווח המומלץ (${r.min}–${r.max}). אין צורך לשנות משהו היום. כדאי להקדים לישון הלילה.`,
-      en: `You slept ${h} h, below the recommended ${r.min}–${r.max}. Nothing needs to change today. Try an earlier night tonight.`,
-    };
-  }
-
-  if (hours < r.min) {
-    return {
-      level: 'note', short: false, ease: false, reason: reason('below_range'),
-      he: `ישנת ${h} שעות, קצת מתחת לטווח המומלץ לגילך (${r.min}–${r.max}). אין צורך לשנות את האימון.`,
-      en: `You slept ${h} h, a little below the ${r.min}–${r.max} range recommended for your age. There's no need to change your workout.`,
-    };
-  }
-
+  if (short) return { level: 'note', short: true, ease: false, reason: reason('short_rest') };
+  if (hours < r.min) return { level: 'note', short: false, ease: false, reason: reason('below_range') };
   return { ...base, reason: reason('in_range') };
+}
+
+// The advice as one sentence in the user's language.
+export function adviceText(advice, tr) {
+  if (!advice || advice.level === 'none') return null;
+  const { code, hours, min, max, previousHours } = advice.reason;
+  const h = fmt(hours);
+  switch (code) {
+    case 'short_consecutive_training': return tr('sleepAdvice.secondShortNight', { prev: fmt(previousHours), hours: h });
+    case 'short_training': return tr('sleepAdvice.shortTraining', { hours: h });
+    case 'short_rest': return tr('sleepAdvice.shortRest', { hours: h, min, max });
+    case 'below_range': return tr('sleepAdvice.belowRange', { hours: h, min, max });
+    default: return null;
+  }
 }
 
 // The night before today's log, from /sleep/history (newest first). Entries are
@@ -90,15 +77,10 @@ export function previousNightHours(sleep, history) {
 // the calorie target: sleep does not change energy expenditure
 // (Al Khatib 2017), it changes how much people tend to eat.
 // `fmtEnergy` (optional, kcal → text with unit) writes the 385 in the person's energy unit.
-export function nutritionNote(advice, fmtEnergy) {
+export function nutritionNote(advice, tr, fmtEnergy) {
   if (!advice || !advice.short) return null;
-  const h = fmt(advice.reason.hours);
-  const heE = typeof fmtEnergy === 'function' ? fmtEnergy(385) : '385 קק״ל';
-  const enE = typeof fmtEnergy === 'function' ? fmtEnergy(385) : '385 kcal';
-  return {
-    he: `ישנת ${h} שעות. במחקרים, שינה קצרה העלתה את צריכת הקלוריות בכ-${heE} ביום בממוצע, כך שרעב חזק יותר היום הוא צפוי. היעד שלך לא משתנה.`,
-    en: `You slept ${h} h. In studies, short sleep raised calorie intake by about ${enE} a day on average, so stronger hunger today is expected. Your target doesn't change.`,
-  };
+  const energy = typeof fmtEnergy === 'function' ? fmtEnergy(385) : `385 ${tr('common.kcalShort')}`;
+  return tr('sleepAdvice.nutrition', { hours: fmt(advice.reason.hours), energy });
 }
 
 // ── The user's answer ("approve" / "skip"), kept for one calendar day ────────

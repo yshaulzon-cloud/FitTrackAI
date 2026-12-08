@@ -38,3 +38,10 @@ export function menuVsTarget(total, target) {
     level: off <= 0.05 ? 'close' : off <= 0.10 ? 'near' : 'far',
   };
 }
+
+// The menu ids "change menu" has gone through, sent to the server so that they come back only after the other
+// fitting ones. When the server says they were all shown (newRound), the list starts over with the new ones.
+export function nextSeen(seen, ids, newRound = false) {
+  const kept = newRound || !Array.isArray(seen) ? [] : seen;
+  return [...new Set([...kept, ...ids.filter(Number.isInteger)])].slice(-200);
+}

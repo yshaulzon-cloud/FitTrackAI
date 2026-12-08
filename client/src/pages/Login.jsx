@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
+import AppIcon from '../components/AppIcon';
 import { useLegal } from '../context/LegalContext';
 import { friendlyError } from '../lib/netError.mjs';
 
@@ -43,38 +44,26 @@ function ArrowIcon() {
 
 // The three product strengths shown in the login hero. Wording is deliberately
 // not "every exercise": ~44 of the 50 library exercises have a demo clip.
-function heroFeatures(isHe) {
-  const svg = (children) => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      {children}
-    </svg>
-  );
+function heroFeatures(tr) {
   return [
     {
       key: 'combo',
       // two linked rings = training + nutrition working together
-      icon: svg(<><circle cx="9" cy="12" r="5" /><circle cx="15" cy="12" r="5" /></>),
-      title: isHe ? 'אימון ותזונה במקום אחד' : 'Training + nutrition in one place',
-      desc: isHe
-        ? 'הקלוריות מותאמות ליום אימון או ליום מנוחה'
-        : 'Calories adapt to training and rest days',
+      icon: <AppIcon name="link" size={24} />,
+      title: tr('login.featureComboTitle'),
+      desc: tr('login.featureComboDesc'),
     },
     {
       key: 'videos',
-      icon: svg(<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10.5 9.5v5l4.2-2.5z" /></>),
-      title: isHe ? 'סרטוני הדגמה לתרגילים' : 'Exercise demo videos',
-      desc: isHe
-        ? 'רואים איך מבצעים כל תרגיל, ישירות באימון'
-        : 'See how to do every exercise, right in your workout',
+      icon: <AppIcon name="play" size={24} />,
+      title: tr('login.featureVideosTitle'),
+      desc: tr('login.featureVideosDesc'),
     },
     {
       key: 'equipment',
-      icon: svg(<><path d="M4 8h14M14 4l4 4-4 4" /><path d="M20 16H6M10 12l-4 4 4 4" /></>),
-      title: isHe ? 'התוכנית מותאמת לציוד שלך' : 'A plan for your equipment',
-      desc: isHe
-        ? 'בית או מכון, עם החלפת תרגיל בלחיצה'
-        : 'Home or gym, with one-tap exercise swaps',
+      icon: <AppIcon name="swap" size={24} />,
+      title: tr('login.featureEquipmentTitle'),
+      desc: tr('login.featureEquipmentDesc'),
     },
   ];
 }
@@ -134,9 +123,9 @@ export default function Login() {
   }, [resendIn]);
 
   // Server messages arrive as { message (he), messageEn } — pick by UI language.
-  function pickServerMsg(data, fallbackHe, fallbackEn) {
-    if (lang === 'he') return data?.message || fallbackHe;
-    return data?.messageEn || data?.message || fallbackEn;
+  function pickServerMsg(data, fallback) {
+    if (lang === 'he') return data?.message || fallback;
+    return data?.messageEn || data?.message || fallback;
   }
 
   // A failing proxy/host can return an HTML error page; res.json() then
@@ -253,7 +242,7 @@ export default function Login() {
       });
       const data = await safeJson(res);
       if (!res.ok) {
-        throw new Error(pickServerMsg(data, 'שגיאה בקביעת הסיסמה', 'Failed to set the password'));
+        throw new Error(pickServerMsg(data, tr('login.setPasswordFailed')));
       }
       // Password set — finish login with the fresh token and go in.
       const finalToken = data.token || recoveryAuth.token;
@@ -262,7 +251,7 @@ export default function Login() {
       setRecoveryAuth(null);
       navigate(recoveryAuth.user.onboardingComplete ? '/dashboard' : '/onboarding');
     } catch (err) {
-      setError(friendlyError(err, isHe));
+      setError(friendlyError(err, tr));
     } finally {
       setLoading(false);
     }
@@ -283,7 +272,7 @@ export default function Login() {
       });
       const data = await safeJson(res);
       if (!res.ok) {
-        throw new Error(pickServerMsg(data, 'שגיאה בשליחת הקוד', 'Failed to send the code'));
+        throw new Error(pickServerMsg(data, tr('login.sendCodeFailed')));
       }
       // The server answers the same way whether or not the address has an
       // account (so it can't be probed), so the note says "if" and points to
@@ -292,7 +281,7 @@ export default function Login() {
       setResetMode('code');
       setResendIn(45);
     } catch (err) {
-      setError(friendlyError(err, isHe));
+      setError(friendlyError(err, tr));
     } finally {
       setLoading(false);
     }
@@ -323,7 +312,7 @@ export default function Login() {
       });
       const data = await safeJson(res);
       if (!res.ok) {
-        throw new Error(pickServerMsg(data, 'שגיאה באיפוס הסיסמה', 'Password reset failed'));
+        throw new Error(pickServerMsg(data, tr('login.resetFailed')));
       }
       setMessage(t.passwordResetSuccess);
       setResetMode('done');
@@ -331,7 +320,7 @@ export default function Login() {
       // email they just reset — they only have to type the new password.
       setEmail(resetEmail.trim());
     } catch (err) {
-      setError(friendlyError(err, isHe));
+      setError(friendlyError(err, tr));
     } finally {
       setLoading(false);
     }
@@ -524,19 +513,9 @@ export default function Login() {
 
         <div>
           <h1 className="hero-headline">
-            {isHe ? (
-              <>
-                בנה את הגוף שלך.<br/>
-                עקוב. השתפר.<br/>
-                <span className="accent">בלי לנחש.</span>
-              </>
-            ) : (
-              <>
-                Build your body.<br/>
-                Track. Improve.<br/>
-                <span className="accent">No guesswork.</span>
-              </>
-            )}
+            {tr('login.heroLine1')}<br/>
+            {tr('login.heroLine2')}<br/>
+            <span className="accent">{tr('login.heroLine3')}</span>
           </h1>
           <p className="hero-sub">
             {tr('login.workoutAndNutritionPlansThat')}
@@ -547,7 +526,7 @@ export default function Login() {
             totals (there is no data behind those). Each claim maps to code:
             day-type calories, exercise demo clips, equipment-aware swaps. */}
         <ul className="hero-feats">
-          {heroFeatures(isHe).map((f) => (
+          {heroFeatures(tr).map((f) => (
             <li key={f.key} className="hero-feats__item">
               <div className="hero-feat">
                 <span className="hero-feat__icon" aria-hidden="true">{f.icon}</span>
@@ -792,14 +771,7 @@ export default function Login() {
 
             {resetMode === 'done' && (
               <div style={{ textAlign: 'center', padding: '8px 0 4px' }}>
-                <div style={{
-                  width: 56, height: 56, margin: '0 auto 14px',
-                  borderRadius: '50%',
-                  background: 'rgba(34, 197, 94, 0.12)',
-                  border: '1px solid rgba(34, 197, 94, 0.3)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: 28, color: 'var(--success)',
-                }}>✓</div>
+                <AppIcon name="check" size={56} style={{ margin: '0 auto 14px' }} />
                 <div className="success-message" style={{ marginBottom: 14 }}>
                   {t.passwordResetSuccess}
                 </div>

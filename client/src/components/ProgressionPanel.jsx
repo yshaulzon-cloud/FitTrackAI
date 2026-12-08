@@ -3,7 +3,7 @@ import { useLang } from '../context/LanguageContext';
 import { fmtNumber } from '../lib/format.mjs';
 import { daysWord, streakChip } from '../lib/plural.mjs';
 import { ALL_BADGES, badgeVisual } from '../lib/badgeVisuals.mjs';
-import StatIcon from './StatIcon';
+import AppIcon from './AppIcon';
 
 // Threshold map — each badge's required value, used to compute "within reach" progress
 const BADGE_THRESHOLDS = {
@@ -43,15 +43,15 @@ const XP_EVENT_LABELS = {
   sleep_great: 'xpSleepGreat',
 };
 
-// A badge medal: the family's line icon and the number that tells it apart. Locked = grey, dashed
+// A badge medal: the family's icon and the number that tells it apart. Locked = grey, dashed
 // ring and a small lock, so it cannot be read as earned.
 function Medal({ id, locked = false }) {
   const { icon, tint, tier } = badgeVisual(id);
   return (
     <div className="bdg-medal" style={{ '--tint': tint }}>
-      <StatIcon type={icon} size={tier ? 20 : 24} />
+      <AppIcon name={icon} size={34} />
       {tier && <span className="bdg-medal__tier" dir="ltr">{tier}</span>}
-      {locked && <span className="bdg-medal__lock"><StatIcon type="lock" size={10} /></span>}
+      {locked && <span className="bdg-medal__lock"><AppIcon name="lock" size={13} /></span>}
     </div>
   );
 }
@@ -152,7 +152,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
           <span>{tr('workoutSession.xpToLevel', { toNextLevel: fmtNumber(xpToNext), v1: data.level + 1 })}</span>
           {data.currentStreak > 0 && (
             <span className="lvl__streak">
-              <StatIcon type="flame" color="var(--streak)" size={14} /> {streakChip(data.currentStreak, tr)}
+              <AppIcon name="flame" size={17} /> {streakChip(data.currentStreak, tr)}
             </span>
           )}
         </div>
@@ -163,17 +163,17 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
       {showProg && (
       <div className="streak-grid">
         <div className="streak-card">
-          <div className="streak-icon" style={{ '--tint': 'var(--streak, #FF9A4D)' }}><StatIcon type="flame" color="var(--tint)" size={22} /></div>
+          <div className="streak-icon"><AppIcon name="flame" size={30} /></div>
           <div className="streak-value">{data.currentStreak}<span style={{ fontSize: 14, fontWeight: 400 }}> {daysWord(data.currentStreak, tr)}</span></div>
           <div className="streak-label">{t.currentStreak}</div>
         </div>
         <div className="streak-card">
-          <div className="streak-icon" style={{ '--tint': 'var(--c-carbs, #4D9FFF)' }}><StatIcon type="bullseye" color="var(--tint)" size={22} /></div>
+          <div className="streak-icon"><AppIcon name="bullseye" size={30} /></div>
           <div className="streak-value">{data.calorieStreak}<span style={{ fontSize: 14, fontWeight: 400 }}> {daysWord(data.calorieStreak, tr)}</span></div>
           <div className="streak-label">{t.longestStreak}</div>
         </div>
         <div className="streak-card">
-          <div className="streak-icon" style={{ '--tint': 'var(--accent, #2FE3C2)' }}><StatIcon type="calendarCheck" color="var(--tint)" size={22} /></div>
+          <div className="streak-icon"><AppIcon name="calendarCheck" size={30} /></div>
           <div className="streak-value">{data.weekStreaksCompleted}</div>
           <div className="streak-label">{t.weekStreaks}</div>
         </div>
@@ -192,7 +192,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
             // pink, weight-goal amber, sleep purple — one hue per stat so the
             // bars read as distinct categories rather than a status gradient.
             { key: 'discipline', label: t.statDiscipline, icon: 'target',   color: '#2FE3C2' },
-            { key: 'strength',   label: t.statStrength,   icon: 'dumbbell', color: '#F5698C' },
+            { key: 'strength',   label: t.statStrength,   icon: 'dumbbell', tone: 'pink', color: '#F5698C' },
             { key: 'recovery',   label: t.statRecovery,   icon: 'scale',    color: '#FFB648' },
             { key: 'sleep',      label: t.statSleep,      icon: 'moon',     color: '#8F8AF7' },
           ].map(stat => {
@@ -200,7 +200,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
             return (
               <div className="rpg-stat-row" key={stat.key}>
                 <div className="rpg-stat-header">
-                  <span className="rpg-stat-icon"><StatIcon type={stat.icon} color={stat.color} /></span>
+                  <span className="rpg-stat-icon"><AppIcon name={stat.icon} tone={stat.tone} size={22} /></span>
                   <span className="rpg-stat-name">{stat.label}</span>
                   <span className="rpg-stat-value" style={{ color: stat.color }}>{val}%</span>
                 </div>
@@ -265,10 +265,7 @@ export default function ProgressionPanel({ api, view = 'prog' }) {
           {/* ─── The rest ─────────────────────────────────────── */}
           {tiers.locked.length > 0 && (
             <button type="button" className="bdg-more" onClick={() => setLockedOpen(!lockedOpen)}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-                <rect x="5" y="11" width="14" height="9" rx="2" />
-                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-              </svg>
+              <AppIcon name="lock" size={17} />
               <span>
                 {tr('progressionPanel.more', { length: tiers.locked.length, toggle: lockedOpen ? tr('progressionPanel.hideList') : tr('progressionPanel.showAll') })}
               </span>

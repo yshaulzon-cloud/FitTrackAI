@@ -3,7 +3,7 @@
 //
 //   cd server && node scripts/menu-audit.js
 //
-// For each of the 150 menu meals (30 plans × 5) it reads the menu line the way the app
+// For each menu meal it reads the menu line the way the app
 // does (utils/mealItems.js → utils/foodText.js), adds up the matched foods from FOOD_DB
 // with the quantities the line gives, and compares that with the numbers the menu
 // states. How far the comparison can be trusted depends on the line, so every meal gets
@@ -37,7 +37,7 @@ for (const plan of plans) {
     const missing = [];
     const assumedFoods = [];
     const unread = [];
-    for (const comp of splitComponents(m.he)) {
+    for (const [i, comp] of splitComponents(m.he).entries()) {
       const { foods, unmatched } = estimator.parse(comp);
       if (!foods.length) { missing.push(comp); continue; }
       unread.push(...unmatched); // the engine already leaves out cooking and size words
@@ -45,7 +45,9 @@ for (const plan of plans) {
       const k = f.grams / 100;
       const cal = f.entry.cal * k;
       eng.cal += cal; eng.p += f.entry.p * k; eng.c += f.entry.c * k; eng.f += f.entry.f * k;
-      if (f.quantityAssumed) { assumedCal += cal; assumedFoods.push(`${f.entry.keys[0]} (${r0(f.grams)} ג׳)`); }
+      // "בננה" names no number, but it says one banana: it is an assumption only when the grams differ from the part
+      const part = m.parts[i];
+      if (f.quantityAssumed && !(part && Math.abs(f.grams - part.amount) <= 1)) { assumedCal += cal; assumedFoods.push(`${f.entry.keys[0]} (${r0(f.grams)} ג׳)`); }
     }
     const assumedShare = eng.cal > 0 ? assumedCal / eng.cal : 0;
     const tier = missing.length || unread.length || assumedShare > 0.25 ? 'נמוכה' : assumedShare > 0.1 ? 'בינונית' : 'גבוהה';
@@ -115,7 +117,9 @@ L.push(`| …מתוכן ברמת ודאות בינונית | ${inRange(mid.filte
 L.push(`| ארוחות שהקלוריות שלהן לא תואמות את המאקרו שלהן (אטווטר, פער מעל 10%) | ${count(rows, (r) => r.atwaterOff)} מתוך ${rows.length} |`);
 L.push('');
 const lowShare = count(rows, (r) => r.tier === 'נמוכה');
-L.push(`**מה זה אומר:** ${lowShare} מתוך ${rows.length} ארוחות ברמת ודאות נמוכה: התפריט לא כותב משקל לרוב הרכיבים, או שהמנוע לא קרא חלק מהשורה. בארוחות כאלה הפער מול המאגר נובע בעיקר מהנחות של 100 גרם (למשל 100 גרם שיבולת שועל + 100 גרם חלב + 100 גרם תמרים בבוקר אחד), ולא ראיה שהתפריט שגוי או שהמאגר שגוי. רק ${high.length} ארוחות ברמת ודאות גבוהה ו-${mid.length} בבינונית מאפשרות השוואה של ממש, ובהן ${inRange(high)} מתוך ${high.length} ו-${inRange(mid)} מתוך ${mid.length} בטווח 0.85–1.15.`);
+L.push(lowShare === 0 && mid.length === 0
+  ? `**מה זה אומר:** כל ${rows.length} הארוחות ברמת ודאות גבוהה: כל שורה אומרת כמה יש מכל מאכל, והמנוע קורא אותה חזרה. ${inRange(high)} מתוך ${high.length} בטווח 0.85–1.15.`
+  : `**מה זה אומר:** ${lowShare} מתוך ${rows.length} ארוחות ברמת ודאות נמוכה: התפריט לא כותב משקל לרוב הרכיבים, או שהמנוע לא קרא חלק מהשורה. בארוחות כאלה הפער מול המאגר נובע בעיקר מהנחות של 100 גרם (למשל 100 גרם שיבולת שועל + 100 גרם חלב + 100 גרם תמרים בבוקר אחד), ולא ראיה שהתפריט שגוי או שהמאגר שגוי. רק ${high.length} ארוחות ברמת ודאות גבוהה ו-${mid.length} בבינונית מאפשרות השוואה של ממש, ובהן ${inRange(high)} מתוך ${high.length} ו-${inRange(mid)} מתוך ${mid.length} בטווח 0.85–1.15.`);
 L.push('');
 
 L.push('## הסכמה בין התפריט למאגר, לפי כמה מהכמויות הונחו');
@@ -189,7 +193,7 @@ L.push('|---|---|---|---|');
 for (const r of rows.filter((x) => x.atwaterOff)) L.push(`| ${r.plan} · ${TYPE_HE[r.type] || r.type} | ${esc(r.he)} | ${r.menu.calories} | ${r0(r.atwater)} |`);
 L.push('');
 
-L.push('## כל 150 הארוחות');
+L.push(`## כל ${rows.length} הארוחות`);
 L.push('');
 L.push('קק״ל ח/פ/ש = חלבון/פחמימה/שומן בגרמים. ״הנחה״ = שיעור הקלוריות (לפי המאגר) שנשען על כמות שהונחה.');
 L.push('');

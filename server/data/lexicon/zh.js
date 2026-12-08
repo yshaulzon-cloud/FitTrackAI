@@ -42,7 +42,7 @@ module.exports = {
     slice: '片 薄片',
     cube: '方块',
     handful: '把',
-    scoop: '球',
+    scoop: '球 量勺',
     plate: '盘 碟',
     bowl: '碗',
     serving: '份',

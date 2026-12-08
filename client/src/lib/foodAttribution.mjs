@@ -36,14 +36,13 @@ export const FOOD_SOURCES = [
   },
 ];
 
-export function attributionText(isHe) {
+// `loc` = { tr, isHe }. The source and licence sentences are fixed wording of each licence (Hebrew / English only).
+export function attributionText({ tr, isHe }) {
   return {
-    title: isHe ? 'מקורות נתוני התזונה' : 'Nutrition data sources',
-    intro: isHe ? 'ערכי התזונה באפליקציה מבוססים על מאגרים רשמיים:' : 'Nutrition values in this app are based on official databases:',
+    title: tr('attribution.title'),
+    intro: tr('attribution.intro'),
     sources: FOOD_SOURCES.map((s) => ({ text: isHe ? s.he : s.en, license: s.license || null })),
-    note: isHe
-      ? 'הנתונים נבחרו, עוגלו לספרה אחת אחרי הנקודה, ושמות תורגמו לעברית. הגופים האלה אינם קשורים לאפליקציה ואינם נותנים לה חסות.'
-      : 'Records were selected, rounded to one decimal place, and names were translated. These organisations are not affiliated with and do not endorse this app.',
-    licenseLabel: isHe ? 'רישיון' : 'Licence',
+    note: tr('attribution.note'),
+    licenseLabel: tr('attribution.licence'),
   };
 }

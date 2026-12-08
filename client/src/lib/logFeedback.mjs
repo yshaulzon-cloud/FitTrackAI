@@ -6,21 +6,22 @@
 
 const r = (n) => Math.round(Number(n) || 0);
 
-// "נשארו 640 קק״ל, 48 ג׳ חלבון להיום" · over the target · null when no target is known.
-// `fmtEnergy` (optional): kcal → text with its unit (UnitsContext `u.energy`); without it the numbers stay kcal.
-export function remainingLine(result, isHe, fmtEnergy) {
-  const E = (n) => (typeof fmtEnergy === 'function' ? fmtEnergy(n) : (isHe ? `${n} קק״ל` : `${n} kcal`));
+// "640 kcal and 48 g protein left today" · over the target · null when no target is known.
+// `loc` = { tr, isHe }. `fmtEnergy` (optional): kcal → text with its unit (UnitsContext `u.energy`); without it the numbers stay kcal.
+export function remainingLine(result, loc, fmtEnergy) {
+  const { tr } = loc;
+  const E = (n) => (typeof fmtEnergy === 'function' ? fmtEnergy(n) : `${n} ${tr('common.kcalShort')}`);
   const rem = result && result.remaining;
   const tgt = result && result.target;
   if (!rem || !tgt || !(Number(tgt.calories) > 0)) return null;
   const kcal = r(rem.calories);
-  const prot = r(rem.protein);
+  const protein = r(rem.protein);
   if (kcal >= 0) {
-    if (prot > 0) return isHe ? `נשארו ${E(kcal)}, ${prot} ג׳ חלבון להיום` : `${E(kcal)} and ${prot} g protein left today`;
-    return isHe ? `נשארו ${E(kcal)} להיום · יעד החלבון הושג` : `${E(kcal)} left today · protein target reached`;
+    if (protein > 0) return tr('logNote.leftWithProtein', { energy: E(kcal), protein });
+    return tr('logNote.leftProteinDone', { energy: E(kcal) });
   }
-  if (prot > 0) return isHe ? `עברת את יעד היום ב-${E(-kcal)} · חסרים עוד ${prot} ג׳ חלבון` : `${E(-kcal)} over today's target · ${prot} g protein still to go`;
-  return isHe ? `עברת את יעד היום ב-${E(-kcal)}` : `${E(-kcal)} over today's target`;
+  if (protein > 0) return tr('logNote.overWithProtein', { energy: E(-kcal), protein });
+  return tr('logNote.over', { energy: E(-kcal) });
 }
 
 // Both lines have to fit a 360 px phone, so a long name is cut and a long list ends in "+N".
@@ -37,18 +38,18 @@ const shortList = (words, max) => (words.length > max
 
 // The second line: what was not counted, what amount was guessed (none written, or a bare number read as
 // grams), and which word was spelled differently — the two most important of the three, most important first.
-function noteLine(meal, isHe) {
+function noteLine(meal, { tr, isHe }) {
   const items = Array.isArray(meal.items) ? meal.items.filter(Boolean) : [];
-  const nameOf = (i) => (isHe ? (i.nameHe || i.name) : i.name);
+  const nameOf = (i) => (isHe ? (i.nameHe || i.name) : i.name); // the server names a food in Hebrew and English
   const unmatched = Array.isArray(meal.unmatched) ? meal.unmatched.filter(Boolean) : [];
   const guessed = items.filter((i) => i.quantityAssumed || i.basis === 'grams-implied')
-    .map((i) => `${nameOf(i)} ${r(i.grams)} ${isHe ? 'ג׳' : 'g'}`);
+    .map((i) => `${nameOf(i)} ${r(i.grams)} ${tr('common.g')}`);
   const fuzzy = items.filter((i) => i.fuzzy && i.written).map(nameOf);
 
   const kinds = [
-    unmatched.length && { words: unmatched, long: isHe ? 'לא נספר' : 'Not counted', short: isHe ? 'לא נספר' : 'Not counted' },
-    guessed.length && { words: guessed, long: isHe ? 'כמות משוערת' : 'Amount assumed', short: isHe ? 'משוער' : 'Assumed' },
-    fuzzy.length && { words: fuzzy, long: isHe ? 'נקרא' : 'Read as', short: isHe ? 'נקרא' : 'Read as' },
+    unmatched.length && { words: unmatched, long: tr('logNote.notCounted'), short: tr('logNote.notCounted') },
+    guessed.length && { words: guessed, long: tr('logNote.assumedLong'), short: tr('logNote.assumedShort') },
+    fuzzy.length && { words: fuzzy, long: tr('logNote.readAs'), short: tr('logNote.readAs') },
   ].filter(Boolean).slice(0, 2);
   if (!kinds.length) return null;
   const alone = kinds.length === 1;
@@ -56,11 +57,12 @@ function noteLine(meal, isHe) {
 }
 
 // → { text, hasNotes }. `text` is one line, or two joined with \n. `hasNotes` lets the screen draw it as a warning.
-export function describeLogResult(result, isHe, fmtEnergy) {
-  const E = (n) => (typeof fmtEnergy === 'function' ? fmtEnergy(n) : (isHe ? `${n} קק״ל` : `${n} kcal`));
+export function describeLogResult(result, loc, fmtEnergy) {
+  const { tr } = loc;
+  const E = (n) => (typeof fmtEnergy === 'function' ? fmtEnergy(n) : `${n} ${tr('common.kcalShort')}`);
   const m = (result && result.meal) || {};
-  const head = `${isHe ? 'נוסף' : 'Added'}: ${shortName(m.description)} · ${E(r(m.calories))}`;
-  const note = noteLine(m, isHe);
+  const head = `${tr('logNote.added')}: ${shortName(m.description)} · ${E(r(m.calories))}`;
+  const note = noteLine(m, loc);
   return { text: note ? `${head}\n${note}` : head, hasNotes: !!note };
 }
 

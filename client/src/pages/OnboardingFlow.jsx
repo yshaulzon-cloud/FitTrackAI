@@ -3,12 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLang, readSavedLang, getEffectiveVariant } from '../context/LanguageContext';
 import LanguagePicker from '../components/LanguagePicker';
+import AppIcon from '../components/AppIcon';
 import { BodyWeightField, HeightField, useFieldLabels } from '../components/UnitFields';
 import { useUnits } from '../context/UnitsContext';
 import { baseOf } from '../lib/locale.mjs';
 import { useLegal } from '../context/LegalContext';
 import { requestNotificationPermission } from '../lib/notifications';
-import { EQUIPMENT_OPTIONS, GYM_LABEL, toggleEquipment as pickEquipment, toggleGymKit, isGymKitOn } from '../lib/equipmentPick.mjs';
+import { EQUIPMENT_OPTIONS, GYM_LABEL_KEY, toggleEquipment as pickEquipment, toggleGymKit, isGymKitOn } from '../lib/equipmentPick.mjs';
+import { translateDayName } from '../lib/dayNames.mjs';
 
 // ─────────────────────────────────────────────────────────────────────
 // Single-flow onboarding: value prop → one question per screen → plan
@@ -34,40 +36,20 @@ const QUESTION_STEPS = ['goal', 'experience', 'equipment', 'frequency', 'body'];
 
 // What the chosen frequency buys you, in the plan generator's own terms
 // (see generateWorkoutPlan in server/utils/calculations.js).
-function splitAdvice(n, isHe) {
-  if (n <= 2) return isHe
-    ? 'עם 2 אימונים בשבוע נבנה לך אימוני Full Body. כל שריר נעבד פעמיים בשבוע.'
-    : 'With 2 workouts a week you get full-body sessions. Every muscle is trained twice a week.';
-  if (n === 3) return isHe
-    ? 'עם 3 אימונים בשבוע נבנה לך פיצול Push / Pull / Legs. קלאסי ויעיל.'
-    : 'With 3 workouts a week you get a push / pull / legs split. Classic and efficient.';
-  if (n === 4) return isHe
-    ? 'עם 4 אימונים בשבוע נבנה לך פיצול פלג גוף עליון / תחתון. איזון טוב בין התאוששות להתקדמות.'
-    : 'With 4 workouts a week you get an upper / lower split. A good balance of recovery and progress.';
-  return isHe
-    ? `עם ${n} אימונים בשבוע נבנה לך פיצול Push / Pull / Legs מורחב. יותר נפח לכל קבוצת שריר.`
-    : `With ${n} workouts a week you get an extended push / pull / legs split. More volume per muscle group.`;
+function splitAdvice(n, tr) {
+  if (n <= 2) return tr('onboardingFlow.advice2');
+  if (n === 3) return tr('onboardingFlow.advice3');
+  if (n === 4) return tr('onboardingFlow.advice4');
+  return tr('onboardingFlow.adviceMore', { n });
 }
 
 // Which split generateWorkoutPlan actually builds at this frequency — kept in
 // step with splitAdvice() above.
-function splitName(n, isHe) {
-  if (n <= 2) return isHe ? 'Full Body' : 'Full body';
-  if (n === 3) return isHe ? 'Push / Pull / Legs' : 'Push / pull / legs';
-  if (n === 4) return isHe ? 'פיצול עליון / תחתון' : 'Upper / lower split';
-  return isHe ? 'Push / Pull / Legs מורחב' : 'Extended push / pull / legs';
-}
-
-// Plan days come back Hebrew-labelled from the generator; English builds get the
-// same treatment WorkoutPlan.getDayName applies.
-function getDayLabel(day, isHe) {
-  if (isHe || !day) return day;
-  return day
-    .replace(/יום א'/g, 'Day 1').replace(/יום ב'/g, 'Day 2').replace(/יום ג'/g, 'Day 3')
-    .replace(/יום ד'/g, 'Day 4').replace(/יום ה'/g, 'Day 5').replace(/יום ו'/g, 'Day 6')
-    .replace('פלג גוף עליון', 'Upper Body').replace('פלג גוף תחתון', 'Lower Body')
-    .replace('כוח', 'Strength').replace('היפרטרופיה', 'Hypertrophy')
-    .replace('אירובי קל', 'Light Cardio').replace('ליבה', 'Core');
+function splitName(n, tr) {
+  if (n <= 2) return tr('onboardingFlow.splitFullBody');
+  if (n === 3) return tr('onboardingFlow.splitPpl');
+  if (n === 4) return tr('onboardingFlow.splitUpperLower');
+  return tr('onboardingFlow.splitPplExtended');
 }
 
 function ObArrow() {
@@ -112,21 +94,6 @@ function ObCheck() {
       <path d="M5 12.5l4.5 4.5L19 7" />
     </svg>
   );
-}
-
-function ObIcon({ type, color, size = 22 }) {
-  const p = {
-    width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color,
-    strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
-  };
-  if (type === 'flame')    return <svg {...p}><path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z" /></svg>;
-  if (type === 'dumbbell') return <svg {...p}><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" /></svg>;
-  if (type === 'target')   return <svg {...p}><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" /></svg>;
-  if (type === 'spark')    return <svg {...p}><path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" /></svg>;
-  // Value-prop slides use a lighter stroke at 52px so they don't read as heavy
-  if (type === 'chart')    return <svg {...p} strokeWidth="1.6"><path d="M4 19h16M6 15l4-4.5 3 3L18 8" /></svg>;
-  if (type === 'pulse')    return <svg {...p} strokeWidth="2.2"><path d="M3 13h4l2.5-6 3.5 10 2.5-6H21" /></svg>;
-  return null;
 }
 
 async function safeJson(res) {
@@ -246,7 +213,7 @@ export default function OnboardingFlow() {
         body: JSON.stringify(payload),
       });
       const data = await safeJson(res);
-      if (!res.ok) throw new Error(isHe ? (data?.message || 'שגיאה בשמירת הפרופיל') : (data?.messageEn || data?.message || 'Failed to save your profile'));
+      if (!res.ok) throw new Error((isHe ? data?.message : (data?.messageEn || data?.message)) || tr('onboardingFlow.profileSaveFailed'));
       return data;
     }
     return api('/user/onboarding', { method: 'POST', body: JSON.stringify(payload) });
@@ -378,7 +345,7 @@ export default function OnboardingFlow() {
             </div>
             <div className="ob-cta ob-cta--sticky">
               <button type="button" className="ob-btn" onClick={() => { setLanguage(langChoice); next(); }}>
-                {baseOf(langChoice) === 'he' ? 'המשך' : 'Continue'}
+                {tr('onboardingFlow.continue')}
               </button>
             </div>
           </div>
@@ -408,11 +375,11 @@ export default function OnboardingFlow() {
               {[
                 { value: 'cut', icon: 'flame', tint: 'var(--streak)', label: t.goalCut, desc: t.goalCutDesc, recommended: true },
                 { value: 'bulk', icon: 'dumbbell', tint: 'var(--accent)', label: t.goalBulk, desc: t.goalBulkDesc },
-                { value: 'maintain', icon: 'target', tint: 'var(--violet)', label: t.goalMaintain, desc: t.goalMaintainDesc },
+                { value: 'maintain', icon: 'target', tone: 'violet', tint: 'var(--violet)', label: t.goalMaintain, desc: t.goalMaintainDesc },
               ].map((g) => (
                 <button key={g.value} type="button" className={`ob-opt${goal === g.value ? ' ob-opt--on' : ''}`} onClick={() => selectGoal(g.value)}>
                   <span className="ob-opt__icon" style={{ background: `color-mix(in srgb, ${g.tint} 11%, transparent)` }}>
-                    <ObIcon type={g.icon} color={g.tint} />
+                    <AppIcon name={g.icon} tone={g.tone} size={28} />
                   </span>
                   <span className="ob-opt__text">
                     <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -475,12 +442,9 @@ export default function OnboardingFlow() {
                   onClick={toggleGym}
                   aria-pressed={isGymKitOn(equipment)}
                 >
-                  {isHe ? GYM_LABEL.he : GYM_LABEL.en}
+                  {tr(GYM_LABEL_KEY)}
                   {isGymKitOn(equipment) && (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)"
-                         strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12.5l4.5 4.5L19 7" />
-                    </svg>
+                    <AppIcon name="check" size={17} />
                   )}
                 </button>
                 {EQUIPMENT_OPTIONS.map((eq) => {
@@ -493,12 +457,9 @@ export default function OnboardingFlow() {
                       onClick={() => toggleEquipment(eq.value)}
                       aria-pressed={on}
                     >
-                      {isHe ? eq.he : eq.en}
+                      {eq.key ? tr(eq.key) : eq.label}
                       {on && (
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)"
-                             strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M5 12.5l4.5 4.5L19 7" />
-                        </svg>
+                        <AppIcon name="check" size={17} />
                       )}
                     </button>
                   );
@@ -539,8 +500,8 @@ export default function OnboardingFlow() {
                 ))}
               </div>
               <div className="ob-insight">
-                <ObIcon type="spark" color="var(--violet)" size={18} />
-                <span>{splitAdvice(frequency, isHe)}</span>
+                <AppIcon name="calendar" size={22} />
+                <span>{splitAdvice(frequency, tr)}</span>
               </div>
             </div>
             {/* Frequency defaults to 4, so without this the only way forward is
@@ -608,7 +569,7 @@ export default function OnboardingFlow() {
           <div className="wizard-step">
             <div className="pr-hero">
               <div className="pr-hero__disc">
-                <ObIcon type="spark" color="var(--accent)" size={32} />
+                <AppIcon name="calendarCheck" size={42} />
               </div>
               <h1 className="pr-hero__title">{tr('onboardingFlow.yourPlanIsReady')}</h1>
               <p className="pr-hero__sub">{tr('onboardingFlow.builtPersonallyFromYourAnswers')}</p>
@@ -621,16 +582,16 @@ export default function OnboardingFlow() {
             <div className="pr-card">
               <div className="pr-card__head">
                 <span className="pr-card__title">{tr('onboardingFlow.aSampleWeek')}</span>
-                <span className="pr-card__split">{splitName(frequency, isHe)}</span>
+                <span className="pr-card__split">{splitName(frequency, tr)}</span>
               </div>
               {previewLoading && <div className="pr-card__loading">{tr('onboardingFlow.building')}</div>}
               {!previewLoading && (planPreview?.days || []).slice(0, 2).map((d, i) => (
                 <div className="pr-day" key={i}>
                   <div>
-                    <div className="pr-day__name">{getDayLabel(d.day, isHe)}</div>
+                    <div className="pr-day__name">{translateDayName(d.day, isHe, tr)}</div>
                     <div className="pr-day__meta">{d.exerciseCount} {tr('common.exercises')}</div>
                   </div>
-                  <ObIcon type="dumbbell" color="var(--text-4)" size={18} />
+                  <AppIcon name="dumbbell" size={24} />
                 </div>
               ))}
               {/* The rest is deliberately withheld until there's an account to
@@ -641,17 +602,13 @@ export default function OnboardingFlow() {
                   <div className="pr-locked__blur" aria-hidden="true">
                     {planPreview.days.slice(2, 4).map((d, i) => (
                       <div key={i} style={{ marginTop: i ? 14 : 0 }}>
-                        <div className="pr-day__name">{getDayLabel(d.day, isHe)}</div>
+                        <div className="pr-day__name">{translateDayName(d.day, isHe, tr)}</div>
                         <div className="pr-day__meta">{d.exerciseCount} {tr('common.exercises')}</div>
                       </div>
                     ))}
                   </div>
                   <div className="pr-locked__veil">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-2)"
-                         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="5" y="11" width="14" height="9" rx="2" />
-                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                    </svg>
+                    <AppIcon name="lock" size={18} />
                     <span>{tr('onboardingFlow.theFullPlanIsSaved')}</span>
                   </div>
                 </div>
@@ -757,7 +714,7 @@ export default function OnboardingFlow() {
           <div className="wizard-step">
             <div className="ob-center">
               <div className="ob-center__disc">
-                <ObIcon type="bell" color="var(--accent)" size={38} />
+                <AppIcon name="bell" size={50} />
               </div>
               <h1 className="ob-center__title">{tr('onboardingFlow.aSmallReminderABig')}</h1>
               <p className="ob-center__sub">
@@ -769,10 +726,7 @@ export default function OnboardingFlow() {
                   tr('onboardingFlow.aNudgeWhenANew'),
                 ].map((line) => (
                   <div className="ob-perk" key={line}>
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--accent)"
-                         strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12.5l4.5 4.5L19 7" />
-                    </svg>
+                    <AppIcon name="check" size={20} />
                     <span>{line}</span>
                   </div>
                 ))}
@@ -793,12 +747,7 @@ export default function OnboardingFlow() {
         {key === 'success' && (
           <div className="wizard-step">
             <div className="ob-center">
-              <div className="ob-center__disc ob-center__disc--solid">
-                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="var(--accent)"
-                     strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 12.5l4.5 4.5L19 7" />
-                </svg>
-              </div>
+              <AppIcon name="check" size={96} />
               <h1 className="ob-center__title" style={{ fontSize: 28 }}>
                 {tr('onboardingFlow.allSet', { v1: firstName ? `, ${firstName}` : '' })}
               </h1>
@@ -821,17 +770,11 @@ export default function OnboardingFlow() {
 
 function ValueProp({ isHe, slide, setSlide, onSkip, onNext }) {
   const { tr } = useLang();
-  const slides = isHe
-    ? [
-        { icon: 'target', title: 'תוכנית שנבנית בשבילך', desc: 'כמה שאלות קצרות, ותקבל תוכנית אימונים ותזונה אישית. לא תבנית גנרית.' },
-        { icon: 'chart',  title: 'התקדמות שרואים', desc: 'גרפים יומיים ושבועיים, מעקב משקל, שינה ורצף הרגלים. הכל במקום אחד.' },
-        { icon: 'flame',  title: 'בונים הרגל, לא רק אימון', desc: 'תזכורות ורצף ימים שומרים אותך במסלול, גם בשבועות עמוסים.' },
-      ]
-    : [
-        { icon: 'target', title: 'A plan built for you', desc: 'A few quick questions, and you get a personal training and nutrition plan. Not a generic template.' },
-        { icon: 'chart',  title: 'Progress you can see', desc: 'Daily and weekly charts, weight tracking, sleep, and habit streaks. All in one place.' },
-        { icon: 'flame',  title: 'Building a habit, not just a workout', desc: 'Reminders and day streaks keep you on track, even in busy weeks.' },
-      ];
+  const slides = [
+    { icon: 'target', title: tr('onboardingFlow.slidePlanTitle'), desc: tr('onboardingFlow.slidePlanDesc') },
+    { icon: 'chart',  title: tr('onboardingFlow.slideProgressTitle'), desc: tr('onboardingFlow.slideProgressDesc') },
+    { icon: 'flame',  title: tr('onboardingFlow.slideHabitTitle'), desc: tr('onboardingFlow.slideHabitDesc') },
+  ];
   const s = slides[slide];
   return (
     <div className="vp">
@@ -840,7 +783,7 @@ function ValueProp({ isHe, slide, setSlide, onSkip, onNext }) {
       </div>
       <div className="vp__body">
         <div className="vp__icon" key={slide}>
-          <ObIcon type={s.icon} color="var(--accent)" size={52} />
+          <AppIcon name={s.icon} size={68} />
         </div>
         <h1 className="vp__title">{s.title}</h1>
         <p className="vp__desc">{s.desc}</p>

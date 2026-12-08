@@ -329,8 +329,11 @@ router.get('/day-type', auth, async (req, res) => {
 // the app's UI language tag: the meals of a menu come back with their line written in that language (utils/mealText.js)
 const langQuery = query('lang').optional().isString().trim().matches(/^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/);
 const langOf = (req) => (req.query.lang ? String(req.query.lang).trim() : null);
+// "change menu": the ids of the menus already shown, so they come back only after the others ("3,17,42")
+const seenQuery = query('seen').optional().isString().isLength({ max: 2000 }).matches(/^\d{1,7}(,\d{1,7})*$/);
+const seenOf = (req) => (req.query.seen ? String(req.query.seen).split(',').map(Number) : []);
 
-router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, max: 1000000 }), langQuery], async (req, res) => {
+router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, max: 1000000 }), seenQuery, langQuery], async (req, res) => {
   if (fail(req, res)) return;
   try {
     const user = await User.findById(req.userId);
@@ -344,8 +347,8 @@ router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, m
     // bit less on a rest day (weekly average unchanged) — the same number the
     // ring, the bar and the calorie-goal XP use.
     const t = await dailyTargetsForUser(user);
-    const menu = getRandomMenu(t.today.calories, excludeId, t.today.protein, { carbs: t.today.carbs, fat: t.today.fat });
-    if (!menu) {
+    const { newRound, ...menu } = getRandomMenu(t.today.calories, excludeId, t.today.protein, { carbs: t.today.carbs, fat: t.today.fat }, seenOf(req)) || {};
+    if (!menu.id) {
       return res.status(404).json({ message: 'No menu found' });
     }
 
@@ -361,6 +364,7 @@ router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, m
       baseCalorieTarget: t.base.calories,
       dayType: { type: t.dayType.type, deltaPct: t.dayType.deltaPct },
       proteinTarget: t.today.protein,
+      newRound: !!newRound,
     });
   } catch (error) {
     logError('Daily menu error:', error);
@@ -369,7 +373,7 @@ router.get('/daily-menu', auth, [query('excludeId').optional().isInt({ min: 0, m
 });
 
 // GET /nutrition/weekly-menu - Get a suggested 7-day menu based on calorie target
-router.get('/weekly-menu', auth, [langQuery], async (req, res) => {
+router.get('/weekly-menu', auth, [seenQuery, langQuery], async (req, res) => {
   if (fail(req, res)) return;
   try {
     const user = await User.findById(req.userId);
@@ -384,6 +388,7 @@ router.get('/weekly-menu', auth, [langQuery], async (req, res) => {
       week.map((w) => w.today.calories),
       week.map((w) => w.today.protein),
       week.map((w) => ({ carbs: w.today.carbs, fat: w.today.fat })),
+      seenOf(req),
     );
     if (!days.length) {
       return res.status(404).json({ message: 'No weekly menu found' });
@@ -399,7 +404,8 @@ router.get('/weekly-menu', auth, [langQuery], async (req, res) => {
       dayType: { type: w.dayType.type, deltaPct: w.dayType.deltaPct },
     }));
     res.json({
-      days: days.map((d, i) => ({ ...withItemsForMenu(d, langOf(req)), dayTarget: dayTargets[i] })),
+      days: days.map(({ newRound, ...d }, i) => ({ ...withItemsForMenu(d, langOf(req)), dayTarget: dayTargets[i] })),
+      newRound: days.some((d) => d.newRound),
       calorieTarget: week[0].today.calories,
       baseCalorieTarget: week[0].base.calories,
       proteinTarget: week[0].today.protein,
@@ -423,7 +429,7 @@ router.get('/swap-meal', auth, [
     const type = req.query.type;
     const calories = parseInt(req.query.calories);
     const excludeText = typeof req.query.excludeText === 'string'
-      ? req.query.excludeText.slice(0, 200)
+      ? req.query.excludeText.slice(0, 600) // a whole meal line
       : null;
 
     if (!validTypes.includes(type)) {

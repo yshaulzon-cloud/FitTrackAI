@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildExportReport, exportReportJobName } from './exportReport.mjs';
+import { buildExportReport as build, exportReportJobName } from './exportReport.mjs';
+import { testTr } from './testTr.mjs';
+
+const buildExportReport = (data, isHe, opts) => build(data, isHe, { tr: testTr(isHe ? 'he' : 'en'), ...opts });
 
 const NOW = new Date('2026-12-06T10:00:00Z');
 
@@ -217,8 +220,8 @@ test('the footer points to the JSON file for the full data', () => {
 
 test('job name carries the local date and the language', () => {
   const d = new Date(2026, 11, 6, 9, 0, 0);
-  assert.equal(exportReportJobName(d, true), 'הדוח-שלי-2026-12-06');
-  assert.equal(exportReportJobName(d, false), 'my-report-2026-12-06');
+  assert.equal(exportReportJobName(d, testTr('he')), 'הדוח-שלי-2026-12-06');
+  assert.equal(exportReportJobName(d, testTr('en')), 'my-report-2026-12-06');
 });
 
 test('with the person\'s units the report writes pounds, feet and inches, kJ and pounds on the bar', () => {
@@ -237,4 +240,14 @@ test('without units the report stays in kg, cm and kcal', () => {
   const html = buildExportReport(sample(), false, { now: NOW });
   assert.match(html, /62\.5<\/span> kg/);
   assert.match(html, /<th class="num">kcal<\/th>/);
+});
+
+test('another language gets its own words and writing direction, with no Hebrew left', () => {
+  for (const [lang, title, rtl] of [['es', 'Mi informe personal', false], ['ar', 'تقريري الشخصي', true]]) {
+    const empty = buildExportReport(EMPTY, false, { now: NOW, tr: testTr(lang), lang, rtl });
+    assert.match(empty, new RegExp(`<html dir="${rtl ? 'rtl' : 'ltr'}" lang="${lang}">`));
+    assert.ok(empty.includes(title), lang);
+    assert.ok(!/[א-ת]/.test(empty.replace(/<style>[\s\S]*?<\/style>/, '')), `${lang}: Hebrew left in the page`);
+    assert.ok(!/My personal report|No data/.test(empty), `${lang}: English left in the page`);
+  }
 });

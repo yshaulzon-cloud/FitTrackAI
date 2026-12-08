@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 const API_BASE = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3001' : '');
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LanguageContext';
+import AppIcon from '../components/AppIcon';
 import { fmtDate, fmtNumber } from '../lib/format.mjs';
 import { useTheme } from '../context/ThemeContext';
 import { useLegal } from '../context/LegalContext';
@@ -11,7 +12,9 @@ import { useAccessibility } from '../context/AccessibilityContext';
 import WorkoutPlan from '../components/WorkoutPlan';
 import NutritionTracker from '../components/NutritionTracker';
 import { isAdaptEnabled, setAdaptEnabled } from '../lib/workoutAdapt.mjs';
-import { EQUIPMENT_OPTIONS, GYM_LABEL, toggleEquipment, toggleGymKit, isGymKitOn } from '../lib/equipmentPick.mjs';
+import { EQUIPMENT_OPTIONS, GYM_LABEL_KEY, toggleEquipment, toggleGymKit, isGymKitOn } from '../lib/equipmentPick.mjs';
+import { weekLetters, weekdayName } from '../lib/weekdays.mjs';
+import Bold from '../components/Bold';
 import { normalizeUserEquipment } from '../lib/exerciseLibrary.mjs';
 import { todaysNutrition, hasTargets } from '../lib/dayTarget.mjs';
 import Progress from '../components/Progress';
@@ -45,7 +48,7 @@ import { BodyWeightField, HeightField, useFieldLabels } from '../components/Unit
 import { useUnits } from '../context/UnitsContext';
 import { LANGUAGES, getLanguage, languageSettingsSearchText } from '../lib/locale.mjs';
 import {
-  CATEGORIES, CATEGORY_LABELS, NOTIF_TYPES, readPrefs, writeEnabled, writeTime, writeWeekday,
+  CATEGORIES, CATEGORY_KEYS, NOTIF_TYPES, readPrefs, writeEnabled, writeTime, writeWeekday,
   writeMaster, writeCategory, fmtTime, isQuietTime, isActive,
 } from '../lib/notifConfig.mjs';
 
@@ -304,9 +307,9 @@ export default function Dashboard() {
               {(profileData?.name || '?').charAt(0).toUpperCase()}
             </div>
             <div className="profile-chip__info">
-              <div className="profile-chip__name">{profileData?.name || (lang === 'he' ? 'משתמש' : 'User')}</div>
+              <div className="profile-chip__name">{profileData?.name || tr('dashboard.user')}</div>
               <div className="profile-chip__sub">
-                {goalLabel || (lang === 'he' ? 'הגדרות' : 'Settings')}
+                {goalLabel || tr('t.settings')}
               </div>
             </div>
             <span style={{ color: 'var(--text-4)', fontSize: 14 }}>›</span>
@@ -651,12 +654,13 @@ function MacroBar({ label, current, target, unit, color }) {
 }
 
 function HeroMacroBar({ label, current, target, color }) {
+  const { tr } = useLang();
   const pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : 0;
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, marginBottom: 5 }}>
         <span style={{ color: '#93A0B4' }}>{label}</span>
-        <span style={{ color: '#B9C4D2', fontWeight: 500 }}>{target > 0 ? `${Math.round(current)}/${target}g` : `${Math.round(current)}g`}</span>
+        <span style={{ color: '#B9C4D2', fontWeight: 500 }}>{tr('common.gramsShort', { n: target > 0 ? `${Math.round(current)}/${target}` : Math.round(current) })}</span>
       </div>
       <div style={{ height: 5, borderRadius: 3, background: 'var(--border-faint)' }}>
         <div style={{ width: `${pct}%`, height: 5, borderRadius: 3, background: color, transition: 'width .6s ease' }} />
@@ -684,21 +688,13 @@ function QuickAction({ icon, label, sub, color, onClick }) {
   );
 }
 
-function getGreeting(lang) {
+function getGreeting(tr) {
   const h = new Date().getHours();
-  if (lang === 'he') {
-    if (h < 5)  return 'לילה טוב';
-    if (h < 12) return 'בוקר טוב';
-    if (h < 17) return 'צהריים טובים';
-    if (h < 21) return 'ערב טוב';
-    return 'לילה טוב';
-  } else {
-    if (h < 5)  return 'Good night';
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    if (h < 21) return 'Good evening';
-    return 'Good night';
-  }
+  if (h < 5)  return tr('dashboard.goodNight');
+  if (h < 12) return tr('dashboard.goodMorning');
+  if (h < 17) return tr('dashboard.goodAfternoon');
+  if (h < 21) return tr('dashboard.goodEvening');
+  return tr('dashboard.goodNight');
 }
 
 function formatDate(lang) {
@@ -768,7 +764,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
     const dt = new Date(w.date); dt.setHours(0, 0, 0, 0); return dt.getTime();
   }));
   const hasWorkoutToday = workoutDates.has(today.getTime());
-  const dayLabels = isHe ? ['א','ב','ג','ד','ה','ו','ש'] : ['S','M','T','W','T','F','S'];
+  const dayLabels = weekLetters(isHe);
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart); d.setDate(weekStart.getDate() + i);
     const ts = d.getTime();
@@ -825,9 +821,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
       <div style={{ paddingTop: 8 }}>
         <div style={{ textAlign: 'center', padding: '28px 8px 8px' }}>
           <div style={{ width: 64, height: 64, borderRadius: 20, margin: '0 auto 18px', background: 'var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" />
-            </svg>
+            <AppIcon name="bullseye" size={38} />
           </div>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 22, fontWeight: 800, color: 'var(--text-1)' }}>
             {tr('dashboard.welcome', { v1: userName || '' })}
@@ -840,7 +834,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 20 }}>
           <button type="button" onClick={() => setActiveTab('nutrition')} style={{ textAlign: 'start', display: 'flex', alignItems: 'center', gap: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 16, padding: 16, cursor: 'pointer', fontFamily: 'inherit' }}>
             <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3v18M5 3v4a3 3 0 0 0 6 0V3M17 21V3c-2 .8-3.5 3-3.5 5.5 0 2.3 1.5 4 3.5 4.5" /></svg>
+              <AppIcon name="plate" size={26} />
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{tr('dashboard.logYourFirstMeal')}</div>
@@ -853,7 +847,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
 
           <button type="button" onClick={() => setActiveTab('workout')} style={{ textAlign: 'start', display: 'flex', alignItems: 'center', gap: 14, background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 16, padding: 16, cursor: 'pointer', fontFamily: 'inherit' }}>
             <div style={{ width: 40, height: 40, borderRadius: 12, background: 'var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" /></svg>
+              <AppIcon name="dumbbell" size={26} />
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text-1)' }}>{tr('dashboard.startYourFirstWorkout')}</div>
@@ -875,9 +869,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
       {/* Weekly body-data prompt — slim inline row (prototype) */}
       {showBodyPrompt && (
         <div style={{ marginBottom: 14, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--surface)', border: '1px solid var(--border-faint)', borderRadius: 14, padding: '11px 14px' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8F8AF7" strokeWidth="1.8" strokeLinecap="round" style={{ flexShrink: 0 }}>
-            <rect x="3" y="9" width="18" height="6" rx="1.5" /><path d="M7 9v3M11 9v3M15 9v3" />
-          </svg>
+          <AppIcon name="scale" size={22} />
           <span style={{ flex: 1, fontSize: 13, color: '#93A0B4' }}>
             {tr('dashboard.timeForYourWeeklyBody')}
           </span>
@@ -897,7 +889,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <h1 style={{ fontFamily: 'var(--font-display)', fontSize: 24, fontWeight: 700, color: 'var(--text-1)', margin: 0 }}>
-            {userName ? `${getGreeting(lang)}, ${userName}` : (tr('common.welcomeBack'))}
+            {userName ? `${getGreeting(tr)}, ${userName}` : (tr('common.welcomeBack'))}
           </h1>
           <span style={{ fontSize: 11.5, fontWeight: 600, color: '#8F8AF7', background: 'rgba(143,138,247,.1)', borderRadius: 999, padding: '3px 10px', flexShrink: 0 }}>
             {tr('dashboard.level', { v1: progressionData?.level ?? 1 })}
@@ -956,7 +948,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
         <div style={{ marginBottom: 14, background: 'rgba(143,138,247,.07)', border: '1px solid rgba(143,138,247,.16)', borderRadius: 18, padding: '16px 18px', display: 'flex', gap: 13, alignItems: 'flex-start', cursor: 'pointer' }}
           onClick={nextAction} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && nextAction()}>
           <div style={{ width: 34, height: 34, borderRadius: 11, background: 'rgba(143,138,247,.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8F8AF7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 4.5 13.5H11L9.5 22 18 10.5H12z"/></svg>
+            <AppIcon name="bolt" size={22} />
           </div>
           <div>
             <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)' }}>{nextTitle}</div>
@@ -992,7 +984,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
                   border: done ? '1px solid rgba(47,227,194,.3)' : isToday ? '1.5px dashed rgba(47,227,194,.5)' : '1px solid var(--border-faint)',
                 }}>
                   {done && (
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2FE3C2" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+                    <AppIcon name="check" size={18} />
                   )}
                 </div>
                 <div style={{ fontSize: 11, color: isToday ? '#2FE3C2' : '#7C8798', marginTop: 5, fontWeight: isToday ? 600 : 400 }}>{day.label}</div>
@@ -1006,25 +998,6 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
       <SleepTracker api={api} showXP={showXP} />
     </>
   );
-}
-
-// ── Settings v2 icons ──────────────────────────────────────────────────────
-function StIc({ type, color = '#fff', size = 18 }) {
-  const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
-  if (type === 'user')    return <svg {...p}><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1.2-3 3.8-4.5 7-4.5s5.8 1.5 7 4.5"/></svg>;
-  if (type === 'target')  return <svg {...p}><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>;
-  if (type === 'flame')    return <svg {...p}><path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z"/></svg>;
-  if (type === 'dumbbell') return <svg {...p}><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11"/></svg>;
-  if (type === 'mail')    return <svg {...p}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>;
-  if (type === 'bell')    return <svg {...p}><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10.5 20a2 2 0 0 0 3 0"/></svg>;
-  if (type === 'display') return <svg {...p}><path d="M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z"/></svg>;
-  if (type === 'globe')   return <svg {...p}><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 4 5.7 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.7-4-9s1.4-6.4 4-9z"/></svg>;
-  if (type === 'sliders') return <svg {...p}><path d="M5 8h8M17 8h2M5 16h2M11 16h8"/><circle cx="15" cy="8" r="2.2"/><circle cx="9" cy="16" r="2.2"/></svg>;
-  if (type === 'lock')    return <svg {...p}><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>;
-  if (type === 'shield')  return <svg {...p}><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>;
-  if (type === 'logout')  return <svg {...p}><path d="M15 12H4M8 8l-4 4 4 4M15 4h5v16h-5"/></svg>;
-  if (type === 'chat')    return <svg {...p}><path d="M4 5h16v11H8l-4 3z"/></svg>;
-  return null;
 }
 
 function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, level, onExit, workoutHistory, focus, onFocusDone }) {
@@ -1063,7 +1036,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     return () => clearTimeout(timer);
   }, [flashGoal]);
   const [sheet,  setSheet]  = useState(null);
-  const [toast,  setToast]  = useState('');
+  const [toast,  setToast]  = useState({ msg: '', ok: false });
   const [search, setSearch] = useState('');
   // Phone / browser back: an open sheet closes first, then a sub-screen returns to the Settings
   // list (the on-screen arrow does the same), then Dashboard takes the user back a tab.
@@ -1071,10 +1044,11 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   useBackHandler(screen !== 'home', () => { setScreen('home'); });
   const toastTimerRef = useRef(null);
 
-  const flashToast = (msg, ms = 2500) => {
+  // ok = a save that worked: the toast gets the green mark
+  const flashToast = (msg, ms = 2500, ok = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast(msg);
-    toastTimerRef.current = setTimeout(() => setToast(''), ms);
+    setToast({ msg, ok });
+    toastTimerRef.current = setTimeout(() => setToast({ msg: '', ok: false }), ms);
   };
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
@@ -1167,8 +1141,8 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       const data = await api('/user/export');
       // (the report's own texts follow the language in 2ו; its dates already follow the variant)
       const page = {
-        html: buildExportReport(data, isHe, { locale: intlLocale, units: u.units, lang }),
-        jobName: exportReportJobName(new Date(), isHe),
+        html: buildExportReport(data, isHe, { locale: intlLocale, units: u.units, lang, tr, rtl: isRtl }),
+        jobName: exportReportJobName(new Date(), tr),
       };
       try {
         await printHtml(page.html, { jobName: page.jobName });
@@ -1178,8 +1152,8 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       }
     } catch (err) {
       flashToast(err instanceof PrintError
-        ? printErrorMessage(err, isHe)
-        : friendlyError(err, isHe, tr('dashboard.exportFailed')), 6000);
+        ? printErrorMessage(err, tr)
+        : friendlyError(err, tr, tr('dashboard.exportFailed')), 6000);
     } finally {
       setExporting(null);
     }
@@ -1189,7 +1163,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   function openReadyReport() {
     printHtml(readyReport.html, { jobName: readyReport.jobName })
       .then(() => setReadyReport(null))
-      .catch((err) => flashToast(printErrorMessage(err, isHe), 6000));
+      .catch((err) => flashToast(printErrorMessage(err, tr), 6000));
   }
 
   async function handleExportData() {
@@ -1223,7 +1197,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       flashToast(tr('dashboard.exportedMealsWorkoutsNightsOf', { meals: c.meals, workouts: c.workouts, sleep: c.sleep }));
     } catch (err) {
       if (err && err.name === 'AbortError') return; // the user closed the share sheet
-      flashToast(friendlyError(err, isHe, tr('dashboard.exportFailed')), 6000);
+      flashToast(friendlyError(err, tr, tr('dashboard.exportFailed')), 6000);
     } finally {
       setExporting(null);
     }
@@ -1248,7 +1222,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       flashToast(tr('t.codeSent'));
       setPwStep('code-sent');
     } catch (err) {
-      setPwError(friendlyError(err, isHe, tr('dashboard.failedToSendCode')));
+      setPwError(friendlyError(err, tr, tr('dashboard.failedToSendCode')));
     } finally { setPwLoading(false); }
   }
 
@@ -1272,7 +1246,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       setPwCode(''); setPwNew('');
       setTimeout(() => setPwStep('idle'), 4000);
     } catch (err) {
-      setPwError(friendlyError(err, isHe, tr('dashboard.resetFailed')));
+      setPwError(friendlyError(err, tr, tr('dashboard.resetFailed')));
     } finally { setPwLoading(false); }
   }
 
@@ -1286,7 +1260,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       await api('/auth/logout-all', { method: 'POST', body: '{}' });
       logout && logout();
     } catch (err) {
-      flashToast(friendlyError(err, isHe, tr('dashboard.couldNotSignOutTry')));
+      flashToast(friendlyError(err, tr, tr('dashboard.couldNotSignOutTry')));
       setLogoutAllLoading(false);
     }
   }
@@ -1342,7 +1316,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
         window.dispatchEvent(new Event('areto:targets-changed'));
       }
       onUpdate();
-      flashToast(tr('dashboard.saved'));
+      flashToast(tr('dashboard.saved'), 2500, true);
     } catch (err) {
       flashToast(err.message || (tr('dashboard.saveFailed')));
     } finally { setLoading(false); }
@@ -1354,7 +1328,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     try {
       await api('/user/profile', { method: 'PUT', body: JSON.stringify({ equipment }) });
       onUpdate();
-      flashToast(tr('dashboard.equipmentSaved'));
+      flashToast(tr('dashboard.equipmentSaved'), 2500, true);
     } catch (err) {
       flashToast(err.message || (tr('dashboard.saveFailed')));
     } finally { setLoading(false); }
@@ -1369,7 +1343,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     try {
       await api('/user/profile', { method: 'PUT', body: JSON.stringify(payload) });
       onUpdate();
-      flashToast(tr('dashboard.accountUpdated'));
+      flashToast(tr('dashboard.accountUpdated'), 2500, true);
     } catch (err) {
       flashToast(err.message || (tr('dashboard.saveFailed')));
     } finally { setLoading(false); }
@@ -1431,7 +1405,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     { screen: 'notif',    label: tr('dashboard.reminderTime') },
     { screen: 'display',  label: tr('dashboard.theme') },
     { screen: 'access',   label: tr('dashboard.textSize') },
-    { screen: 'language', label: tr('common.units'), body: 'kg lb st cm kcal kJ ק״ג פאונד ס״מ קק״ל' },
+    { screen: 'language', label: tr('common.units'), body: 'kg lb st cm kcal kJ ק״ג פאונד ס״מ קק״ל קלוריות' },
     { screen: 'account',  label: tr('t.namePlaceholder') },
     { screen: 'security', label: tr('t.password') },
     { screen: 'privacy',  label: tr('dashboard.deleteAccount') },
@@ -1458,13 +1432,13 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     { id: 'account',  icon: 'mail',    label: tr('dashboard.account'),        sub: tr('dashboard.nameAndAge') },
     { id: 'notif',    icon: 'bell',    label: tr('dashboard.notifications'),  sub: tr('dashboard.dailyReminders'),
       value: enabledNotifs ? (tr('dashboard.on', { enabledNotifs })) : (tr('dashboard.off')) },
-    { id: 'display',  icon: 'display', label: tr('dashboard.display'),        sub: tr('dashboard.theme'),
+    { id: 'display',  icon: 'moon', label: tr('dashboard.display'),        sub: tr('dashboard.theme'),
       value: theme === 'dark' ? (tr('dashboard.dark')) : (tr('dashboard.light')) },
     { id: 'language', icon: 'globe',   label: tr('dashboard.languageRegion'), sub: tr('dashboard.languageDatesAndUnits'),
       value: getLanguage(variant).label },
     { id: 'access',   icon: 'sliders', label: tr('dashboard.accessibility'),  sub: tr('dashboard.textSizeContrast') },
     { id: 'security', icon: 'lock',    label: tr('dashboard.security'),       sub: tr('dashboard.passwordAndAuth') },
-    { id: 'privacy',  icon: 'shield',  label: tr('dashboard.privacyData'), sub: tr('dashboard.exportResetDelete') },
+    { id: 'privacy',  icon: 'shieldCheck', label: tr('dashboard.privacyData'), sub: tr('dashboard.exportResetDelete') },
   ];
 
   // The prototype groups the eight sections under three headers.
@@ -1512,7 +1486,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   function NavItem({ sectionId, icon, label, value }) {
     return (
       <button type="button" className="st2-nav-item" onClick={() => setScreen(sectionId)}>
-        <span className="st2-nav-icon"><StIc type={icon} color="var(--accent)" size={19} /></span>
+        <span className="st2-nav-icon"><AppIcon name={icon} size={24} /></span>
         <span className="st2-nav-text">
           <span className="st2-nav-label">{label}</span>
         </span>
@@ -1550,7 +1524,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   // recap, the weekday. A late-night/early-morning time gets a gentle warning.
   const WEEKDAYS = isHe
     ? ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
-    : ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    : Array.from({ length: 7 }, (_, d) => weekdayName(d));
   function NotifRow({ type, label, sub }) {
     const item = notifPrefs.items[type];
     const quiet = isQuietTime(item.time);
@@ -1594,13 +1568,13 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     return (
       <div className={`st2-notif-group${on ? '' : ' st2-notif-group--off'}`}>
         <div className="st2-notif-group__head">
-          <span>{isHe ? CATEGORY_LABELS[category].he : CATEGORY_LABELS[category].en}</span>
+          <span>{tr(CATEGORY_KEYS[category])}</span>
           <button
             type="button"
             className={`st2-toggle st2-toggle--sm${notifPrefs.categories[category] ? ' st2-toggle--on' : ''}`}
             onClick={() => setNotifCategory(category, !notifPrefs.categories[category])}
             aria-pressed={notifPrefs.categories[category]}
-            aria-label={isHe ? CATEGORY_LABELS[category].he : CATEGORY_LABELS[category].en}
+            aria-label={tr(CATEGORY_KEYS[category])}
           >
             <span className="st2-toggle-knob" />
           </button>
@@ -1666,7 +1640,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
               ))}
 
               <button type="button" className="st2-logout-row" onClick={() => setSheet('logout')}>
-                <StIc type="logout" color="var(--c-protein)" size={18} />
+                <AppIcon name="logout" size={20} />
                 <span>{tr('dashboard.logOut')}</span>
               </button>
             </>
@@ -1712,12 +1686,10 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           {liveCalories != null && (
             <div className="st2-live-preview">
               <span style={{ display: 'flex' }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--violet, #8F8AF7)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" /></svg>
+                <AppIcon name="flame" size={18} />
               </span>
               <span>
-                {isHe
-                  ? <>יעד קלוריות: <strong>{u.energy(liveCalories, { withUnit: u.units.energy === 'kj' })}</strong></>
-                  : <>Calorie target: <strong>{u.energy(liveCalories, { withUnit: u.units.energy === 'kj' })}</strong></>}
+                {tr(u.units.energy === 'kj' ? 'dashboard.dailyTargetLine' : 'dashboard.calorieTargetLine')} <strong>{u.energy(liveCalories, { withUnit: u.units.energy === 'kj' })}</strong>
                 {calorieDelta !== 0 && (
                   <span className={`st2-delta${calorieDelta > 0 ? ' st2-delta--up' : ' st2-delta--down'}`}>
                     {calorieDelta > 0 ? '+' : ''}{calorieDelta}
@@ -1750,9 +1722,9 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
               role="button" tabIndex={0} aria-pressed={isGymKitOn(equipment)}
               onClick={() => setEquipment((prev) => toggleGymKit(prev))}
               onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEquipment((prev) => toggleGymKit(prev)); } }}
-              style={chipStyle(isGymKitOn(equipment))}
+              style={{ ...chipStyle(isGymKitOn(equipment)), display: 'flex', alignItems: 'center', gap: 6 }}
             >
-              {isGymKitOn(equipment) ? '✓ ' : ''}{isHe ? GYM_LABEL.he : GYM_LABEL.en}
+              {isGymKitOn(equipment) && <AppIcon name="check" size={16} />}{tr(GYM_LABEL_KEY)}
             </div>
             {EQUIPMENT_OPTIONS.map((eq) => {
               const on = equipment.includes(eq.value);
@@ -1762,9 +1734,9 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                   role="button" tabIndex={0} aria-pressed={on}
                   onClick={() => setEquipment((prev) => toggleEquipment(prev, eq.value))}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEquipment((prev) => toggleEquipment(prev, eq.value)); } }}
-                  style={chipStyle(on)}
+                  style={{ ...chipStyle(on), display: 'flex', alignItems: 'center', gap: 6 }}
                 >
-                  {on ? '✓ ' : ''}{isHe ? eq.he : eq.en}
+                  {on && <AppIcon name="check" size={16} />}{eq.key ? tr(eq.key) : eq.label}
                 </div>
               );
             })}
@@ -1788,12 +1760,12 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           </p>
           <div className="st2-goal-grid">
             {[
-              { value: 'cut',      icon: 'flame',    color: 'var(--streak, #FF9A4D)', label: t.goalCut,      desc: t.goalCutDesc },
-              { value: 'bulk',     icon: 'dumbbell', color: 'var(--accent)',          label: t.goalBulk,     desc: t.goalBulkDesc },
-              { value: 'maintain', icon: 'target',   color: 'var(--violet, #8F8AF7)', label: t.goalMaintain, desc: t.goalMaintainDesc },
+              { value: 'cut',      icon: 'flame',    label: t.goalCut,      desc: t.goalCutDesc },
+              { value: 'bulk',     icon: 'dumbbell', label: t.goalBulk,     desc: t.goalBulkDesc },
+              { value: 'maintain', icon: 'target',   tone: 'violet', label: t.goalMaintain, desc: t.goalMaintainDesc },
             ].map(g => (
               <button key={g.value} type="button" className={`goal-option${goal === g.value ? ' selected' : ''}`} onClick={() => setGoal(g.value)}>
-                <div className="goal-icon"><StIc type={g.icon} color={g.color} size={22} /></div>
+                <div className="goal-icon"><AppIcon name={g.icon} tone={g.tone} size={30} style={{ margin: '0 auto' }} /></div>
                 <div className="goal-label">{g.label}</div>
                 <div className="goal-desc">{g.desc}</div>
               </button>
@@ -1802,10 +1774,10 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           {liveCalories != null && (
             <div className="st2-live-preview">
               <span style={{ display: 'flex' }}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" /></svg>
+                <AppIcon name="flame" size={18} />
               </span>
               <span>
-                {isHe ? <>יעד יומי: <strong>{u.energy(liveCalories, { brackets: false })}</strong></> : <>Daily target: <strong>{u.energy(liveCalories, { brackets: false })}</strong></>}
+                {tr('dashboard.dailyTargetLine')} <strong>{u.energy(liveCalories, { brackets: false })}</strong>
               </span>
             </div>
           )}
@@ -1966,8 +1938,8 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
                 </div>
               )}
               {pwStep === 'done' && (
-                <div style={{ color: 'var(--success, #22c55e)', fontSize: 16, marginTop: 10, fontWeight: 600 }}>
-                  ✓ {tr('dashboard.passwordChanged')}
+                <div style={{ color: 'var(--success, #22c55e)', fontSize: 16, marginTop: 10, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <AppIcon name="check" size={20} />{tr('dashboard.passwordChanged')}
                 </div>
               )}
               {pwStep === 'idle' && pwError && <div className="error-message" style={{ marginTop: 10 }}>{pwError}</div>}
@@ -1993,7 +1965,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
               Collapsed by default to keep the screen short; opening it shows the full credit text and every
               licence link, so nothing the licences require is dropped. */}
           {(() => {
-            const a = attributionText(isHe);
+            const a = attributionText({ tr, isHe });
             return (
               <details className="st2-fold">
                 <summary className="st2-fold__summary">
@@ -2073,7 +2045,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             <div className="st2-sheet-handle" aria-hidden="true" />
             {sheet === 'logout' && (
               <>
-                <div className="st2-sheet-icon"><StIc type="logout" color="var(--c-protein)" size={24} /></div>
+                <div className="st2-sheet-icon"><AppIcon name="logout" size={30} /></div>
                 <div className="st2-sheet-title">{tr('dashboard.logOut2')}</div>
                 <div className="st2-sheet-sub">{tr('dashboard.yourDataIsSavedYou')}</div>
                 <button className="st2-sheet-confirm-btn" onClick={() => logout && logout()}>{t.logout}</button>
@@ -2089,7 +2061,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             {sheet === 'reset' && (
               <>
                 <div className="st2-sheet-title">{tr('dashboard.resetAllData2')}</div>
-                <div className="st2-sheet-sub">{isHe ? <span>הקלד <strong>RESET</strong> לאישור.</span> : <span>Type <strong>RESET</strong> to confirm.</span>}</div>
+                <div className="st2-sheet-sub"><span><Bold text={tr('dashboard.typeResetToConfirm')} /></span></div>
                 <input
                   type="text" value={confirmText} onChange={e => setConfirmText(e.target.value)}
                   placeholder="RESET" style={{ ...inputStyle, direction: 'ltr', marginBottom: 12 }} autoFocus
@@ -2107,7 +2079,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
             {sheet === 'delete' && (
               <>
                 <div className="st2-sheet-title">{tr('dashboard.deleteAccount2')}</div>
-                <div className="st2-sheet-sub">{isHe ? <span>פעולה זו מוחקת הכל לצמיתות. הקלד <strong>DELETE</strong> לאישור.</span> : <span>This permanently deletes everything. Type <strong>DELETE</strong> to confirm.</span>}</div>
+                <div className="st2-sheet-sub"><span><Bold text={tr('dashboard.typeDeleteToConfirm')} /></span></div>
                 <input
                   type="text" value={confirmText} onChange={e => setConfirmText(e.target.value)}
                   placeholder="DELETE" style={{ ...inputStyle, direction: 'ltr', marginBottom: 12 }} autoFocus
@@ -2127,7 +2099,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       )}
 
       {/* ── Toast ─────────────────────────────────────────────── */}
-      {toast && <div className="st2-toast">{toast}</div>}
+      {toast.msg && <div className="st2-toast">{toast.ok && <AppIcon name="check" size={18} />}{toast.msg}</div>}
     </div>
   );
 }

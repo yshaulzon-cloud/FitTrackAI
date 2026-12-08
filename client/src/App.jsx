@@ -1,7 +1,7 @@
 import { useState, useEffect, Component } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
-import { useLang, getEffectiveLang } from './context/LanguageContext';
+import { useLang } from './context/LanguageContext';
 import Login from './pages/Login';
 import OnboardingFlow from './pages/OnboardingFlow';
 import Dashboard from './pages/Dashboard';
@@ -16,33 +16,32 @@ function shouldShowIntroSync() {
   } catch { return false; }
 }
 
+function CrashScreen() {
+  const { tr } = useLang();
+  return (
+    <div style={{ padding: '2rem', textAlign: 'center', fontFamily: 'Heebo, sans-serif' }}>
+      <p style={{ fontSize: 16, color: '#e2e8f0' }}>{tr('app.errorGeneric')}</p>
+      <button
+        onClick={() => window.location.reload()}
+        style={{ marginTop: 12, padding: '8px 20px', cursor: 'pointer', borderRadius: 8, border: 'none', background: '#2dd4bf', color: '#000', fontWeight: 600 }}
+      >
+        {tr('app.refresh')}
+      </button>
+    </div>
+  );
+}
+
 class ErrorBoundary extends Component {
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
   componentDidCatch(err) { console.error('App error:', err); }
   render() {
-    if (this.state.hasError) {
-      const isHe = getEffectiveLang() === 'he';
-      return (
-        <div style={{ padding: '2rem', textAlign: 'center', fontFamily: 'Heebo, sans-serif' }}>
-          <p style={{ fontSize: 16, color: '#e2e8f0' }}>
-            {isHe ? 'משהו השתבש. רענן את הדף.' : 'Something went wrong. Please refresh.'}
-          </p>
-          <button
-            onClick={() => window.location.reload()}
-            style={{ marginTop: 12, padding: '8px 20px', cursor: 'pointer', borderRadius: 8, border: 'none', background: '#2dd4bf', color: '#000', fontWeight: 600 }}
-          >
-            {isHe ? 'רענן' : 'Refresh'}
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
+    return this.state.hasError ? <CrashScreen /> : this.props.children;
   }
 }
 
 function SplashScreen({ onDone }) {
-  const { t, lang } = useLang();
+  const { t, lang, tr } = useLang();
   const [fading, setFading] = useState(false);
 
   useEffect(() => {
@@ -51,7 +50,7 @@ function SplashScreen({ onDone }) {
     return () => { clearTimeout(fadeTimer); clearTimeout(doneTimer); };
   }, [onDone]);
 
-  const tagline = lang === 'he' ? 'תזונה · אימונים · תוצאות' : 'Nutrition · Training · Results';
+  const tagline = tr('app.tagline');
   // Wide letter-spacing and capitals are a Latin / Cyrillic look: they would break the joined letters of
   // Arabic and Urdu and mean nothing in Chinese, Hindi or Bengali.
   const spacedCaps = ['en', 'es', 'fr', 'pt', 'id', 'ru'].includes(lang);
@@ -134,7 +133,7 @@ function SplashScreen({ onDone }) {
 // Shown while auth resolves — the app's real splash moment, so it wears the
 // brand rather than a bare spinner.
 function Splash() {
-  const { lang } = useLang();
+  const { tr } = useLang();
   return (
     <div className="sp">
       <div className="sp__mark">
@@ -145,7 +144,7 @@ function Splash() {
       </div>
       <div className="sp__name">Areto</div>
       <div className="sp__tag">
-        {lang === 'he' ? 'תזונה · אימונים · תוצאות' : 'Nutrition · Training · Results'}
+        {tr('app.tagline')}
       </div>
       <div className="sp__dots" aria-hidden="true">
         <span className="sp__dot sp__dot--on" />

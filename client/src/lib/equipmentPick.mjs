@@ -10,18 +10,18 @@
 // The chips, shared by the onboarding step and Settings → Equipment.
 // Mirrors EQUIPMENT in server/utils/equipment.js - keep the two in step.
 export const EQUIPMENT_OPTIONS = [
-  { value: 'dumbbells',  he: 'משקולות יד',    en: 'Dumbbells' },
-  { value: 'barbell',    he: 'מוט ומשקולות',  en: 'Barbell & plates' },
-  { value: 'machines',   he: 'מכונות',        en: 'Machines' },
-  { value: 'bands',      he: 'גומיות',        en: 'Resistance bands' },
-  { value: 'trx',        he: 'TRX',           en: 'TRX' },
-  { value: 'pullup_bar', he: 'מתח',           en: 'Pull-up bar' },
-  { value: 'dip_bars',   he: 'מקבילים',       en: 'Dip bars' },
-  { value: 'kettlebell', he: 'קטלבל',         en: 'Kettlebell' },
-  { value: 'none',       he: 'בלי ציוד',      en: 'No equipment' },
+  { value: 'dumbbells', key: 'equipmentChip.dumbbells' },
+  { value: 'barbell', key: 'equipmentChip.barbell' },
+  { value: 'machines', key: 'equipmentChip.machines' },
+  { value: 'bands', key: 'equipmentChip.bands' },
+  { value: 'trx', label: 'TRX' },
+  { value: 'pullup_bar', key: 'equipmentChip.pullupBar' },
+  { value: 'dip_bars', key: 'equipmentChip.dipBars' },
+  { value: 'kettlebell', key: 'equipmentChip.kettlebell' },
+  { value: 'none', key: 'equipmentChip.none' },
 ];
 
-export const GYM_LABEL = { he: 'חדר כושר', en: 'Gym' };
+export const GYM_LABEL_KEY = 'equipmentChip.gym';
 
 // Everything a commercial gym has = every real equipment value except 'none'.
 export const GYM_KIT = ['dumbbells', 'barbell', 'machines', 'bands', 'trx', 'pullup_bar', 'dip_bars', 'kettlebell'];

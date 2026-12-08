@@ -10,7 +10,8 @@ import { dayKey } from './sleepAdvice.mjs';
 const WINDOW_DAYS = 7;
 
 // Ordered worst → best. The score is the 1-based position.
-const QUALITIES = ['bad', 'ok', 'good', 'great'];
+// Their names are the catalog keys t.sleepQuality_<q>.
+export const QUALITIES = ['bad', 'ok', 'good', 'great'];
 // A log without a quality (or an unknown one) counts as the server's default, 'ok'.
 const DEFAULT_SCORE = 2;
 
@@ -57,11 +58,4 @@ export function sleepWeek(history, today = new Date()) {
     avgHours,
     avgQuality: QUALITIES[Math.round(meanScore) - 1],
   };
-}
-
-// "from 5 nights" / "from 1 night", "מתוך 5 לילות" / "מתוך לילה אחד"
-export function nightsLabel(n, isHe) {
-  const one = Number(n) === 1;
-  if (isHe) return one ? 'מתוך לילה אחד' : `מתוך ${n} לילות`;
-  return one ? 'from 1 night' : `from ${n} nights`;
 }

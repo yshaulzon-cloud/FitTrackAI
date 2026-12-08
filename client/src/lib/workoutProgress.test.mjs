@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   progressPct, exerciseProgressPct, volumeProgressPct, averagePct, progressTone, progressBadge, progressText,
 } from './workoutProgress.mjs';
+import { HE, EN } from './testTr.mjs';
 
 test('42.5×10 against 40×10 is +6%', () => {
   assert.equal(progressPct({ weight: 42.5, reps: 10 }, { weight: 40, reps: 10 }), 6);
@@ -95,13 +96,13 @@ test('tone, badge and sentence: a drop is never called progress', () => {
   assert.equal(progressBadge(0), '0%');
   assert.equal(progressBadge(null), '');
 
-  assert.equal(progressText(5, true), 'התקדמות של 5% לעומת האימון הקודם');
-  assert.equal(progressText(5, false), 'Progress of 5% vs. your last workout');
-  assert.equal(progressText(-3, true), '⁦−3%⁩ לעומת האימון הקודם');
-  assert.equal(progressText(-3, false), '⁦−3%⁩ vs. your last workout');
-  assert.equal(progressText(0, true), 'ללא שינוי לעומת האימון הקודם');
-  assert.equal(progressText(0, false), 'No change vs. your last workout');
-  assert.equal(progressText(null, true), '');
-  assert.doesNotMatch(progressText(-3, true), /התקדמות/);
-  assert.doesNotMatch(progressText(-3, false), /Progress/);
+  assert.equal(progressText(5, HE.tr), 'התקדמות של 5% לעומת האימון הקודם');
+  assert.equal(progressText(5, EN.tr), 'Progress of 5% vs. your last workout');
+  assert.equal(progressText(-3, HE.tr), '⁦−3%⁩ לעומת האימון הקודם');
+  assert.equal(progressText(-3, EN.tr), '⁦−3%⁩ vs. your last workout');
+  assert.equal(progressText(0, HE.tr), 'ללא שינוי לעומת האימון הקודם');
+  assert.equal(progressText(0, EN.tr), 'No change vs. your last workout');
+  assert.equal(progressText(null, HE.tr), '');
+  assert.doesNotMatch(progressText(-3, HE.tr), /התקדמות/);
+  assert.doesNotMatch(progressText(-3, EN.tr), /Progress/);
 });

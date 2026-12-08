@@ -147,7 +147,7 @@ test('energy: kcal, or kilojoules first with kcal in brackets', () => {
   assert.equal(formatEnergy(2195, 'kj', EN), '9,184 kJ (2,195 kcal)');
   assert.equal(formatEnergy(2195, 'kj', { ...EN, brackets: false }), '9,184 kJ');
   assert.equal(formatEnergy(2195, 'kj', { ...EN, withUnit: false }), '9,184');
-  assert.equal(formatEnergy(2195, 'kcal', { lang: 'he', locale: EN.locale }), '2,195 קק״ל');
+  assert.equal(formatEnergy(2195, 'kcal', { lang: 'he', locale: EN.locale }), '2,195 קלוריות');
   assert.equal(formatEnergy(0, 'kcal', EN), '0 kcal');
   assert.equal(formatEnergy(undefined, 'kcal', EN), '');
   assert.equal(energyFromInput('9184', 'kj'), 2195);
@@ -159,7 +159,7 @@ test('energy: kcal, or kilojoules first with kcal in brackets', () => {
 test('energy: the sentence form of the word and the sign', () => {
   const HE = { lang: 'he', locale: EN.locale };
   assert.equal(formatEnergy(250, 'kcal', { ...HE, long: true }), '250 קלוריות');
-  assert.equal(formatEnergy(250, 'kcal', HE), '250 קק״ל');
+  assert.equal(formatEnergy(250, 'kcal', HE), '250 קלוריות');
   assert.equal(formatEnergy(250, 'kcal', { ...EN, long: true }), '250 kcal');
   assert.equal(formatEnergy(250, 'kcal', { ...EN, signed: true }), '+250 kcal');
   assert.equal(formatEnergy(-250, 'kcal', { ...EN, signed: true }), '−250 kcal');

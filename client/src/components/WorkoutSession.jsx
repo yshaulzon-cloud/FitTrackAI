@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useLang } from '../context/LanguageContext';
+import AppIcon from './AppIcon';
 import XpMeter from './XpMeter';
 import { rewardView } from '../lib/rewardSummary.mjs';
 import { useUnits } from '../context/UnitsContext';
@@ -18,6 +19,7 @@ import { easierVariant, findExercise, equipmentOk, normalizeUserEquipment } from
 import { scrollToTop } from '../lib/scrollTop.mjs';
 import { useBackHandler } from '../lib/useBackStack';
 import { propagateWeight } from '../lib/setWeight.mjs';
+import { exerciseName, hebrewName, englishName } from '../lib/exerciseNames.mjs';
 import {
   progressPct, exerciseProgressPct, volumeProgressPct, averagePct, progressTone, progressBadge, progressText,
 } from '../lib/workoutProgress.mjs';
@@ -57,20 +59,9 @@ const MUSCLE_COLORS = {
 
 const CONFETTI_COLORS = ['#F5698C', '#4D9FFF', '#FFB648', '#8F8AF7', '#e879f9', '#2FE3C2'];
 
-function getEnglishName(name) {
-  const match = name.match(/\(([^)]+)\)/);
-  return match ? match[1] : name;
-}
-// The name in the UI language: Hebrew part (without "(English)") or the English part.
-function exName(name, isHe) {
-  const n = String(name || '');
-  if (!isHe) return getEnglishName(n);
-  return n.replace(/\s*\([^)]*\)\s*$/, '').trim() || n;
-}
-
 // Rest length heuristic: big compound lifts need more recovery.
 function restSecondsFor(ex) {
-  const en = getEnglishName(ex.name).toLowerCase();
+  const en = englishName(ex.name).toLowerCase();
   if (/squat|deadlift|bench|press|row|pull up|pull-up|pullup/.test(en)) return 90;
   if (ex.muscleGroup === 'ליבה' || ex.muscleGroup === 'אירובי') return 45;
   return 60;
@@ -167,12 +158,12 @@ export function suggestionTone(rec) {
 }
 
 // "42.5 ק״ג לכל יד × 8", "13 חזרות", "65 שנ׳", "4 סטים × 12"
-function recLabel(rec, isHe, u) {
-  const hand = rec.perHand ? (isHe ? ' לכל יד' : ' per hand') : '';
-  if (rec.durationSec > 0 && !(rec.weight > 0)) return isHe ? `${rec.durationSec} שנ׳` : `${rec.durationSec}s`;
-  if (rec.action === 'addSet' && rec.sets) return isHe ? `${rec.sets} סטים × ${rec.reps}` : `${rec.sets} sets × ${rec.reps}`;
+function recLabel(rec, tr, u) {
+  const hand = rec.perHand ? ` ${tr('workoutSession.perHand')}` : '';
+  if (rec.durationSec > 0 && !(rec.weight > 0)) return tr('workoutSession.seconds', { sec: rec.durationSec });
+  if (rec.action === 'addSet' && rec.sets) return tr('workoutSession.setsByReps', { sets: rec.sets, reps: rec.reps });
   if (rec.weight > 0) return `${u.lift(rec.weight)}${hand} × ${rec.reps}`;
-  return rec.reps != null ? `${rec.reps} ${isHe ? 'חזרות' : 'reps'}` : '';
+  return rec.reps != null ? `${rec.reps} ${tr('common.reps')}` : '';
 }
 
 // Placeholder entries for exercises swapped for their easier variant (C3): the
@@ -675,10 +666,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
       <div className="ws-overlay ws-done" ref={rootRef}>
         <div className="ws-done__top">
           <div className="ws-done__check">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--accent)"
-                 strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 12.5l4.5 4.5L19 7" />
-            </svg>
+            <AppIcon name="check" size={88} />
           </div>
           <h1 className="ws-done__title">
             {tr('workoutSession.greatWork', { v1: firstName ? `, ${firstName}` : '' })}
@@ -704,10 +692,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           <div className="ws-done__stat ws-done__stat--streak">
             <div className="ws-done__stat-value">
               <span>{streak}</span>
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--streak)"
-                   strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z" />
-              </svg>
+              <img className="streak-flame" src="/streak-logo.png" alt="" />
             </div>
             <div className="ws-done__stat-label">{tr('workoutSession.dayStreak')}</div>
           </div>
@@ -715,7 +700,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
 
         {overallPct !== null ? (
           <div className={`ws-done__progress ws-done__progress--${progressTone(overallPct)}`}>
-            {progressText(overallPct, isHe)}
+            {progressText(overallPct, tr)}
           </div>
         ) : firstOfKind ? (
           <div className="ws-done__progress ws-done__progress--first">
@@ -737,14 +722,12 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
         {prs.length > 0 && (
           <div className="ws-done__prs">
             <div className="ws-done__prs-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--streak, #FF9A4D)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ verticalAlign: '-3px', marginInlineEnd: 4 }}>
-                <path d="M7 4h10v4a5 5 0 0 1-10 0V4z" /><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" /><path d="M12 13v3M9 20h6M10 16.5h4l.5 3.5h-5z" />
-              </svg>
+              <AppIcon name="trophy" size={20} />
               {tr('workoutSession.newRecords')}
             </div>
             {prs.map((pr, i) => (
               <div className="ws-done__pr" key={i}>
-                <span>{isHe ? pr.name : getEnglishName(pr.name)}</span>
+                <span>{exerciseName(pr.name, isHe)}</span>
                 <strong>{u.lift(pr.weight)}</strong>
               </div>
             ))}
@@ -754,17 +737,15 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
         {nextTime.length > 0 && (
           <div className="ad-next">
             <div className="ad-next__title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 19V5M6 11l6-6 6 6" />
-              </svg>
+              <AppIcon name="up" size={18} />
               {tr('workoutSession.nextTime')}
             </div>
             {nextTime.map((it) => {
-              const nm = isHe ? exName(it.name, true) : getEnglishName(it.name);
+              const nm = exerciseName(it.name, isHe);
               let what;
-              if (it.kind === 'harder') what = tr('workoutSession.try', { v1: exName(it.harder?.name, true), v2: getEnglishName(it.harder?.name || '') });
+              if (it.kind === 'harder') what = tr('workoutSession.try', { v1: hebrewName(it.harder?.name), v2: englishName(it.harder?.name) });
               else if (it.kind === 'oneMore') what = tr('workoutSession.oneMoreSessionLikeThis');
-              else what = recLabel({ ...it, action: it.sets ? 'addSet' : 'increase' }, isHe, u);
+              else what = recLabel({ ...it, action: it.sets ? 'addSet' : 'increase' }, tr, u);
               if (it.kind === 'oneMore' && !(it.weight > 0)) what = tr('workoutSession.oneMoreSessionLikeThis2');
               return (
                 <div className={`ad-next__row ad-next__row--${it.kind}`} key={it.name}>
@@ -785,14 +766,14 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
               return (
                 <div className="ws-done__ex" key={i}>
                   <span className="ws-done__ex-dot" style={{ background: MUSCLE_COLORS[ex.muscleGroup] || 'var(--accent)' }} />
-                  <span className="ws-done__ex-name">{isHe ? ex.name : getEnglishName(ex.name)}</span>
+                  <span className="ws-done__ex-name">{exerciseName(ex.name, isHe)}</span>
                   <span className="ws-done__ex-detail" dir="ltr">
                     {ex.mode === 'time'
                       ? fmtClock(done.reduce((n, s) => n + (s.durationSec || 0), 0))
                       : `${done.length}×${top?.reps || '—'}${top?.weight ? ` @ ${u.lift(top.weight, { withUnit: false })}` : ''}`}
                   </span>
                   {p !== null && (
-                    <span className={`ws-pct ws-pct--${progressTone(p)}`} dir="ltr" aria-label={progressText(p, isHe)}>
+                    <span className={`ws-pct ws-pct--${progressTone(p)}`} dir="ltr" aria-label={progressText(p, tr)}>
                       {progressBadge(p)}
                     </span>
                   )}
@@ -816,7 +797,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
 
   // ─────────────────────────── Active session ───────────────────────────
   if (!cur) return null;
-  const primaryName = isHe ? cur.name : getEnglishName(cur.name);
+  const primaryName = exerciseName(cur.name, isHe);
   const perf = lastPerf[cur.name] || null;
   // undefined = history not loaded yet (no first-time hint while loading)
   const perfKnown = Object.prototype.hasOwnProperty.call(lastPerf, cur.name);
@@ -885,7 +866,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
   }
 
   const openTutorialFor = (name) => window.open(
-    `https://www.youtube.com/results?search_query=${encodeURIComponent(getEnglishName(name) + ' exercise tutorial form')}`,
+    `https://www.youtube.com/results?search_query=${encodeURIComponent(englishName(name) + ' exercise tutorial form')}`,
     '_blank',
   );
   const openTutorial = () => openTutorialFor(cur.name);
@@ -895,7 +876,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
       {/* Header: elapsed pill · position · exit */}
       <div className="ws-live__head">
         <div className="ws-live__clock" dir="ltr">
-          <ClockIcon color="var(--accent)" />
+          <AppIcon name="clock" size={17} />
           <span>{fmtClock(elapsed)}</span>
         </div>
         <span className="ws-live__pos">
@@ -941,7 +922,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           </div>
         ) : (
           <button type="button" className="ws-live__demo" onClick={openTutorial}>
-            <DumbbellIcon />
+            <AppIcon name="dumbbell" size={36} />
             <span>{tr('workoutSession.exerciseDemoVideo')}</span>
           </button>
         )}
@@ -952,17 +933,11 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
         <div className="ws-live__card-body">
           <div className="ws-live__name">{primaryName}</div>
           <div className="ws-live__meta">
-            {isHe
-              ? [
-                  `${cur.sets.length} סטים`,
-                  cur.mode === 'reps' && cur.targetReps ? `${cur.targetReps} חזרות` : null,
-                  `מנוחה ${restSecs} שניות`,
-                ].filter(Boolean).join(' · ')
-              : [
-                  `${cur.sets.length} sets`,
-                  cur.mode === 'reps' && cur.targetReps ? `${cur.targetReps} reps` : null,
-                  `${restSecs}s rest`,
-                ].filter(Boolean).join(' · ')}
+            {[
+              tr('plural.setsCount', { count: cur.sets.length }),
+              cur.mode === 'reps' && cur.targetReps ? `${cur.targetReps} ${tr('common.reps')}` : null,
+              tr('workoutSession.restSeconds', { sec: restSecs }),
+            ].filter(Boolean).join(' · ')}
           </div>
 
           {/* Swap / easier version — before the first set of this exercise is ticked */}
@@ -1012,7 +987,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
             if (p === null) return null;
             return (
               <div className={`ws-live__progress ws-live__progress--${progressTone(p)}`}>
-                {progressText(p, isHe)}
+                {progressText(p, tr)}
               </div>
             );
           })()}
@@ -1037,7 +1012,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
           {cur.mode === 'reps' && (
             <div className="ws-live__setops">
               <button type="button" className="ws-live__op" onClick={markAllSets}>
-                ✓ {tr('workoutSession.markAll')}
+                <AppIcon name="check" size={14} /> {tr('workoutSession.markAll')}
               </button>
               <button type="button" className="ws-live__op" onClick={addSet}>+ {tr('workoutSession.set')}</button>
               {cur.sets.length > 1 && (
@@ -1063,10 +1038,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                     aria-pressed={s.done}
                   >
                     {state === 'done' ? (
-                      <svg className="ws-live__set-mark" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                           stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M5 12.5l4.5 4.5L19 7" />
-                      </svg>
+                      <AppIcon name="check" size={18} className="ws-live__set-mark" />
                     ) : (
                       <span className="ws-live__set-mark ws-live__set-dot" />
                     )}
@@ -1074,7 +1046,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                     <span className="ws-live__set-detail" dir="ltr">{setDetail(s)}</span>
                     {showPct && (
                       <span className={`ws-pct ws-pct--${progressTone(setPct)}`} dir="ltr"
-                        aria-label={progressText(setPct, isHe)}>{progressBadge(setPct)}</span>
+                        aria-label={progressText(setPct, tr)}>{progressBadge(setPct)}</span>
                     )}
                   </button>
 
@@ -1110,8 +1082,8 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
                           : setWorkTimer({ setIdx: si, total: s.durationSec || 60, left: s.durationSec || 60 }))}
                       >
                         {workTimer?.setIdx === si
-                          ? `⏸ ${fmtClock(workTimer.left)}`
-                          : `▶ ${tr('workoutSession.start')} ${fmtClock(s.durationSec || 60)}`}
+                          ? <><AppIcon name="pause" size={20} /> {fmtClock(workTimer.left)}</>
+                          : <><AppIcon name="play" size={20} /> {tr('workoutSession.start')} {fmtClock(s.durationSec || 60)}</>}
                       </button>
                     </div>
                   )}
@@ -1124,7 +1096,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
 
       {/* What happens next */}
       <div className="ws-live__note">
-        <ClockIcon color="var(--violet)" />
+        <AppIcon name="clock" size={20} />
         <span>
           {allDone
             ? (tr('workoutSession.allSetsDoneGreatWork'))
@@ -1161,7 +1133,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
               {curSetIdx !== -1
                 ? `${tr('workoutSession.set2', { v1: curSetIdx + 1 })} · ${setDetail(cur.sets[curSetIdx])}`
                 : exs[curIdx + 1]
-                  ? (isHe ? exs[curIdx + 1].name : getEnglishName(exs[curIdx + 1].name))
+                  ? exerciseName(exs[curIdx + 1].name, isHe)
                   : (tr('workoutSession.lastExercise'))}
             </span>
           </div>
@@ -1193,24 +1165,22 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
         return (
           <div className="ws-transition">
             <div className="ws-transition__check">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+              <AppIcon name="check" size={58} />
             </div>
-            <div className="ws-transition__title">{tr('workoutSession.complete2', { name: fromEx.name, v1: getEnglishName(fromEx.name) })}</div>
+            <div className="ws-transition__title">{tr('workoutSession.complete2', { name: hebrewName(fromEx.name), v1: englishName(fromEx.name) })}</div>
             <div className="ws-transition__next">
               {videoFor(toEx.name) && (
                 <div className="ws-transition__video" style={backdropFor(toEx.name)}>
-                  <DemoVideo src={videoFor(toEx.name)} label={isHe ? toEx.name : getEnglishName(toEx.name)} isHe={isHe} />
+                  <DemoVideo src={videoFor(toEx.name)} label={exerciseName(toEx.name, isHe)} isHe={isHe} />
                 </div>
               )}
               <div className="ws-transition__next-label">{tr('workoutSession.upNext')}</div>
               <div className="ws-transition__next-name">
                 <span className="ws-transition__dot" style={{ background: MUSCLE_COLORS[toEx.muscleGroup] || 'var(--accent)' }} />
-                {isHe ? toEx.name : getEnglishName(toEx.name)}
+                {exerciseName(toEx.name, isHe)}
               </div>
-              <div className="ws-transition__next-meta" dir="ltr">
-                {isHe
-                  ? [`${toEx.sets.length} סטים`, toEx.mode === 'reps' && toEx.targetReps ? `${toEx.targetReps} חזרות` : null].filter(Boolean).join(' · ')
-                  : [`${toEx.sets.length} sets`, toEx.mode === 'reps' && toEx.targetReps ? `${toEx.targetReps} reps` : null].filter(Boolean).join(' · ')}
+              <div className="ws-transition__next-meta">
+                {[tr('plural.setsCount', { count: toEx.sets.length }), toEx.mode === 'reps' && toEx.targetReps ? `${toEx.targetReps} ${tr('common.reps')}` : null].filter(Boolean).join(' · ')}
               </div>
               <div className="ws-transition__next-cue">{getExerciseCue(toEx.name, isHe)}</div>
             </div>
@@ -1247,7 +1217,7 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
       {/* Never over the rest timer / transition sheet (the undo bar sits above them in z-order). */}
       {swapUndo && !rest && !transition && (
         <div className="ws-undo" role="status">
-          <span>{tr('workoutSession.swappedTo')}{isHe ? getEnglishName(swapUndo.to) === swapUndo.to ? swapUndo.to : swapUndo.to.replace(/\s*\(.*\)\s*$/, '') : getEnglishName(swapUndo.to)}</span>
+          <span>{tr('workoutSession.swappedTo')}{exerciseName(swapUndo.to, isHe)}</span>
           <button type="button" onClick={undoSwap}>{tr('common.undo')}</button>
         </div>
       )}
@@ -1270,15 +1240,13 @@ export default function WorkoutSession({ planExercises, dayName, location, api, 
 
 // "בחר משקל…" for a loaded exercise (the lib's firstEver sentence); a
 // bodyweight move or a home session (no weight column) gets the reps version.
-function firstHint(rec, isHe, weighted, mode, fmtLift) {
+function firstHint(rec, loc, weighted, mode, fmtLift) {
   const max = rec.reason?.max ?? null;
   if (mode === 'time' || weighted) {
-    return explain({ ...rec, reason: { code: 'firstEver', max, ...(mode === 'time' ? { kind: 'time' } : {}) } }, isHe, fmtLift);
+    return explain({ ...rec, reason: { code: 'firstEver', max, ...(mode === 'time' ? { kind: 'time' } : {}) } }, loc, fmtLift);
   }
-  if (max == null) return isHe ? 'עבוד בקצב שבו יישארו לך 2–3 חזרות בבטן. מהאימון הבא נציע לבד.' : "Work at a pace that leaves 2–3 reps in the tank. From the next workout we'll suggest it for you.";
-  return isHe
-    ? `נסה להגיע ל-${max} חזרות כשעוד יישארו לך 2–3 בבטן. מהאימון הבא נציע לבד.`
-    : `Aim for ${max} reps with 2–3 still left in the tank. From the next workout we'll suggest it for you.`;
+  if (max == null) return loc.tr('workoutSession.tipPace');
+  return loc.tr('workoutSession.tipAim', { max });
 }
 
 // The live suggestion (tasks 2, 3, 5). Three looks by `tone`: 'up' (time to go
@@ -1296,19 +1264,19 @@ function AdaptSuggestion({ rec, tone, isHe, mode, weighted, canSwap, harderEx, o
   if (rec.action === 'first') {
     return (
       <div className="ad-sug ad-sug--first">
-        <p className="ad-sug__why">{firstHint(rec, isHe, weighted, mode, u.lift)}</p>
+        <p className="ad-sug__why">{firstHint(rec, { tr, isHe }, weighted, mode, u.lift)}</p>
         <div className="ad-sug__links">{howLink}</div>
       </div>
     );
   }
 
   const isHarder = rec.action === 'harder';
-  const label = recLabel(rec, isHe, u);
+  const label = recLabel(rec, tr, u);
   let why;
   // A short night (sleepEase) keeps its own reason: the lighter weight must be explained.
-  if (rec.firstInRange && rec.action === 'hold' && code !== 'sleepEase') why = firstHint(rec, isHe, weighted, mode, u.lift);
-  else if (isHarder && harderEx && canSwap) why = explain(rec, isHe, u.lift).split('. ')[0]; // the button says the rest
-  else why = explain(rec, isHe, u.lift);
+  if (rec.firstInRange && rec.action === 'hold' && code !== 'sleepEase') why = firstHint(rec, { tr, isHe }, weighted, mode, u.lift);
+  else if (isHarder && harderEx && canSwap) why = explain(rec, { tr, isHe }, u.lift).split(/\.\s+|[。।۔]\s*/)[0]; // the button says the rest
+  else why = explain(rec, { tr, isHe }, u.lift);
   const swapLink = canSwap && (code === 'plateau' || code === 'atMax');
 
   return (
@@ -1320,13 +1288,13 @@ function AdaptSuggestion({ rec, tone, isHe, mode, weighted, canSwap, harderEx, o
         harderEx && canSwap ? (
           <button type="button" className="ad-tag ad-tag--up" onClick={() => onSwap(harderEx)}>
             <UpIcon />
-            <span>{tr('workoutSession.tryAHarderVersion', { v1: exName(harderEx.name, true), v2: getEnglishName(harderEx.name) })}</span>
+            <span>{tr('workoutSession.tryAHarderVersion', { v1: hebrewName(harderEx.name), v2: englishName(harderEx.name) })}</span>
           </button>
         ) : null
       ) : label ? (
         <button type="button" className={`ad-tag ad-tag--${tone}`} onClick={onApply}
                 aria-label={tr('workoutSession.applySuggestion', { label })}>
-          {tone === 'up' ? <UpIcon /> : tone === 'calm' ? <EaseIcon /> : <SparkIcon />}
+          {tone === 'up' ? <UpIcon /> : <AppIcon name={tone === 'calm' ? 'down' : 'target'} size={17} />}
           <span>{tone === 'up' ? (tr('workoutSession.timeToGoUp', { label })) : label}</span>
         </button>
       ) : null}
@@ -1376,21 +1344,6 @@ function UpIcon() {
     </svg>
   );
 }
-function SparkIcon() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" />
-    </svg>
-  );
-}
-function EaseIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 9c3 0 4 6 7 6s4-6 7-6" />
-    </svg>
-  );
-}
-
 function Stepper({ label, value, step, onChange }) {
   const dec = () => onChange(Math.max(0, Math.round((value - step) * 100) / 100));
   const inc = () => onChange(Math.round((value + step) * 100) / 100);
@@ -1457,15 +1410,6 @@ function DemoVideo({ src, label, isHe }) {
   );
 }
 
-function ClockIcon({ color = 'currentColor' }) {
-  return (
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round">
-      <circle cx="12" cy="13" r="7" />
-      <path d="M12 10v3.5l2.5 1.5M9 3h6" />
-    </svg>
-  );
-}
-
 // Small YouTube mark (red rounded rectangle, white play triangle) so it is clear the
 // tutorial link leaves the app. Decorative: the button's text stays its label.
 function YouTubeIcon() {
@@ -1477,11 +1421,3 @@ function YouTubeIcon() {
   );
 }
 
-function DumbbellIcon() {
-  return (
-    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--text-faint)"
-         strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" />
-    </svg>
-  );
-}

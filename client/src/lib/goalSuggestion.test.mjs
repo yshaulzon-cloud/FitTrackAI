@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { goalSheetContent, isSuggestionOff, setSuggestionOff } from './goalSuggestion.mjs';
+import { HE, EN } from './testTr.mjs';
 
 const mem = () => { const m = new Map(); return { m, getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
-const he = (o) => goalSheetContent({ done: 3, goal: 3, isHe: true, ...o });
-const en = (o) => goalSheetContent({ done: 3, goal: 3, isHe: false, ...o });
+const he = (o) => goalSheetContent({ done: 3, goal: 3, tr: HE.tr, ...o });
+const en = (o) => goalSheetContent({ done: 3, goal: 3, tr: EN.tr, ...o });
 // every line of text the sheet would put on screen
 const shown = (c) => [c.title, c.notSaved, c.count, c.suggestion, c.tomorrow, c.maximum].filter(Boolean);
 
@@ -80,10 +81,10 @@ test('goal 7 is the maximum: no settings button (and no checkbox, which follows 
 });
 
 test('suggestion switched off: title, count, (not saved) and Close only — no mention of changing the goal', () => {
-  for (const isHe of [true, false]) {
+  for (const { tr } of [HE, EN]) {
     for (const goal of [1, 3, 7]) {
       for (const saveFailed of [false, true]) {
-        const c = goalSheetContent({ done: goal, goal, suggestionOff: true, loggedToday: true, saveFailed, isHe });
+        const c = goalSheetContent({ done: goal, goal, suggestionOff: true, loggedToday: true, saveFailed, tr });
         assert.equal(c.offerSettings, false);
         assert.deepEqual(shown(c), [c.title, saveFailed ? c.notSaved : null, c.count].filter(Boolean));
         assert.doesNotMatch(shown(c).join(' '), /הגדרות|לשנות|שינוי|ממחר|מקסימום|Settings|change|tomorrow|maximum/i);

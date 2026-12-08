@@ -1,18 +1,18 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLang } from '../context/LanguageContext';
+import AppIcon from './AppIcon';
 import { updateReminderState } from '../lib/notifications';
 import { notifySleepChanged, SLEEP_CHANGED_EVENT } from '../lib/useSleepAdvice';
-import { sleepWeek, nightsLabel } from '../lib/sleepWeek.mjs';
+import { sleepWeek } from '../lib/sleepWeek.mjs';
 import { useBackHandler } from '../lib/useBackStack';
 
 // Prototype sleep sheet: a fixed set of hour chips rather than a drag gauge.
 // '9+' logs 9 — the server only needs the qualifying threshold, and a single
 // tap beats dragging a slider to a half-hour on a phone.
-// The lowest option uses a "<4" comparison — the bidi algorithm mirrors that
-// to read "4>" inside RTL text, so it needs a language-specific label instead
-// of a single symbolic one (labelHe falls back to label when absent).
+// The lowest option is "under 4". A "<4" symbol is mirrored to "4>" inside
+// right-to-left text, so its text comes from the catalog (he/ar/ur use words).
 const HOUR_OPTIONS = [
-  { label: '<4', labelHe: 'עד 4', value: 4 },
+  { label: '<4', labelKey: 'sleepTracker.underFourHours', value: 4 },
   { label: '4.5', value: 4.5 },
   { label: '5', value: 5 },
   { label: '5.5', value: 5.5 },
@@ -26,14 +26,6 @@ const HOUR_OPTIONS = [
 
 // Ordered best → worst, matching the prototype's row.
 const QUALITY_OPTIONS = ['great', 'good', 'ok', 'bad'];
-
-function MoonIcon({ size = 17, color = '#8F8AF7' }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z" />
-    </svg>
-  );
-}
 
 export default function SleepTracker({ api, showXP }) {
   const { t, lang, isRtl, tr } = useLang();
@@ -157,7 +149,7 @@ export default function SleepTracker({ api, showXP }) {
         }}
       >
         <span style={{ width: 34, height: 34, borderRadius: 11, background: 'rgba(143,138,247,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <MoonIcon />
+          <AppIcon name="moon" size={20} />
         </span>
         <span style={{ flex: 1 }}>
           <span style={{ fontSize: 14.5, fontWeight: 500, color: 'var(--text-1)' }}>{tr('sleepTracker.sleep')}</span>
@@ -170,7 +162,7 @@ export default function SleepTracker({ api, showXP }) {
           )}
         </span>
         {todaySleep && (
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2FE3C2" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+          <AppIcon name="check" size={17} />
         )}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5E6B7E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d={isRtl ? 'M14 6l-6 6 6 6' : 'M10 6l6 6-6 6'} />
@@ -191,7 +183,7 @@ export default function SleepTracker({ api, showXP }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, fontSize: 12.5, color: 'var(--text-3)' }}>
             <span style={{ fontWeight: 600 }}>{tr('sleepTracker.lastDays')}</span>
-            <span>{nightsLabel(week.nights, isHe)}</span>
+            <span>{tr('plural.fromNights', { count: week.nights })}</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', marginTop: 12 }}>
             <div style={{ minWidth: 0 }}>
@@ -236,7 +228,7 @@ export default function SleepTracker({ api, showXP }) {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <div style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(143,138,247,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <MoonIcon size={18} />
+                <AppIcon name="moon" size={22} />
               </div>
               <div>
                 <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-1)' }}>
@@ -251,7 +243,7 @@ export default function SleepTracker({ api, showXP }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>
               {HOUR_OPTIONS.map((h) => (
                 <button key={h.label} type="button" onClick={() => setHours(h.value)} style={chip(hours === h.value)}>
-                  {isHe && h.labelHe ? h.labelHe : h.label}
+                  {h.labelKey ? tr('sleepTracker.underFourHours') : h.label}
                 </button>
               ))}
             </div>

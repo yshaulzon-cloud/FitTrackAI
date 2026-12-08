@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { getAlternatives, findExercise, normalizeUserEquipment, EQUIPMENT_LABELS, DIFFICULTY_LABELS } from '../lib/exerciseLibrary.mjs';
+import { getAlternatives, findExercise, normalizeUserEquipment } from '../lib/exerciseLibrary.mjs';
 import { getExerciseVideo } from '../lib/exerciseVideos.mjs';
 import { useBackHandler } from '../lib/useBackStack';
+import { exerciseName as shownName } from '../lib/exerciseNames.mjs';
+import { equipmentName, difficultyName } from '../lib/equipmentNames.mjs';
 import { useLang } from '../context/LanguageContext';
+import AppIcon from './AppIcon';
 
 // Bottom sheet: pick a replacement for one exercise. Up to 6 alternatives of the
 // same muscle group, ranked by similarity and filtered to the user's equipment;
@@ -32,7 +35,7 @@ export default function ExerciseSwapSheet({ exerciseName, inSession = [], equipm
     : listed;
   const current = findExercise(exerciseName);
   const base = import.meta.env.BASE_URL;
-  const label = (n) => (isHe ? n.replace(/\s*\(.*\)\s*$/, '') : (n.match(/\(([^)]+)\)/) || [, n])[1]);
+  const label = (n) => shownName(n, isHe);
   const chosen = alternatives.find((a) => a.id === selectedId) || null;
 
   return (
@@ -62,20 +65,19 @@ export default function ExerciseSwapSheet({ exerciseName, inSession = [], equipm
                     <span className="sw-item__thumb" aria-hidden="true">
                       {clip
                         ? <video src={`${clip}#t=0.6`} preload="metadata" muted playsInline tabIndex={-1} />
-                        : <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" /></svg>}
+                        : <AppIcon name="dumbbell" size={32} />}
                     </span>
                     <span className="sw-item__body">
                       <span className="sw-item__name">{label(alt.name)}</span>
                       <span className="sw-item__meta">
-                        {alt.equipment.map((e) => EQUIPMENT_LABELS[e]?.[tr('common.en')] || e).join(' · ')}
-                        {' · '}{DIFFICULTY_LABELS[alt.difficulty][tr('common.en')]}
+                        {alt.equipment.map((e) => equipmentName(e, isHe, tr)).join(' · ')}
+                        {' · '}{difficultyName(alt.difficulty, isHe, tr)}
                       </span>
                     </span>
                     {alt.isEasier && <span className="sw-item__badge">{tr('exerciseSwapSheet.easier')}</span>}
                     {alt.isHarder && <span className="sw-item__badge">{tr('exerciseSwapSheet.harder')}</span>}
                     {alt.id === selectedId && (
-                      <svg className="sw-item__check" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+                      <AppIcon name="check" size={22} className="sw-item__check" />
                     )}
                   </button>
                 </li>

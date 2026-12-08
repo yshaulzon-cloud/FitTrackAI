@@ -2,25 +2,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  englishName, exerciseLabel, chipLabel, muscleLabel, normalizeWeeks, pickTopExercises, pctChange,
+  normalizeWeeks, pickTopExercises, pctChange,
   linearScale, niceTicks, buildStrengthChart, latestPoint, buildVolumeRows, progressHasData,
   stageIndex, milestoneText, validMilestones, MILESTONE_CODES, shortDate, fmtKg,
   VOLUME_REFERENCE_SETS,
 } from './journeyCharts.mjs';
+import { exerciseName, englishName } from './exerciseNames.mjs';
+import { HE, EN } from './testTr.mjs';
+import { muscleName } from './muscles.mjs';
 
 const day = (d) => new Date(2026, 8, d, 9).toISOString(); // September 2026
 const pt = (d, e1rm, extra = {}) => ({ date: day(d), e1rm, topWeight: 60, topReps: 8, phase: 'build', ...extra });
 
-test('names: English part in parentheses, Hebrew keeps the plan string', () => {
+test('names: one language only, Hebrew or the English part', () => {
   assert.equal(englishName('לחיצת חזה (Bench Press)'), 'Bench Press');
   assert.equal(englishName('Plank'), 'Plank');
-  assert.equal(exerciseLabel('לחיצת חזה (Bench Press)', true), 'לחיצת חזה (Bench Press)');
-  assert.equal(exerciseLabel('לחיצת חזה (Bench Press)', false), 'Bench Press');
-  assert.equal(chipLabel('לחיצת חזה (Bench Press)', true), 'לחיצת חזה');
-  assert.equal(chipLabel('לחיצת חזה (Bench Press)', false), 'Bench Press');
-  assert.equal(chipLabel('(Plank)', true), '(Plank)');
-  assert.equal(muscleLabel('חזה', false), 'Chest');
-  assert.equal(muscleLabel('חזה', true), 'חזה');
+  assert.equal(exerciseName('לחיצת חזה (Bench Press)', true), 'לחיצת חזה');
+  assert.equal(exerciseName('לחיצת חזה (Bench Press)', false), 'Bench Press');
+  assert.equal(exerciseName('פלאנק', true), 'פלאנק');
+  assert.equal(exerciseName('(Plank)', true), '(Plank)');
+  assert.equal(exerciseName(undefined, true), '');
+  assert.equal(muscleName('חזה', false, EN.tr), 'Chest');
+  assert.equal(muscleName('חזה', true, HE.tr), 'חזה');
 });
 
 test('weeks selector: only 12 / 26 / 52, anything else -> 12', () => {
@@ -151,8 +154,8 @@ test('stages and milestones: he + en for every code, unknown codes and bad dates
   assert.equal(stageIndex('progress'), 2);
   assert.equal(stageIndex(undefined), -1);
   for (const code of MILESTONE_CODES) {
-    assert.ok(milestoneText(code, true));
-    assert.ok(milestoneText(code, false));
+    assert.ok(milestoneText(code, HE.tr));
+    assert.ok(milestoneText(code, EN.tr));
   }
   assert.equal(MILESTONE_CODES.length, 6);
   const ms = validMilestones([

@@ -59,10 +59,10 @@ export function parseStoredOverrides(json) {
 // ── labels ───────────────────────────────────────────────────────────────────
 // The unit words per language: short, as they appear on a screen next to a number. Feet and inches use the
 // prime marks (′ ″) in every language, kJ stays kJ (кДж in Russian). `kcalWord` is the form used inside a sentence
-// (Hebrew writes "קלוריות" there and "קק״ל" next to a number in a card); it equals `kcal` where a language has no such
-// split. Written at development time; native review pending (docs/i18n-review.md). A language without an entry uses English.
+// where a language has a separate one; it equals `kcal` where there is no such split (no language has one today: Hebrew
+// writes "קלוריות" in both places). Written at development time; native review pending (docs/i18n-review.md). A language without an entry uses English.
 export const UNIT_LABELS = {
-  he: { kg: 'ק״ג', lb: 'פאונד', st: 'סטון', cm: 'ס״מ', kcal: 'קק״ל', kcalWord: 'קלוריות', kj: 'kJ' },
+  he: { kg: 'ק״ג', lb: 'פאונד', st: 'סטון', cm: 'ס״מ', kcal: 'קלוריות', kj: 'kJ' },
   en: { kg: 'kg', lb: 'lb', st: 'st', cm: 'cm', kcal: 'kcal', kj: 'kJ' },
   zh: { kg: '公斤', lb: '磅', st: '英石', cm: '厘米', kcal: '千卡', kj: 'kJ' },
   hi: { kg: 'किग्रा', lb: 'पाउंड', st: 'स्टोन', cm: 'सेमी', kcal: 'किलो कैलोरी', kj: 'kJ' },
@@ -238,12 +238,12 @@ export function formatHeight(cm, unit, { lang = 'en', locale, withUnit = true } 
 // The number that leads, in the chosen unit, whole: 2195 kcal → 2195, or 9184 for kJ.
 export const energyValue = (kcal, unit) => (isNum(kcal) ? Math.round(unit === 'kj' ? kcalToKj(kcal) : kcal) : null);
 
-// `long: true` = the sentence form of the kcal word (Hebrew "קלוריות"); kJ has one form.
+// `long: true` = the sentence form of the kcal word; kJ has one form.
 export const energyUnitLabel = (unit, lang, long = false) => unitLabels(lang)[unit === 'kj' ? 'kj' : (long ? 'kcalWord' : 'kcal')];
 
 // "2,195 kcal" or, in kilojoules, "9,184 kJ (2,195 kcal)". `brackets: false` keeps just the leading unit, for
 // tight spots (a ring, a chart label). `withUnit: false` gives the bare number.
-// `long: true` uses the sentence form of the word ("קלוריות"); `signed: true` puts + or − in front of a non-zero value.
+// `long: true` uses the sentence form of the word; `signed: true` puts + or − in front of a non-zero value.
 export function formatEnergy(kcal, unit, { lang = 'en', locale, brackets = true, withUnit = true, long = false, signed = false } = {}) {
   if (!isNum(kcal)) return '';
   const L = unitLabels(lang);

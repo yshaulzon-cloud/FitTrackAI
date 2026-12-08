@@ -42,7 +42,7 @@ export default function ManualMealForm({ isHe, initialName = '', busy = false, s
     </div>
   );
 
-  const errorList = Object.entries(errors).map(([field, code]) => manualErrorText(field, code, isHe, (n) => u.energy(n, { brackets: false })));
+  const errorList = Object.entries(errors).map(([field, code]) => manualErrorText(field, code, tr, (n) => u.energy(n, { brackets: false })));
 
   return (
     <form onSubmit={submit} noValidate
@@ -57,7 +57,7 @@ export default function ManualMealForm({ isHe, initialName = '', busy = false, s
       <input id="mm-name" type="text" value={form.name} onChange={set('name')} disabled={busy}
         maxLength={500} aria-invalid={!!errors.name} style={inputStyle} />
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 10 }}>
-        {num('calories', u.units.energy === 'kj' ? (tr('common.energy')) : (tr('t.calories')), u.energyLabel, true)}
+        {num('calories', u.units.energy === 'kj' ? (tr('common.energy')) : (tr('t.calories')), u.energyLabel === tr('t.calories') ? '' : u.energyLabel, true)}
         {num('protein', tr('manualMealForm.proteinG'), 'g')}
         {num('carbs', tr('manualMealForm.carbsG'), 'g')}
         {num('fat', tr('manualMealForm.fatG'), 'g')}

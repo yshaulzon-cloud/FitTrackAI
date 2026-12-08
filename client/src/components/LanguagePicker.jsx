@@ -1,6 +1,7 @@
 import { useState, useMemo, useId } from 'react';
 import { filterLanguages } from '../lib/locale.mjs';
 import { useLang } from '../context/LanguageContext';
+import AppIcon from './AppIcon';
 
 // The list of languages: used in Settings ("Language & region") and in the first-run language step.
 // Every language is written in itself (so anyone can find theirs), the chosen one is marked, and a tap
@@ -44,9 +45,7 @@ export default function LanguagePicker({ value, onSelect }) {
               <span className="lp-item__label" lang={l.intl}>{l.label}</span>
               <span className="lp-item__check" aria-hidden="true">
                 {on && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12.5l4.5 4.5L19 7.5" />
-                  </svg>
+                  <AppIcon name="check" size={18} />
                 )}
               </span>
             </button>

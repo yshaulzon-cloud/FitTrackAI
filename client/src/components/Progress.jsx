@@ -8,21 +8,14 @@ import BlockReviewCard from './BlockReviewCard';
 import {
   WEEKS_OPTIONS, VOLUME_REFERENCE_SETS, EPLEY_MAX_REPS, normalizeWeeks, pickTopExercises, pctChange,
   buildStrengthChart, latestPoint, buildVolumeRows, progressHasData, STAGES, stageIndex,
-  milestoneText, validMilestones, shortDate, longDate, exerciseLabel, chipLabel, muscleLabel,
+  milestoneText, validMilestones, shortDate, longDate,
 } from '../lib/journeyCharts.mjs';
+import { exerciseName } from '../lib/exerciseNames.mjs';
+import { muscleName } from '../lib/muscles.mjs';
+import { weekLetters } from '../lib/weekdays.mjs';
+import Bold from './Bold';
 import '../styles/journey.css';
-
-// Same small line-icon set as BMICard.jsx/ProgressionPanel.jsx — used for the
-// personal-records list, which used to render flame/dumbbell/clock emoji.
-function Ic({ type, color = 'currentColor', size = 18 }) {
-  const p = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
-  if (type === 'flame')    return <svg {...p}><path d="M12 3c1 3.5 5 5.5 5 9.5a5 5 0 0 1-10 0C7 10 8.5 8.5 9.5 7c.5 1.5 1.3 2.4 2.8 3-.8-2.3-.8-4.7-.3-7z" /></svg>;
-  if (type === 'dumbbell') return <svg {...p}><path d="M6.5 8v8M3.5 10v4M17.5 8v8M20.5 10v4M6.5 12h11" /></svg>;
-  if (type === 'clock')    return <svg {...p}><circle cx="12" cy="13" r="7" /><path d="M12 10v3.5l2.5 1.5M9 3h6" /></svg>;
-  if (type === 'moon')     return <svg {...p}><path d="M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z" /></svg>;
-  if (type === 'trophy')   return <svg {...p}><path d="M7 4h10v4a5 5 0 0 1-10 0V4z" /><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" /><path d="M12 13v3M9 20h6M10 16.5h4l.5 3.5h-5z" /></svg>;
-  return null;
-}
+import AppIcon from './AppIcon';
 
 // ─── Calorie line area chart (variable-length time range) ─
 function CalorieLineArea({ days, calorieTarget, isHe }) {
@@ -146,9 +139,9 @@ function SleepWeekChart({ entries, target, isHe }) {
 // lib/journeyCharts.mjs. Wording reports what happened; it never predicts results.
 
 const STAGE_TEXT = {
-  foundation: { he: ['יסודות', 'טכניקה, משקלי פתיחה, התמדה'], en: ['Foundation', 'Technique, starting weights, consistency'] },
-  build:      { he: ['בנייה', 'בלוקים 2–4: הנפח עולה בהדרגה'], en: ['Build', 'Blocks 2–4: volume rises gradually'] },
-  progress:   { he: ['התקדמות', 'מבלוק 5 או אחרי שדרוג רמה'], en: ['Progress', 'From block 5 or after a level upgrade'] },
+  foundation: ['progress.stageFoundation', 'progress.stageFoundationDesc'],
+  build:      ['progress.stageBuild', 'progress.stageBuildDesc'],
+  progress:   ['progress.stageProgress', 'progress.stageProgressDesc'],
 };
 
 // "התוכנית שלך": stage roadmap, block / week, next light week (R5), milestones.
@@ -188,7 +181,7 @@ function PlanRoadmapCard({ program, milestones, experience, isHe }) {
 
       <ol className="jr-stages">
         {STAGES.map((s, i) => {
-          const [name, desc] = STAGE_TEXT[s][tr('common.en')];
+          const [name, desc] = STAGE_TEXT[s].map((key) => tr(key));
           const state = cur < 0 ? '' : i === cur ? ' jr-stage--current' : i < cur ? ' jr-stage--done' : '';
           return (
             <li key={s} className={`jr-stage${state}`} aria-current={i === cur ? 'step' : undefined}>
@@ -229,9 +222,9 @@ function PlanRoadmapCard({ program, milestones, experience, isHe }) {
               {ms.map((m, i) => (
                 <li key={`${m.code}-${i}`} className="jr-milestone">
                   <span className="jr-milestone__icon" aria-hidden="true">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    <AppIcon name="check" size={22} />
                   </span>
-                  <span className="jr-milestone__name">{milestoneText(m.code, isHe)}</span>
+                  <span className="jr-milestone__name">{milestoneText(m.code, tr)}</span>
                   <span className="jr-milestone__date">{date(m.date)}</span>
                 </li>
               ))}
@@ -279,19 +272,15 @@ function StrengthChart({ chart, selected, onSelect, isHe }) {
   );
 }
 
-function pointDetail(d, isHe, u) {
+function pointDetail(d, tr, u) {
   if (!d) return '';
   const when = longDate(d.date);
-  const tag = d.phase === 'deload' ? (isHe ? ' · שבוע קל' : ' · light week')
-    : d.phase === 'return' ? (isHe ? ' · שבוע חזרה' : ' · return week') : '';
+  const tag = d.phase === 'deload' ? ` · ${tr('progress.lightWeekTag')}`
+    : d.phase === 'return' ? ` · ${tr('progress.returnWeekTag')}` : '';
   if (d.e1rm == null) {
-    return isHe
-      ? `${when} · ${d.topReps} חזרות ב-${u.lift(d.topWeight)} (מעל ${EPLEY_MAX_REPS} חזרות, לא נכנס לקו)${tag}`
-      : `${when} · ${d.topReps} reps at ${u.lift(d.topWeight)} (over ${EPLEY_MAX_REPS} reps, not on the line)${tag}`;
+    return `${tr('progress.pointReps', { when, reps: d.topReps, weight: u.lift(d.topWeight), max: EPLEY_MAX_REPS })}${tag}`;
   }
-  return isHe
-    ? `${when} · ${u.lift(d.topWeight)} × ${d.topReps} · 1RM משוער ${u.lift(d.e1rm)}${tag}`
-    : `${when} · ${u.lift(d.topWeight)} × ${d.topReps} · est. 1RM ${u.lift(d.e1rm)}${tag}`;
+  return `${tr('progress.pointBest', { when, weight: u.lift(d.topWeight), reps: d.topReps, e1rm: u.lift(d.e1rm) })}${tag}`;
 }
 
 // "הכוח שלך": exercise picker (3–5 most frequent), weeks selector, e1RM chart.
@@ -349,16 +338,16 @@ function StrengthCard({ progress, weeks, onWeeks, loading, isHe }) {
                 <button key={e.name} role="tab" aria-selected={e.name === ex.name}
                         className={`jr-chips__btn${e.name === ex.name ? ' jr-chips__btn--active' : ''}`}
                         onClick={() => setName(e.name)}>
-                  {chipLabel(e.name, isHe)}
+                  {exerciseName(e.name, isHe)}
                 </button>
               ))}
             </div>
           )}
-          <div className="jr-ex-name">{exerciseLabel(ex.name, isHe)}</div>
+          <div className="jr-ex-name">{exerciseName(ex.name, isHe)}</div>
           {chart.ok ? (
             <>
               <StrengthChart chart={chart} selected={selIdx} onSelect={setSel} isHe={isHe} />
-              <div className="jr-detail" aria-live="polite">{pointDetail(chart.dots[selIdx], isHe, u)}</div>
+              <div className="jr-detail" aria-live="polite">{pointDetail(chart.dots[selIdx], tr, u)}</div>
               <div className="jr-legend">
                 <span><i className="jr-legend__dot jr-legend__dot--build" />{tr('progress.estRmEpley')}</span>
                 {hasLight && <span><i className="jr-legend__dot jr-legend__dot--light" />{tr('progress.lightReturnWeek')}</span>}
@@ -368,7 +357,7 @@ function StrengthCard({ progress, weeks, onWeeks, loading, isHe }) {
           ) : (
             <p className="jr-note">
               {tr('progress.thereIsOnlyOnePoint')}
-              {last && <><br />{pointDetail({ ...last, e1rm: last.e1rm ?? null, phase: last.phase || 'build' }, isHe, u)}</>}
+              {last && <><br />{pointDetail({ ...last, e1rm: last.e1rm ?? null, phase: last.phase || 'build' }, tr, u)}</>}
             </p>
           )}
         </>
@@ -399,7 +388,7 @@ function VolumeCard({ progress, isHe }) {
           <div className="jr-vol">
             {v.rows.map((r) => (
               <div key={r.group} className="jr-vol__row">
-                <div className="jr-vol__name">{muscleLabel(r.group, isHe)}</div>
+                <div className="jr-vol__name">{muscleName(r.group, isHe, tr)}</div>
                 <div className="jr-vol__track">
                   <div className="jr-vol__bar" style={{ width: `${r.pct}%` }} />
                   <div className="jr-vol__ref" style={{ insetInlineStart: `${v.refPct}%` }} />
@@ -522,9 +511,7 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
   // ─── Build last 7 days ─────────────────────────────────────
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const dayLabelsHe = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
-  const dayLabelsEn = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
-  const dayLabels = isHe ? dayLabelsHe : dayLabelsEn;
+  const dayLabels = weekLetters(isHe);
 
   const last7Workouts = useMemo(() => {
     // For 7-day range: one bucket per day. For 30/90: each bucket aggregates
@@ -645,30 +632,24 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
   let headline;
   if (workoutsThisWeek >= workoutTarget) {
     headline = {
-      sign: '✓',
+      sign: <AppIcon name="check" size={48} />,
       cls: 'positive',
       title: tr('progress.weeklyTargetHitWorkouts', { workoutsThisWeek, workoutTarget }),
-      sub: isHe
-        ? <>תמשיך, אתה <strong>בקצב היעד</strong>.</>
-        : <>Keep going, you're <strong>on goal pace</strong>.</>,
+      sub: <Bold text={tr('progress.onGoalPace')} />,
     };
   } else if (workoutsThisWeek > 0) {
     headline = {
       sign: workoutsThisWeek,
       cls: 'positive',
       title: tr('progress.workoutsThisWeek', { workoutsThisWeek, workoutTarget }),
-      sub: isHe
-        ? <>עוד <strong>{workoutTarget - workoutsThisWeek} אימונים</strong> כדי לסיים את השבוע ביעד.</>
-        : <>{workoutTarget - workoutsThisWeek} more <strong>workouts</strong> to close the week.</>,
+      sub: <Bold text={tr('plural.moreWorkouts', { count: workoutTarget - workoutsThisWeek })} />,
     };
   } else {
     headline = {
       sign: '0',
       cls: 'neutral',
       title: tr('progress.noWorkoutsThisWeekYet'),
-      sub: isHe
-        ? <>התחל היום. אפילו אימון <strong>של 20 דקות</strong> סופר.</>
-        : <>Start today. Even a <strong>20-minute</strong> session counts.</>,
+      sub: <Bold text={tr('progress.startToday')} />,
     };
   }
 
@@ -789,7 +770,7 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
       <div className="chart-card">
         <div className="chart-card__header">
           <div className="chart-card__title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Ic type="moon" size={16} color="var(--purple, #8F8AF7)" /> {tr('progress.lastNight')}
+            <AppIcon name="moon" size={20} /> {tr('progress.lastNight')}
           </div>
           <div className="chart-card__meta" style={{ color: 'var(--accent)' }}>
             {tr('progress.targetH', { sleepTargetMin, sleepTargetMax })}
@@ -810,19 +791,11 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
                 </span>
               </div>
               <div style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.5 }}>
-                {lastNightSleep.hours >= sleepTargetMax ? (
-                  isHe
-                    ? <>שינה מצוינת, וזה עוזר להתאוששות.</>
-                    : <>Great sleep. It helps recovery.</>
-                ) : lastNightSleep.hours >= sleepTargetMin ? (
-                  isHe
-                    ? <>בטווח המומלץ. שמור על קצב כזה.</>
-                    : <>In the recommended range. Keep it up.</>
-                ) : (
-                  isHe
-                    ? <>מתחת ליעד. נסה להוסיף שעה.</>
-                    : <>Below target. Try to add an hour.</>
-                )}
+                {lastNightSleep.hours >= sleepTargetMax
+                  ? tr('progress.sleepGreat')
+                  : lastNightSleep.hours >= sleepTargetMin
+                    ? tr('progress.sleepInRange')
+                    : tr('progress.sleepBelow')}
               </div>
               {sleepXP > 0 && (
                 <div style={{
@@ -841,9 +814,8 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
             <SleepWeekChart entries={last7Sleep} target={sleepTargetMin} isHe={isHe} />
             {avgSleep > 0 && (
               <div style={{ fontSize: 12, color: 'var(--text-3)', marginTop: 10, textAlign: 'center' }}>
-                {isHe
-                  ? <>ממוצע השבוע: <strong style={{ color: 'var(--text-1)' }}>{avgSleep} שעות</strong></>
-                  : <>Weekly average: <strong style={{ color: 'var(--text-1)' }}>{avgSleep}h</strong></>}
+                {tr('progress.weeklyAverage')}{' '}
+                <strong style={{ color: 'var(--text-1)' }}>{avgSleep} {tr('common.h')}</strong>
               </div>
             )}
           </>
@@ -912,12 +884,12 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
               {tr('progress.monthlyHighs')}
             </div>
             <div className="chart-card__meta" style={{ color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <Ic type="trophy" size={14} color="var(--warning)" /> {weekRecords.length}
+              <AppIcon name="trophy" size={18} /> {weekRecords.length}
             </div>
           </div>
           {weekRecords.map((pr, i) => (
             <div className="pr-row" key={i}>
-              <div className="pr-row__icon"><Ic type={pr.icon} color="var(--accent)" size={17} /></div>
+              <div className="pr-row__icon"><AppIcon name={pr.icon} size={24} /></div>
               <div>
                 <div className="pr-row__name">{pr.name}</div>
                 <div className="pr-row__sub">{pr.sub}</div>

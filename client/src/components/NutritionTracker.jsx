@@ -1,11 +1,13 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLang } from '../context/LanguageContext';
+import AppIcon from './AppIcon';
 import { useUnits } from '../context/UnitsContext';
 import { fmtDate, fmtNumber } from '../lib/format.mjs';
 import { mealTimes, chronologicalOrder, nextMealIndex } from '../lib/mealTimes.mjs';
 import MealEditor, { MealItemsList } from './MealEditor';
 import { applyMealToMenu, logValuesOf, menuHasUserState } from '../lib/mealEdit.mjs';
-import { menuStaleReason, sumMeals, menuVsTarget } from '../lib/menuFresh.mjs';
+import { menuStaleReason, sumMeals, menuVsTarget, nextSeen } from '../lib/menuFresh.mjs';
+import { isNetworkError, networkMessage } from '../lib/netError.mjs';
 import { hasTargets } from '../lib/dayTarget.mjs';
 import ManualMealForm from './ManualMealForm';
 import { describeLogResult, remainingLine, restoreValuesOf } from '../lib/logFeedback.mjs';
@@ -13,6 +15,7 @@ import { defaultGrams, parseGrams, portionNumbers, shareOfTarget, pickPayload, c
 import useSleepAdvice from '../lib/useSleepAdvice';
 import { nutritionNote } from '../lib/sleepAdvice.mjs';
 import { dayTypeNote } from '../lib/dayTypeNote.mjs';
+import { mealLine, tagMeal, tagMeals, foodName, needsLocalText } from '../lib/mealLine.mjs';
 import { useBackHandler } from '../lib/useBackStack';
 import { printHtml, escapeHtml, printErrorMessage } from '../lib/printHtml.js';
 
@@ -46,7 +49,7 @@ function MenuTargetSummary({ meals, target, isHe, label, approximate }) {
       {prot && (
         <div style={{ marginTop: 8, display: 'flex', justifyContent: 'space-between', fontSize: 12.5, color: 'var(--text-3)', fontVariantNumeric: 'tabular-nums' }}>
           <span>{tr('t.protein')}</span>
-          <span>{prot.total}g {tr('nutritionTracker.of')} {prot.target}g</span>
+          <span>{tr('common.gramsShort', { n: prot.total })} {tr('nutritionTracker.of')} {tr('common.gramsShort', { n: prot.target })}</span>
         </div>
       )}
       {approximate && (
@@ -60,13 +63,6 @@ function MenuTargetSummary({ meals, target, isHe, label, approximate }) {
 
 // Meal times come from lib/mealTimes.mjs (by slot in the day, so the two
 // snacks of a plan get different hours).
-const MEAL_TYPE_EMOJI = {
-  breakfast: '🌅',
-  snack: '🥐',
-  lunch: '🍽',
-  dinner: '🌙',
-};
-
 function PlusIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
@@ -130,9 +126,9 @@ function MealRow({ time, emoji, name, desc, cal, p, c, f, status, onLog, onDelet
         {desc && <div className="meal-row__desc">{desc}</div>}
         {expanded ? (
           <div className="meal-row__macros">
-            {p > 0 && <span className="m-p">{Math.round(p)}g {tr('common.protein')}</span>}
-            {c > 0 && <span className="m-c">{Math.round(c)}g {tr('t.carbsShort')}</span>}
-            {f > 0 && <span className="m-f">{Math.round(f)}g {tr('common.fat')}</span>}
+            {p > 0 && <span className="m-p">{tr('common.gramsShort', { n: Math.round(p) })} {tr('common.protein')}</span>}
+            {c > 0 && <span className="m-c">{tr('common.gramsShort', { n: Math.round(c) })} {tr('t.carbsShort')}</span>}
+            {f > 0 && <span className="m-f">{tr('common.gramsShort', { n: Math.round(f) })} {tr('common.fat')}</span>}
           </div>
         ) : (p > 0 || c > 0 || f > 0) && (
           <button
@@ -202,11 +198,12 @@ function MealRow({ time, emoji, name, desc, cal, p, c, f, status, onLog, onDelet
 // MealRow layout — icon block + name + desc + cal column — read as too
 // heavy for a list of things you've already logged. Tap the row to reveal
 // macros + delete instead of always showing them.
-function LoggedMealRow({ meal, isHe, t, onDelete }) {
-  const { isRtl, tr } = useLang();
+function LoggedMealRow({ meal, t, onDelete }) {
+  const { isRtl, lang, tr } = useLang();
   const u = useUnits();
   const [expanded, setExpanded] = useState(false);
-  const name = isHe ? meal.description : (meal.englishName || meal.description);
+  // an English reader gets the English name of a Hebrew entry; everyone else reads the words as they were logged
+  const name = lang === 'en' ? (meal.englishName || meal.description) : meal.description;
   // AI-estimated / rough-default source tags — small stroke icons instead of
   // emoji, matching the app's nav-icon style.
   const tag = meal.source === 'ai'
@@ -246,7 +243,7 @@ function LoggedMealRow({ meal, isHe, t, onDelete }) {
         }}
       >
         <span style={{ color: 'var(--success)', flexShrink: 0, display: 'flex' }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+          <AppIcon name="check" size={16} />
         </span>
         <span style={{ flex: 1, fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           {name} {tag}
@@ -270,9 +267,9 @@ function LoggedMealRow({ meal, isHe, t, onDelete }) {
           </div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 10, paddingTop: 8, fontSize: 12, color: 'var(--text-3)' }}>
-            <span className="m-p">{Math.round(meal.protein)}g {tr('common.protein')}</span>
-            <span className="m-c">{Math.round(meal.carbs)}g {tr('t.carbsShort')}</span>
-            <span className="m-f">{Math.round(meal.fat)}g {tr('common.fat')}</span>
+            <span className="m-p">{tr('common.gramsShort', { n: Math.round(meal.protein) })} {tr('common.protein')}</span>
+            <span className="m-c">{tr('common.gramsShort', { n: Math.round(meal.carbs) })} {tr('t.carbsShort')}</span>
+            <span className="m-f">{tr('common.gramsShort', { n: Math.round(meal.fat) })} {tr('common.fat')}</span>
           </div>
           {onDelete && (
             <button
@@ -306,7 +303,7 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
   const fmtE = (n) => u.energy(n, { brackets: false });
   const isHe = lang === 'he';
   // A short night (≤ 6 h, logged today) gets one contextual line. It never changes the target.
-  const sleepNote = nutritionNote(useSleepAdvice(api, dayType?.type === 'training').advice, fmtE);
+  const sleepNote = nutritionNote(useSleepAdvice(api, dayType?.type === 'training').advice, tr, fmtE);
 
   const [foodInput, setFoodInput] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -347,7 +344,7 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
   // The standard confirmation after a meal is saved, whichever path saved it: what was
   // added and, if anything was left out or guessed, a second short line (lib/logFeedback.mjs).
   function showLogged(result, ms) {
-    const { text, hasNotes } = describeLogResult(result, isHe, fmtE);
+    const { text, hasNotes } = describeLogResult(result, { tr, isHe }, fmtE);
     clearTimeout(toastTimer.current);
     setJustAdded(null);
     setErrorMessage('');
@@ -369,6 +366,11 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
   const [weeklyMenu, setWeeklyMenu] = useState(null); // array of 7 day-menus
   const [weeklyDayIdx, setWeeklyDayIdx] = useState(0);
   const [menuLoading, setMenuLoading] = useState(false);
+  // "change menu": the ids shown so far, a failure to load, and the question before the user's own marks are lost
+  const [menuSeen, setMenuSeen] = useState({ daily: [], weekly: [] });
+  const [menuError, setMenuError] = useState('');
+  const menuErrorTimer = useRef(null);
+  const [confirmChange, setConfirmChange] = useState(false);
   const [swappingIdx, setSwappingIdx] = useState(null);
   const [loggingIdx, setLoggingIdx] = useState(null);
   const [expandedMenuIdx, setExpandedMenuIdx] = useState(null);
@@ -380,6 +382,7 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
   // only count while it is the visible one. Newest first: an editor or the amount panel closes
   // before the recommended menu does.
   useBackHandler(active && menuOpen, () => { setMenuOpen(false); });
+  useBackHandler(active && confirmChange, () => { setConfirmChange(false); });
   useBackHandler(active && editingIdx !== null, () => { setEditingIdx(null); });
   useBackHandler(active && !!notFound, () => { setNotFound(null); setManualError(''); });
   useBackHandler(active && !!pick, () => { setPick(null); });
@@ -403,6 +406,7 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
         setMenuMode(saved.menuMode || 'daily');
         setWeeklyMenu(saved.weeklyMenu || null);
         setWeeklyDayIdx(saved.weeklyDayIdx || 0);
+        setMenuSeen({ daily: saved.menuSeen?.daily || [], weekly: saved.menuSeen?.weekly || [] });
         // Only restore ticked-eaten rows if they belong to today.
         if (saved.menuLogged && saved.menuLogged.date === todayKey) {
           setMenuLogged(saved.menuLogged);
@@ -418,13 +422,13 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
     if (!hydrated) return;
     try {
       localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify({
-        menuOpen, menu, menuCalTarget, menuDate, weeklyDate, menuMode, weeklyMenu, weeklyDayIdx, menuLogged,
+        menuOpen, menu, menuCalTarget, menuDate, weeklyDate, menuMode, weeklyMenu, weeklyDayIdx, menuLogged, menuSeen,
       }));
       // Tell the reminder scheduler: a ticked meal must stop today's reminder
       // for it (and an un-tick brings it back). See useReminderSync.js.
       window.dispatchEvent(new Event('areto:menu-logged'));
     } catch { /* storage full / unavailable */ }
-  }, [hydrated, menuOpen, menu, menuCalTarget, menuDate, weeklyDate, menuMode, weeklyMenu, weeklyDayIdx, menuLogged]);
+  }, [hydrated, menuOpen, menu, menuCalTarget, menuDate, weeklyDate, menuMode, weeklyMenu, weeklyDayIdx, menuLogged, menuSeen]);
 
   // Pull last 30 days of nutrition logs once. Today's meals come live
   // from the `todayData` prop so they react to immediate add/delete.
@@ -449,15 +453,26 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
   const fiberProgress = todayData?.totalFiber || 0;
   const caloriePct = calorieTarget > 0 ? (calorieProgress / calorieTarget) * 100 : 0;
 
-  const dayLabelHe = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][new Date().getDay()];
-  const dayLabelEn = fmtDate(new Date(), { weekday: 'long' });
+
+  // a menu that did not load: say so, and leave the one on screen as it is
+  function showMenuError(err) {
+    clearTimeout(menuErrorTimer.current);
+    setMenuError(isNetworkError(err) ? networkMessage(tr) : t.menuError);
+    menuErrorTimer.current = setTimeout(() => setMenuError(''), 7000);
+  }
 
   async function fetchMenu(excludeId = null) {
     setMenuLoading(true);
+    setMenuError('');
     try {
-      const url = excludeId ? `/nutrition/daily-menu?excludeId=${excludeId}` : '/nutrition/daily-menu';
-      const res = await api(url);
-      setMenu(res.menu);
+      const params = new URLSearchParams();
+      if (excludeId) params.set('excludeId', String(excludeId));
+      const seen = nextSeen(menuSeen.daily, [excludeId]);
+      if (seen.length) params.set('seen', seen.join(','));
+      if (needsLocalText(lang)) params.set('lang', lang);
+      const res = await api(`/nutrition/daily-menu${params.size ? `?${params}` : ''}`);
+      setMenu(res.menu && { ...res.menu, meals: tagMeals(res.menu.meals, lang) });
+      setMenuSeen((prev) => ({ ...prev, daily: nextSeen(seen, [res.menu?.id], res.newRound) }));
       setMenuCalTarget(res.calorieTarget);
       setMenuDate(todayKey);
       setMenuMode('daily');
@@ -467,6 +482,7 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
       setMenuLogged({ date: new Date().toDateString(), idxs: [] });
     } catch (err) {
       console.error('Menu fetch error:', err);
+      showMenuError(err);
     } finally {
       setMenuLoading(false);
     }
@@ -538,12 +554,18 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
     setTargetChange(null); setMenuKept(false);
   };
 
-  async function fetchWeeklyMenu() {
+  async function fetchWeeklyMenu({ keepDay = false } = {}) {
     setMenuLoading(true);
+    setMenuError('');
     try {
-      const res = await api('/nutrition/weekly-menu');
-      setWeeklyMenu(res.days);
-      setWeeklyDayIdx(0);
+      const params = new URLSearchParams();
+      const seen = nextSeen(menuSeen.weekly, (weeklyMenu || []).map((d) => d.id));
+      if (seen.length) params.set('seen', seen.join(','));
+      if (needsLocalText(lang)) params.set('lang', lang);
+      const res = await api(`/nutrition/weekly-menu${params.size ? `?${params}` : ''}`);
+      setWeeklyMenu(res.days.map((d) => ({ ...d, meals: tagMeals(d.meals, lang) })));
+      setMenuSeen((prev) => ({ ...prev, weekly: nextSeen(seen, res.days.map((d) => d.id), res.newRound) }));
+      if (!keepDay) setWeeklyDayIdx(0);
       setMenuCalTarget(res.calorieTarget);
       setWeeklyDate(todayKey);
       setMenuMode('weekly');
@@ -551,16 +573,31 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
       setMenuOpen(true);
     } catch (err) {
       console.error('Weekly menu fetch error:', err);
+      showMenuError(err);
     } finally {
       setMenuLoading(false);
     }
   }
 
+  // "Change menu": the day (or the whole week) is replaced at once. Only when meals were ticked as eaten or edited
+  // is there a short question first. The food log is never touched.
+  function changeMenu() {
+    setConfirmChange(false);
+    setEditingIdx(null);
+    setExpandedMenuIdx(null);
+    setWeeklyOpenKey(null);
+    if (menuMode === 'weekly') fetchWeeklyMenu({ keepDay: true }); else fetchMenu(menu?.id);
+  }
+  function requestMenuChange() {
+    const own = menuMode === 'weekly'
+      ? (weeklyMenu || []).some((d) => (d.meals || []).some((m) => m.edited))
+      : menuHasUserState(menu, menuLogged, todayKey);
+    if (own) setConfirmChange(true); else changeMenu();
+  }
+
   // ─── Generate styled PDF / printable HTML for the menu ───────
   function generateMenuHTML() {
-    const typeHe = { breakfast: 'ארוחת בוקר', snack: 'חטיף', lunch: 'ארוחת צהריים', dinner: 'ארוחת ערב' };
-    const typeEn = { breakfast: 'Breakfast', snack: 'Snack', lunch: 'Lunch', dinner: 'Dinner' };
-    const typeLabel = (type) => isHe ? (typeHe[type] || type) : (typeEn[type] || type);
+    const typeLabel = (type) => ({ breakfast: tr('t.menuBreakfast'), snack: tr('meal.snack'), lunch: tr('t.menuLunch'), dinner: tr('t.menuDinner') }[type] || type);
     const dateStr = fmtDate(new Date(), { year: 'numeric', month: 'long', day: 'numeric' });
 
     // Menu text is written into an HTML page: escape it, so a quote or an angle bracket in a meal name can
@@ -571,19 +608,19 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
       const meals = dayMenu.meals.map(m => `
         <div class="meal-card">
           <div class="meal-type">${esc(typeLabel(m.type))}</div>
-          <div class="meal-name">${esc(isHe ? m.he : (m.en || m.he))}</div>
+          <div class="meal-name">${esc(mealLine(m, lang))}</div>
           <div class="meal-macros">
             <span class="m-cal">${esc(u.energy(m.calories, { brackets: false }))}</span>
-            <span class="m-p">${tr('common.protein')} ${esc(m.protein)}g</span>
-            <span class="m-c">${tr('t.carbsShort')} ${esc(m.carbs)}g</span>
-            <span class="m-f">${tr('common.fat')} ${esc(m.fat)}g</span>
+            <span class="m-p">${tr('common.protein')} ${esc(tr('common.gramsShort', { n: m.protein }))}</span>
+            <span class="m-c">${tr('t.carbsShort')} ${esc(tr('common.gramsShort', { n: m.carbs }))}</span>
+            <span class="m-f">${tr('common.fat')} ${esc(tr('common.gramsShort', { n: m.fat }))}</span>
           </div>
         </div>`).join('');
       // One <section> per day, kept whole on a printed page (a day is only a handful of cards).
       return `<section class="day"><div class="day-title">${esc(title)}</div>${meals}
         <div class="day-total">
           <span>${tr('t.menuTotal')}: ${esc(u.energy(dayMenu.totalCalories, { brackets: false }))}</span>
-          <span>${tr('t.protein')}: ${esc(dayMenu.totalProtein)}g</span>
+          <span>${tr('t.protein')}: ${esc(tr('common.gramsShort', { n: dayMenu.totalProtein }))}</span>
         </div></section>`;
     }
 
@@ -591,10 +628,8 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
     let pageTitle = '';
     if (menuMode === 'weekly' && weeklyMenu) {
       pageTitle = tr('nutritionTracker.myWeeklyMenu');
-      const dayNames = isHe
-        ? ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת']
-        : ['Day 1','Day 2','Day 3','Day 4','Day 5','Day 6','Day 7'];
-      content = weeklyMenu.map((d, i) => renderDayHTML(d, isHe ? `יום ${dayNames[i]}` : dayNames[i])).join('');
+      const hebrewDays = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'];
+      content = weeklyMenu.map((d, i) => renderDayHTML(d, tr('nutritionTracker.menuDay', { name: hebrewDays[i], n: i + 1 }))).join('');
     } else if (menu) {
       pageTitle = tr('nutritionTracker.myDailyMenu');
       content = renderDayHTML(menu, tr('t.todayMeals'));
@@ -656,7 +691,7 @@ ${content}
       await printHtml(html, { jobName: tr('nutritionTracker.myMenu') });
     } catch (err) {
       console.error('Download menu error:', err);
-      setPdfError(printErrorMessage(err, isHe));
+      setPdfError(printErrorMessage(err, tr));
       pdfErrorTimer.current = setTimeout(() => setPdfError(''), 7000);
     }
   }
@@ -678,8 +713,9 @@ ${content}
         params.set('dayTotal', String(Math.round(dayTotal)));
         params.set('target', String(Math.round(dayTarget)));
       }
+      if (needsLocalText(lang)) params.set('lang', lang);
       const res = await api(`/nutrition/swap-meal?${params.toString()}`);
-      const newMeal = res.meal;
+      const newMeal = tagMeal(res.meal, lang);
       setMenu(prev => {
         if (!prev) return prev;
         const newMeals = prev.meals.map((m, i) => (i === idx ? newMeal : m));
@@ -720,8 +756,9 @@ ${content}
         params.set('dayTotal', String(Math.round(dayTotal)));
         params.set('target', String(Math.round(dayTarget)));
       }
+      if (needsLocalText(lang)) params.set('lang', lang);
       const res = await api(`/nutrition/swap-meal?${params.toString()}`);
-      const newMeal = res.meal;
+      const newMeal = tagMeal(res.meal, lang);
       setWeeklyMenu(prev => {
         if (!prev) return prev;
         return prev.map((d, di) => {
@@ -745,7 +782,7 @@ ${content}
     if (!meal) return;
     setLoggingIdx(idx);
     try {
-      const description = isHe ? meal.he : (meal.en || meal.he);
+      const description = mealLine(meal, lang);
       const result = await api('/nutrition/log', {
         method: 'POST',
         body: JSON.stringify({ description, nutrition: logValuesOf(meal) }),
@@ -774,9 +811,10 @@ ${content}
     if (!meal) return;
     const wantedHe = (meal.he || '').trim().toLowerCase();
     const wantedEn = (meal.en || '').trim().toLowerCase();
+    const wantedShown = mealLine(meal, lang).trim().toLowerCase();
     const match = (todayData?.meals || []).find((m) => {
       const d = (m.description || '').trim().toLowerCase();
-      return d === wantedHe || d === wantedEn;
+      return d === wantedHe || d === wantedEn || d === wantedShown;
     });
     if (!match) {
       // No matching log entry to undo (e.g. it was already deleted elsewhere) —
@@ -880,7 +918,7 @@ ${content}
       try {
         // strong=1: only names that start with what was typed (or have a word that does), curated foods
         // first, at most five — an empty list is the right answer when nothing matches well.
-        const res = await api(`/nutrition/search?q=${encodeURIComponent(q)}&limit=5&strong=1`);
+        const res = await api(`/nutrition/search?q=${encodeURIComponent(q)}&limit=5&strong=1&lang=${lang}`);
         if (!cancelled) setSearchResults(capSuggestions(res.results));
       } catch { if (!cancelled) setSearchResults([]); }
     }, 250);
@@ -902,13 +940,13 @@ ${content}
     try {
       const result = await api('/nutrition/log', {
         method: 'POST',
-        body: JSON.stringify(pickPayload(food, grams, isHe)),
+        body: JSON.stringify(pickPayload(food, grams, { tr, isHe })),
       });
       setFoodInput('');
       if (showXP && result?.xp) showXP(result.xp);
       showLogged(result, 10000);
       // Without the saved entry's id (an older server) the toast stays a plain confirmation.
-      if (result?.meal?._id) setJustAdded({ id: result.meal._id, food, grams, text: describeLogResult(result, isHe, fmtE).text });
+      if (result?.meal?._id) setJustAdded({ id: result.meal._id, food, grams, text: describeLogResult(result, { tr, isHe }, fmtE).text });
       onUpdate();
     } catch (err) {
       flashError(err.message || t.errorSaving);
@@ -963,12 +1001,12 @@ ${content}
       try {
         result = await api('/nutrition/log', {
           method: 'POST',
-          body: JSON.stringify(pickPayload(pick.food, grams, isHe)),
+          body: JSON.stringify(pickPayload(pick.food, grams, { tr, isHe })),
         });
       } catch (err) {
         if (replace) {
           try {
-            await api('/nutrition/log', { method: 'POST', body: JSON.stringify(pickPayload(pick.food, replace.grams, isHe)) });
+            await api('/nutrition/log', { method: 'POST', body: JSON.stringify(pickPayload(pick.food, replace.grams, { tr, isHe })) });
           } catch { /* best effort */ }
           onUpdate();
         }
@@ -993,7 +1031,7 @@ ${content}
       const res = await api(`/nutrition/meal/${mealId}`, { method: 'DELETE' });
       if (meal) {
         setLastDeletedMeal(meal);
-        setDeleteNote(remainingLine(res, isHe, fmtE) || '');
+        setDeleteNote(remainingLine(res, { tr, isHe }, fmtE) || '');
         clearTimeout(toastTimer.current);
         setWarnMessage('');
         setMessage('__MEAL_DELETED__');
@@ -1001,8 +1039,7 @@ ${content}
         // Un-mark the matching menu row so the button flips back to "סמן שאכלתי"
         const mealDesc = (meal.description || '').trim().toLowerCase();
         const matchedIdx = (menu?.meals || []).findIndex(m => {
-          return (m.he || '').trim().toLowerCase() === mealDesc ||
-                 (m.en || '').trim().toLowerCase() === mealDesc;
+          return [m.he, m.en, mealLine(m, lang)].some((line) => (line || '').trim().toLowerCase() === mealDesc);
         });
         if (matchedIdx >= 0) {
           setMenuLogged(prev => ({ ...prev, idxs: prev.idxs.filter(i => i !== matchedIdx) }));
@@ -1121,7 +1158,7 @@ ${content}
         <div style={{ marginTop: 14, display: 'flex', alignItems: 'flex-start', gap: 10, background: dayType.type === 'training' ? 'rgba(47,227,194,.08)' : 'rgba(143,138,247,.08)', border: `1px solid ${dayType.type === 'training' ? 'rgba(47,227,194,.22)' : 'rgba(143,138,247,.22)'}`, borderRadius: 14, padding: '10px 14px' }}>
           <div style={{ fontSize: 13.5, color: 'var(--text-1)', lineHeight: 1.6 }}>
             {(() => {
-              const note = dayTypeNote(dayType, isHe);
+              const note = dayTypeNote(dayType, tr);
               return (
                 <>
                   <strong>{note.label}</strong>
@@ -1138,8 +1175,8 @@ ${content}
 
       {sleepNote && (
         <div role="note" style={{ marginTop: 14, display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, lineHeight: 1.55, color: 'var(--text-3)' }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8F8AF7" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none', marginTop: 2 }}><path d="M20 14A8.5 8.5 0 1 1 10 4a7 7 0 0 0 10 10z" /></svg>
-          <span>{isHe ? sleepNote.he : sleepNote.en}</span>
+          <AppIcon name="moon" size={16} />
+          <span>{sleepNote}</span>
         </div>
       )}
 
@@ -1149,7 +1186,7 @@ ${content}
             <strong>{tr('nutritionTracker.yourDailyTargetWasUpdated')}</strong>
             <div style={{ color: 'var(--text-2)' }}>
               {u.energy(Math.round(targetChange.from.calorieTarget), { withUnit: false })} → {u.energy(Math.round(targetChange.to.calorieTarget), { brackets: false })}
-              {' · '}{tr('common.protein')} {Math.round(targetChange.from.protein)} → {Math.round(targetChange.to.protein)}g
+              {' · '}{tr('common.protein')} {Math.round(targetChange.from.protein)} → {tr('common.gramsShort', { n: Math.round(targetChange.to.protein) })}
             </div>
             <div style={{ color: 'var(--text-3)', fontSize: 12.5 }}>
               {menuKept
@@ -1161,30 +1198,52 @@ ${content}
         </div>
       )}
 
-      {/* Menu controls: daily/weekly switch + PDF export. Both call functions
-          the rebuild left in place but stopped rendering. */}
+      {/* Menu controls: daily/weekly switch, change menu, PDF export — one row on a 360 px screen */}
       {menuOpen && (
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
-          <div style={{ display: 'flex', background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 16 }}>
+          <div style={{ display: 'flex', flex: 'none', background: 'var(--surface)', border: '1px solid var(--border-subtle)', borderRadius: 999, padding: 3 }}>
             <button type="button" onClick={() => { setMenuMode('daily'); if (!menu) fetchMenu(); }}
-              style={{ fontSize: 12.5, fontWeight: 600, borderRadius: 999, padding: '6px 14px', cursor: 'pointer', border: 'none', fontFamily: 'inherit',
+              style={{ fontSize: 12.5, fontWeight: 600, borderRadius: 999, padding: '6px 11px', cursor: 'pointer', border: 'none', fontFamily: 'inherit',
                 color: menuMode === 'daily' ? '#04241B' : '#93A0B4', background: menuMode === 'daily' ? '#2FE3C2' : 'transparent' }}>
               {tr('nutritionTracker.daily')}
             </button>
             <button type="button" onClick={() => { setMenuMode('weekly'); if (!weeklyMenu) fetchWeeklyMenu(); }}
-              style={{ fontSize: 12.5, fontWeight: 600, borderRadius: 999, padding: '6px 14px', cursor: 'pointer', border: 'none', fontFamily: 'inherit',
+              style={{ fontSize: 12.5, fontWeight: 600, borderRadius: 999, padding: '6px 11px', cursor: 'pointer', border: 'none', fontFamily: 'inherit',
                 color: menuMode === 'weekly' ? '#04241B' : '#93A0B4', background: menuMode === 'weekly' ? '#2FE3C2' : 'transparent' }}>
               {tr('nutritionTracker.weekly')}
             </button>
           </div>
+          <button type="button" onClick={requestMenuChange} disabled={menuLoading} aria-busy={menuLoading}
+            style={{ marginInlineStart: 'auto', minWidth: 0, minHeight: 36, display: 'flex', alignItems: 'center', gap: 6, padding: '4px 12px', borderRadius: 999, background: 'var(--surface)', border: '1px solid var(--accent)', color: 'var(--text-1)', cursor: menuLoading ? 'default' : 'pointer', opacity: menuLoading ? 0.55 : 1, fontFamily: 'inherit', fontSize: 12.5, fontWeight: 600, lineHeight: 1.2 }}>
+            <AppIcon name="swap" size={16} />
+            <span>{menuLoading ? tr('common.loading') : tr('nutritionTracker.changeMenu')}</span>
+          </button>
           <button type="button" onClick={handleDownloadMenu} disabled={menuMode === 'weekly' ? !weeklyMenu : !menu}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', color: '#93A0B4', fontSize: 12.5 }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
-            </svg>
-            {tr('nutritionTracker.downloadPdf')}
+            aria-label={tr('nutritionTracker.downloadPdf')} title={tr('nutritionTracker.downloadPdf')}
+            style={{ flex: 'none', minHeight: 36, display: 'flex', alignItems: 'center', gap: 4, padding: '0 2px', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', color: '#93A0B4', fontSize: 12.5 }}>
+            <AppIcon name="download" size={16} />
+            PDF
           </button>
         </div>
+      )}
+      {menuError && (
+        <div role="alert" style={{ marginTop: 10, padding: '10px 14px', borderRadius: 'var(--r-md)', background: 'rgba(239,68,68,0.10)', color: 'var(--danger)', fontSize: 13.5, lineHeight: 1.5 }}>
+          {menuError}
+        </div>
+      )}
+      {confirmChange && (
+        <>
+          <div className="st2-overlay" onClick={() => setConfirmChange(false)} />
+          <div className="st2-sheet" role="dialog" aria-modal="true" aria-labelledby="change-menu-title">
+            <div className="st2-sheet-handle" aria-hidden="true" />
+            <div className="st2-sheet-title" id="change-menu-title">{tr('nutritionTracker.changeMenuTitle')}</div>
+            <div className="st2-sheet-sub">{tr('nutritionTracker.changeMenuBody')}</div>
+            <button type="button" className="st2-sheet-confirm-btn st2-sheet-confirm-btn--accent" onClick={changeMenu}>
+              {tr('nutritionTracker.changeMenu')}
+            </button>
+            <button type="button" className="st2-sheet-cancel-btn" onClick={() => setConfirmChange(false)}>{t.cancel}</button>
+          </div>
+        </>
       )}
       {menuOpen && pdfError && (
         <div role="alert" style={{ marginTop: 10, padding: '10px 14px', borderRadius: 'var(--r-md)', background: 'rgba(239,68,68,0.10)', color: 'var(--danger)', fontSize: 13.5, lineHeight: 1.5 }}>
@@ -1214,17 +1273,16 @@ ${content}
                 <div key={mi} style={{ background: 'var(--surface)', border: '1px solid var(--border-faint)', borderRadius: 16, padding: '15px 17px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)' }}>
-                      {isHe ? ({ breakfast: 'ארוחת בוקר', snack: 'חטיף', lunch: 'צהריים', dinner: 'ערב' }[meal.type] || meal.type)
-                            : ({ breakfast: 'Breakfast', snack: 'Snack', lunch: 'Lunch', dinner: 'Dinner' }[meal.type] || meal.type)}
+                      {{ breakfast: tr('t.menuBreakfast'), snack: tr('meal.snack'), lunch: tr('meal.lunchShort'), dinner: tr('meal.dinnerShort') }[meal.type] || meal.type}
                     </span>
                     <span style={{ fontSize: 12.5, color: '#7C8798', fontVariantNumeric: 'tabular-nums' }}>{weeklyTimes[mi] || '—'}</span>
                   </div>
-                  <div style={{ fontSize: 13.5, color: '#93A0B4', marginTop: 5, lineHeight: 1.6 }}>{isHe ? meal.he : (meal.en || meal.he)}</div>
-                  <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                    <span style={{ fontSize: 11, color: '#F5698C', background: 'rgba(245,105,140,.08)', borderRadius: 999, padding: '3px 9px' }}>{meal.protein}g {tr('common.protein')}</span>
-                    <span style={{ fontSize: 11, color: '#7C8798', background: 'var(--fill-faint)', borderRadius: 999, padding: '3px 9px' }}>{u.energy(meal.calories, { brackets: false })}</span>
-                    <span style={{ fontSize: 11, color: '#4D9FFF', background: 'rgba(77,159,255,.08)', borderRadius: 999, padding: '3px 9px' }}>{meal.carbs}g {tr('common.carbs')}</span>
-                    <span style={{ fontSize: 11, color: '#7C8798', background: 'var(--fill-faint)', borderRadius: 999, padding: '3px 9px' }}>{meal.fat}g {tr('common.fat')}</span>
+                  <div style={{ fontSize: 13.5, color: '#93A0B4', marginTop: 5, lineHeight: 1.6 }}>{mealLine(meal, lang)}</div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 8px', marginTop: 10 }}>
+                    <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: '#F5698C', background: 'rgba(245,105,140,.08)', borderRadius: 999, padding: '3px 9px' }}>{tr('common.gramsShort', { n: meal.protein })} {tr('common.protein')}</span>
+                    <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: '#7C8798', background: 'var(--fill-faint)', borderRadius: 999, padding: '3px 9px' }}>{u.energy(meal.calories, { brackets: false })}</span>
+                    <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: '#4D9FFF', background: 'rgba(77,159,255,.08)', borderRadius: 999, padding: '3px 9px' }}>{tr('common.gramsShort', { n: meal.carbs })} {tr('common.carbs')}</span>
+                    <span style={{ fontSize: 11, whiteSpace: 'nowrap', color: '#7C8798', background: 'var(--fill-faint)', borderRadius: 999, padding: '3px 9px' }}>{tr('common.gramsShort', { n: meal.fat })} {tr('common.fat')}</span>
                     {Array.isArray(meal.items) && meal.items.length > 0 && (
                       <button type="button" onClick={() => setWeeklyOpenKey(weeklyOpenKey === `${weeklyDayIdx}-${mi}` ? null : `${weeklyDayIdx}-${mi}`)}
                         style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--text-3)', fontSize: 11.5, minHeight: 28, padding: '0 4px' }}>
@@ -1237,7 +1295,7 @@ ${content}
                       {tr('nutritionTracker.swap')}
                     </button>
                   </div>
-                  {weeklyOpenKey === `${weeklyDayIdx}-${mi}` && <MealItemsList meal={meal} isHe={isHe} />}
+                  {weeklyOpenKey === `${weeklyDayIdx}-${mi}` && <MealItemsList meal={meal} />}
                 </div>
               ))}
             </div>
@@ -1295,7 +1353,7 @@ ${content}
               <div key={m.label} style={{ flex: 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, marginBottom: 4 }}>
                   <span style={{ color: '#93A0B4' }}>{m.label}</span>
-                  <span style={{ color: m.color, fontWeight: 600 }}>{Math.round(m.cur)}g</span>
+                  <span style={{ color: m.color, fontWeight: 600 }}>{tr('common.gramsShort', { n: Math.round(m.cur) })}</span>
                 </div>
                 <div style={{ height: 4, borderRadius: 2, background: 'var(--border-faint)' }}>
                   <div style={{ width: `${pctOf(m.cur, m.tgt)}%`, height: 4, borderRadius: 2, background: m.color }} />
@@ -1321,6 +1379,7 @@ ${content}
                 disabled={loading}
                 maxLength={500}
               />
+              <AppIcon name="search" size={18} className="quick-add__search-icon" />
             </div>
             <button
               type="submit"
@@ -1377,7 +1436,7 @@ ${content}
           const n = grams ? portionNumbers(pick.food, grams) : null;
           const calShare = n ? shareOfTarget(n.calories, calorieTarget) : null;
           const protShare = n ? shareOfTarget(n.protein, proteinTarget) : null;
-          const choices = unitChoices(pick.food, isHe);
+          const choices = unitChoices(pick.food, tr);
           const activeUnit = pick.unitKey ? choices.find((c) => c.key === pick.unitKey) || null : null;
           const setGrams = (g) => setPick((p) => ({ ...p, unitKey: null, gramsText: String(Math.max(1, Math.min(2000, Math.round(g)))) }));
           const chooseUnit = (c) => setPick((p) => ({ ...p, unitKey: c.key, count: 1, gramsText: String(gramsForUnit(c.grams, 1)) }));
@@ -1394,10 +1453,10 @@ ${content}
           return (
             <div className="food-pick" style={{ marginTop: 12, padding: 14, borderRadius: 16, background: 'var(--surface)', border: '1px solid var(--border-subtle)' }}>
               <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-1)' }}>
-                {isHe ? (pick.food.nameHe || pick.food.name) : (pick.food.nameEn || pick.food.name)}
+                {foodName(pick.food, isHe)}
               </div>
               <div style={{ fontSize: 12.5, color: 'var(--text-4)', marginTop: 2 }}>
-                {tr('nutritionTracker.perG')}: {u.energy(pick.food.cal, { brackets: false })} · {pick.food.p}g {tr('common.protein')}
+                {tr('nutritionTracker.perG')}: {u.energy(pick.food.cal, { brackets: false })} · {tr('common.gramsShort', { n: pick.food.p })} {tr('common.protein')}
               </div>
               {pick.replace && (
                 <div style={{ fontSize: 12.5, color: 'var(--text-3)', marginTop: 6 }}>
@@ -1443,7 +1502,7 @@ ${content}
               <div style={{ marginTop: 12, fontSize: 14, color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums', lineHeight: 1.6 }}>
                 {n ? (
                   <>
-                    <strong>{u.energy(n.calories, { brackets: false })}</strong> · {n.protein}g {tr('common.protein')} · {n.carbs}g {tr('common.carbs')} · {n.fat}g {tr('common.fat')}
+                    <strong>{u.energy(n.calories, { brackets: false })}</strong> · {tr('common.gramsShort', { n: n.protein })} {tr('common.protein')} · {tr('common.gramsShort', { n: n.carbs })} {tr('common.carbs')} · {tr('common.gramsShort', { n: n.fat })} {tr('common.fat')}
                     {calShare !== null && (
                       <div style={{ fontSize: 12.5, color: 'var(--text-3)' }}>
                         {tr('nutritionTracker.ofTodaySCalorieTarget', { calShare })}
@@ -1482,7 +1541,7 @@ ${content}
                   <span className="food-result__text">
                     <span className="food-result__name">{r.name}</span>
                     <span className="food-result__macros">
-                      {d} {tr('common.g')}{r.serving > 0 ? (tr('nutritionTracker.serving')) : ''} · {u.energy(pn.calories, { brackets: false })} · {pn.protein}g {tr('common.protein')}
+                      {d} {tr('common.g')}{r.serving > 0 ? (tr('nutritionTracker.serving')) : ''} · {u.energy(pn.calories, { brackets: false })} · {tr('common.gramsShort', { n: pn.protein })} {tr('common.protein')}
                     </span>
                   </span>
                   <span className="food-result__add" aria-hidden="true"><PlusIcon /></span>
@@ -1569,9 +1628,7 @@ ${content}
       {/* Menu view — prototype: a highlighted "next meal" card, then the
           rest of the day as compact rows, then the day's total. */}
       {menuOpen && menuMode === 'daily' && menuMeals.length > 0 && (() => {
-        const typeLabel = (type) => isHe
-          ? ({ breakfast: 'ארוחת בוקר', snack: 'חטיף', lunch: 'ארוחת צהריים', dinner: 'ארוחת ערב' }[type] || type)
-          : ({ breakfast: 'Breakfast', snack: 'Snack', lunch: 'Lunch', dinner: 'Dinner' }[type] || type);
+        const typeLabel = (type) => ({ breakfast: tr('t.menuBreakfast'), snack: tr('meal.snack'), lunch: tr('t.menuLunch'), dinner: tr('t.menuDinner') }[type] || type);
         const nextIdx = nowIdx;
         const next = nextIdx >= 0 ? menuMeals[nextIdx] : null;
         // X of Y counts every meal in the menu (the rest-of-day list below
@@ -1589,11 +1646,11 @@ ${content}
                 <span style={{ fontSize: 13, color: '#7C8798', fontVariantNumeric: 'tabular-nums' }}>{menuTimes[nextIdx] || '—'}</span>
               </div>
               <div style={{ fontSize: 17, fontWeight: 700, marginTop: 12, color: 'var(--text-1)' }}>{typeLabel(next.type)}</div>
-              <div style={{ fontSize: 13.5, color: '#93A0B4', marginTop: 4, lineHeight: 1.6 }}>{isHe ? next.he : (next.en || next.he)}</div>
+              <div style={{ fontSize: 13.5, color: '#93A0B4', marginTop: 4, lineHeight: 1.6 }}>{mealLine(next, lang)}</div>
               <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 11.5, color: '#F5698C', background: 'rgba(245,105,140,.08)', borderRadius: 999, padding: '4px 10px' }}>{next.protein}g {tr('common.protein')}</span>
-                <span style={{ fontSize: 11.5, color: '#4D9FFF', background: 'rgba(77,159,255,.08)', borderRadius: 999, padding: '4px 10px' }}>{next.carbs}g {tr('common.carbs')}</span>
-                <span style={{ fontSize: 11.5, color: '#FFB648', background: 'rgba(255,182,72,.08)', borderRadius: 999, padding: '4px 10px' }}>{next.fat}g {tr('common.fat')}</span>
+                <span style={{ fontSize: 11.5, color: '#F5698C', background: 'rgba(245,105,140,.08)', borderRadius: 999, padding: '4px 10px' }}>{tr('common.gramsShort', { n: next.protein })} {tr('common.protein')}</span>
+                <span style={{ fontSize: 11.5, color: '#4D9FFF', background: 'rgba(77,159,255,.08)', borderRadius: 999, padding: '4px 10px' }}>{tr('common.gramsShort', { n: next.carbs })} {tr('common.carbs')}</span>
+                <span style={{ fontSize: 11.5, color: '#FFB648', background: 'rgba(255,182,72,.08)', borderRadius: 999, padding: '4px 10px' }}>{tr('common.gramsShort', { n: next.fat })} {tr('common.fat')}</span>
                 <span style={{ fontSize: 11.5, color: 'var(--text-3)', background: 'var(--fill-faint)', borderRadius: 999, padding: '4px 10px' }}>{u.energy(next.calories, { brackets: false })}</span>
               </div>
               {editingIdx === nextIdx ? (
@@ -1603,7 +1660,7 @@ ${content}
                   onCancel={() => setEditingIdx(null)}
                 />
               ) : (<>
-              <MealItemsList meal={next} isHe={isHe} />
+              <MealItemsList meal={next} />
               <button type="button" onClick={() => setEditingIdx(nextIdx)}
                 style={{ marginTop: 10, minHeight: 40, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--accent-text, var(--accent))', fontSize: 13, fontWeight: 600, padding: 0 }}>
                 {tr('nutritionTracker.editMeal')}{next.edited ? (tr('nutritionTracker.edited')) : ''}
@@ -1624,15 +1681,13 @@ ${content}
             ) : (
             <div style={{ marginTop: 16, background: 'rgba(47,227,194,.05)', border: '1.5px solid rgba(47,227,194,.35)', borderRadius: 20, padding: '18px 20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ width: 34, height: 34, borderRadius: '50%', background: 'rgba(47,227,194,.15)', border: '2px solid #2FE3C2', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2FE3C2" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
-                </span>
+                <AppIcon name="check" size={34} />
                 <div style={{ fontSize: 17, fontWeight: 700, color: 'var(--text-1)' }}>
                   {tr('nutritionTracker.youVeFinishedTodayS')}
                 </div>
               </div>
               {[
-                { label: tr('t.calories'), cur: calorieProgress, tgt: calorieTarget, energy: true, unit: u.energyLabel, color: '#FFB648' },
+                { label: tr('t.calories'), cur: calorieProgress, tgt: calorieTarget, energy: true, unit: u.energyLabel === tr('t.calories') ? '' : u.energyLabel, color: '#FFB648' },
                 { label: tr('t.protein'), cur: proteinProgress, tgt: proteinTarget, unit: tr('common.g'), color: '#F5698C' },
               ].map((r) => (
                 <div key={r.label} style={{ marginTop: 14 }}>
@@ -1658,7 +1713,7 @@ ${content}
                 const meal = menuMeals[idx];
                 const done = loggedMenuSet.has(idx);
                 const isExpanded = expandedMenuIdx === idx;
-                const fullName = isHe ? meal.he : (meal.en || meal.he);
+                const fullName = mealLine(meal, lang);
                 const busy = loggingIdx === idx || swappingIdx === idx;
                 return (
                   <div key={`m-${idx}`} style={{ background: 'var(--surface)', border: '1px solid var(--border-faint)', borderRadius: 14, overflow: 'hidden' }}>
@@ -1681,11 +1736,11 @@ ${content}
                           width: 26, height: 26, borderRadius: '50%', flexShrink: 0,
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                           cursor: busy ? 'wait' : 'pointer',
-                          background: done ? 'rgba(47,227,194,.15)' : 'var(--fill-faint)',
-                          border: done ? '2px solid #2FE3C2' : '2px dashed rgba(255,255,255,.28)',
+                          background: done ? 'none' : 'var(--fill-faint)',
+                          border: done ? 'none' : '2px dashed rgba(255,255,255,.28)',
                         }}
                       >
-                        {done && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2FE3C2" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7" /></svg>}
+                        {done && <AppIcon name="check" size={26} />}
                       </span>
                       <span style={{ fontSize: 12.5, color: '#7C8798', fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{menuTimes[idx] || '—'}</span>
                       <span style={{ flex: 1, fontSize: 14, color: 'var(--text-1)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -1701,9 +1756,9 @@ ${content}
                         </div>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
                           <span style={{ fontSize: 11.5, color: '#FFB648', background: 'rgba(255,182,72,.1)', borderRadius: 999, padding: '4px 10px' }}>{u.energy(meal.calories, { brackets: false })}</span>
-                          <span style={{ fontSize: 11.5, color: '#F5698C', background: 'rgba(245,105,140,.08)', borderRadius: 999, padding: '4px 10px' }}>{meal.protein}g {tr('common.protein')}</span>
-                          <span style={{ fontSize: 11.5, color: '#4D9FFF', background: 'rgba(77,159,255,.08)', borderRadius: 999, padding: '4px 10px' }}>{meal.carbs}g {tr('common.carbs')}</span>
-                          <span style={{ fontSize: 11.5, color: 'var(--text-3)', background: 'var(--fill-faint)', borderRadius: 999, padding: '4px 10px' }}>{meal.fat}g {tr('common.fat')}</span>
+                          <span style={{ fontSize: 11.5, color: '#F5698C', background: 'rgba(245,105,140,.08)', borderRadius: 999, padding: '4px 10px' }}>{tr('common.gramsShort', { n: meal.protein })} {tr('common.protein')}</span>
+                          <span style={{ fontSize: 11.5, color: '#4D9FFF', background: 'rgba(77,159,255,.08)', borderRadius: 999, padding: '4px 10px' }}>{tr('common.gramsShort', { n: meal.carbs })} {tr('common.carbs')}</span>
+                          <span style={{ fontSize: 11.5, color: 'var(--text-3)', background: 'var(--fill-faint)', borderRadius: 999, padding: '4px 10px' }}>{tr('common.gramsShort', { n: meal.fat })} {tr('common.fat')}</span>
                         </div>
                         {editingIdx === idx ? (
                           <MealEditor
@@ -1712,7 +1767,7 @@ ${content}
                             onCancel={() => setEditingIdx(null)}
                           />
                         ) : (<>
-                          <MealItemsList meal={meal} isHe={isHe} />
+                          <MealItemsList meal={meal} />
                           {!done && (
                             <button type="button" onClick={() => setEditingIdx(idx)}
                               style={{ marginTop: 8, minHeight: 40, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', color: 'var(--accent-text, var(--accent))', fontSize: 13, fontWeight: 600, padding: 0 }}>
@@ -1761,7 +1816,7 @@ ${content}
       {loggedMeals.length === 0 && !menuOpen && (
         <div className="card" style={{ textAlign: 'center', marginBottom: 20 }}>
           <div style={{ marginBottom: 8, display: 'flex', justifyContent: 'center' }}>
-            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12a8 8 0 0 1 16 0z" /><path d="M4 12h16M8 12V8M12 12V6M16 12V8" /></svg>
+            <AppIcon name="salad" size={44} />
           </div>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 17, fontWeight: 600, marginBottom: 4 }}>
             {tr('nutritionTracker.noMealsLoggedYet')}
@@ -1811,10 +1866,10 @@ ${content}
           <h3>{t.dailySummary}</h3>
         </div>
         {[
-          { label: t.protein, current: proteinProgress, target: proteinTarget, unit: 'g', color: 'var(--c-protein)' },
-          { label: t.carbs,   current: carbsProgress,   target: carbsTarget,   unit: 'g', color: 'var(--c-carbs)' },
-          { label: t.fat,     current: fatProgress,     target: fatTarget,     unit: 'g', color: 'var(--c-fat)' },
-          { label: t.fiber,   current: fiberProgress,   target: fiberTarget,   unit: 'g', color: 'var(--c-fiber)' },
+          { label: t.protein, current: proteinProgress, target: proteinTarget, unit: tr('common.g'), color: 'var(--c-protein)' },
+          { label: t.carbs,   current: carbsProgress,   target: carbsTarget,   unit: tr('common.g'), color: 'var(--c-carbs)' },
+          { label: t.fat,     current: fatProgress,     target: fatTarget,     unit: tr('common.g'), color: 'var(--c-fat)' },
+          { label: t.fiber,   current: fiberProgress,   target: fiberTarget,   unit: tr('common.g'), color: 'var(--c-fiber)' },
         ].map((item) => {
           const pct = item.target > 0 ? Math.min((item.current / item.target) * 100, 100) : 0;
           return (
@@ -1840,7 +1895,7 @@ ${content}
       {!menuOpen && targets?.macros?.proteinPerMeal && (
         <div className="gradient-hint" style={{ marginTop: 16 }}>
           <span style={{ display: 'flex' }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l1.7 4.6 4.8 1.7-4.8 1.7L12 16.6l-1.7-4.6-4.8-1.7 4.8-1.7z" /></svg>
+            <AppIcon name="egg" size={22} />
           </span>
           <div style={{ flex: 1 }}>
             <strong>{tr('nutritionTracker.basedOnYourGoal')}</strong>

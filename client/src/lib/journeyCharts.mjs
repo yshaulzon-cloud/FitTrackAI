@@ -22,39 +22,6 @@ export const NON_MUSCLE_GROUPS = ['אירובי', 'NEAT', 'כללי'];
 export const WEEKS_OPTIONS = [12, 26, 52];
 
 // Same map as WorkoutPlan.jsx muscleGroupMap.
-const MUSCLE_EN = {
-  'חזה': 'Chest', 'גב': 'Back', 'כתפיים': 'Shoulders', 'זרועות': 'Arms',
-  'רגליים': 'Legs', 'תאומים': 'Calves', 'ליבה': 'Core', 'אירובי': 'Cardio', 'כללי': 'General',
-};
-
-// Same as WorkoutPlan.jsx getEnglishName: "Hebrew (English)" -> "English".
-export function englishName(name) {
-  const s = String(name ?? '');
-  const m = s.match(/\(([^)]+)\)/);
-  return m ? m[1] : s;
-}
-
-// "Hebrew (English)" -> "Hebrew" (compact chips); a name without a Hebrew part stays as is.
-export function hebrewName(name) {
-  const s = String(name ?? '');
-  const h = s.replace(/\s*\([^)]*\)\s*$/, '').trim();
-  return h || s;
-}
-
-// Short label for the exercise picker chips.
-export function chipLabel(name, isHe) {
-  return isHe ? hebrewName(name) : englishName(name);
-}
-
-// Hebrew UI shows the full plan string (like the rest of the app); English the part in parentheses.
-export function exerciseLabel(name, isHe) {
-  return isHe ? String(name ?? '') : englishName(name);
-}
-
-export function muscleLabel(group, isHe) {
-  return isHe ? group : (MUSCLE_EN[group] || group);
-}
-
 // Same rule as the server (anything else -> 12).
 export function normalizeWeeks(n) {
   const v = Number(n);
@@ -235,18 +202,17 @@ export function stageIndex(stage) {
 }
 
 const MILESTONES = {
-  fourWeeksOnTarget:   ['4 שבועות ברצף ביעד האימונים', '4 weeks in a row on your workout target'],
-  firstWeightIncrease: ['עלייה ראשונה במשקל', 'First weight increase'],
-  firstDeload:         ['שבוע קל ראשון', 'First light week'],
-  blockCompleted:      ['בלוק הושלם', 'Block completed'],
-  e1rmPlus10:          ['עלייה של 10% ב-1RM המשוער בתרגיל מרכזי', '+10% estimated 1RM in a main lift'],
-  sixMonths:           ['חצי שנה של אימונים', 'Six months of training'],
+  fourWeeksOnTarget: 'milestone.fourWeeksOnTarget',
+  firstWeightIncrease: 'milestone.firstWeightIncrease',
+  firstDeload: 'milestone.firstDeload',
+  blockCompleted: 'milestone.blockCompleted',
+  e1rmPlus10: 'milestone.e1rmPlus10',
+  sixMonths: 'milestone.sixMonths',
 };
 export const MILESTONE_CODES = Object.keys(MILESTONES);
 
-export function milestoneText(code, isHe) {
-  const m = MILESTONES[code];
-  return m ? m[isHe ? 0 : 1] : null;
+export function milestoneText(code, tr) {
+  return MILESTONES[code] ? tr(MILESTONES[code]) : null;
 }
 
 // Known codes with a valid date only, oldest first (real data only, nothing inferred).

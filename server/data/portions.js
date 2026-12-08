@@ -33,6 +33,7 @@ module.exports = [
   { keys: ['בננה'], unit: 115, serving: 115, basis: 'usda', note: 'banana, 1 banana peeled = 115 g (USDA Foundation 1105314; was 120)' },
   { keys: ['אגס'], unit: 178, serving: 178, basis: 'usda', note: 'pear, medium ≈ 178 g' },
   { keys: ['תפוז'], unit: 131, serving: 131, basis: 'usda', note: 'orange, medium ≈ 131 g' },
+  { keys: ['אפרסק'], unit: 147, serving: 147, basis: 'usda', note: 'peach, 1 serving (NLEA) = 147 g (USDA Foundation food portions)' },
   { keys: ['עגבנייה'], unit: 123, serving: 123, basis: 'usda', note: 'tomato, medium ≈ 123 g' },
   { keys: ['אבוקדו'], unit: 201, serving: 201, basis: 'usda', note: 'avocado, 1 avocado (NS as to Florida or California) = 201 g (USDA SR 171705; was a typical 150 g)' },
   { keys: ['שקדים'], unit: 1.2, basis: 'usda', note: 'almonds: 23 kernels = 28.35 g' },
@@ -75,6 +76,8 @@ module.exports = [
   { keys: ['חמאת בוטנים'], serving: 16, tbsp: 16, tsp: 5.3, basis: 'usda', note: 'peanut butter, 1 tbsp = 16 g' },
   { keys: ['חומוס'], tbsp: 15, tsp: 5, basis: 'usda', note: 'hummus, 1 tbsp ≈ 15 g' },
   { keys: ['מיונז'], serving: 13.8, tbsp: 13.8, tsp: 4.6, basis: 'usda', note: 'mayonnaise, 1 tbsp = 13.8 g' },
+  { keys: ['חמאת שקדים'], serving: 16, tbsp: 16, tsp: 5.3, basis: 'typical', note: 'almond butter: taken as the peanut butter spoon (1 tbsp = 16 g), an assumption' },
+  { keys: ['קרקרים'], unit: 3, basis: 'usda', note: 'one square cracker = 3 g (FNDDS portion of the same food)' },
 
   // ── sweets ────────────────────────────────────────────────────────────
   { keys: ['שוקולד', 'שוקולד חלב', 'שוקולד מריר'], cube: 5, basis: 'typical', note: 'a 100 g bar is ~20 squares' },
@@ -97,7 +100,7 @@ module.exports = [
   { keys: ['מיץ ענבים'], cup: 253, serving: 253, basis: 'usda', note: 'grape juice, 1 cup = 253 g (FDC 173042)' },
   { keys: ['מיץ גזר'], cup: 236, serving: 236, basis: 'usda', note: 'carrot juice, 1 cup = 236 g (FDC 170491)' },
   { keys: ['מיץ עגבניות'], cup: 243, serving: 243, basis: 'usda', note: 'tomato juice, 1 cup = 243 g (FDC 170545)' },
-  { keys: ['מיץ לימון'], cup: 244, basis: 'usda', note: 'lemon juice, 1 cup = 244 g (FDC 167747)' },
+  { keys: ['מיץ לימון'], cup: 244, tbsp: 15, tsp: 5, basis: 'usda', note: 'lemon juice, 1 cup = 244 g (FDC 167747); the spoons are derived from the cup (1/16, 1/48)' },
   { keys: ['מיץ אננס'], cup: 250, serving: 250, basis: 'usda', note: 'pineapple juice, 1 cup = 250 g (FDC 169947)' },
   { keys: ['רסק עגבניות'], serving: 16, tbsp: 16, cup: 262, basis: 'usda', note: 'tomato paste, 1 tbsp = 16 g, 1 cup = 262 g (FDC 170459)' },
   { keys: ['רוטב עגבניות'], serving: 132, basis: 'usda', note: 'pasta sauce, 1 serving (1/2 cup) = 132 g (FDC 171192)' },

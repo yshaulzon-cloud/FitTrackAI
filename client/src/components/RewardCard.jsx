@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
 import { rewardView } from '../lib/rewardSummary.mjs';
 import { streakChip } from '../lib/plural.mjs';
-import StatIcon from './StatIcon';
+import AppIcon from './AppIcon';
 import XpMeter from './XpMeter';
 
 const SHOWN_MS = 3500;
@@ -28,7 +28,7 @@ export default function RewardCard({ events, streak, onDone }) {
       {view && <XpMeter view={view} />}
       {streak > 0 && (
         <div className="reward__streak">
-          <StatIcon type="flame" color="var(--streak)" size={15} />
+          <AppIcon name="flame" size={18} />
           {/* day 1 starts a streak; from day 2 the number says it by itself */}
           <span>{streak === 1 ? tr('streakToast.streakStarted') : streakChip(streak, tr)}</span>
         </div>

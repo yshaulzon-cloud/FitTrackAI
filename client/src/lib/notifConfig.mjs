@@ -13,12 +13,11 @@
 
 export const CATEGORIES = ['workout', 'nutrition', 'streak', 'sleep', 'weekly'];
 
-export const CATEGORY_LABELS = {
-  workout:   { he: 'אימון',           en: 'Workout' },
-  nutrition: { he: 'תזונה',           en: 'Nutrition' },
-  streak:    { he: 'רצף והתקדמות',    en: 'Streak & progress' },
-  sleep:     { he: 'שינה',            en: 'Sleep' },
-  weekly:    { he: 'סיכום שבועי',     en: 'Weekly recap' },
+// catalog keys of the three reminder groups
+export const CATEGORY_KEYS = {
+  workout: 'notifCategory.workout',
+  nutrition: 'notifCategory.nutrition',
+  streak: 'notifCategory.streak',
 };
 
 // Android channel per category, so the user can tune sound / importance per

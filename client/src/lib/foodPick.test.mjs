@@ -33,15 +33,16 @@ test('share of the target — and no division by zero when no target is loaded',
 });
 
 test('the log payload carries the exact numbers shown, a readable description and the English name', () => {
-  const p = pickPayload(chicken, 200, true);
+  const p = pickPayload(chicken, 200, HE);
   assert.equal(p.description, '200 גרם חזה עוף');
   assert.deepEqual(p.nutrition, { calories: 330, protein: 62, carbs: 0, fat: 7, fiber: 0, englishName: 'chicken breast', source: 'database' });
-  assert.equal(pickPayload(chicken, 200, false).description, '200 g chicken breast');
+  assert.equal(pickPayload(chicken, 200, EN).description, '200 g chicken breast');
   // a food with only one name still gets a description
-  assert.equal(pickPayload({ ...chicken, nameHe: null, nameEn: null }, 100, true).description, '100 גרם חזה עוף');
+  assert.equal(pickPayload({ ...chicken, nameHe: null, nameEn: null }, 100, HE).description, '100 גרם חזה עוף');
 });
 
 import { SUGGESTION_LIMIT, capSuggestions, unitChoices, gramsForUnit, stepCount, countText } from './foodPick.mjs';
+import { HE, EN } from './testTr.mjs';
 
 test('suggestions are capped at five, whatever the server sent', () => {
   assert.equal(SUGGESTION_LIMIT, 5);
@@ -53,17 +54,17 @@ test('suggestions are capped at five, whatever the server sent', () => {
 
 test('measure chips come from the food: an egg has a unit, rice a cup (which is also its serving, shown once)', () => {
   const eggs = { serving: 50, units: { unit: 50 } };
-  assert.deepEqual(unitChoices(eggs, true).map((c) => [c.key, c.label, c.grams]), [['unit', 'יחידה', 50]]);
+  assert.deepEqual(unitChoices(eggs, HE.tr).map((c) => [c.key, c.label, c.grams]), [['unit', 'יחידה', 50]]);
   const rice = { serving: 158, units: { cup: 158 } };
-  assert.deepEqual(unitChoices(rice, false).map((c) => [c.key, c.label, c.grams]), [['cup', 'cup', 158]]);
+  assert.deepEqual(unitChoices(rice, EN.tr).map((c) => [c.key, c.label, c.grams]), [['cup', 'cup', 158]]);
 });
 
 test('measure chips: specific measures first, then a serving that is not the same weight, then nothing for a food with none', () => {
   const tahini = { serving: 30, units: { tbsp: 15, tsp: 5 } };
-  assert.deepEqual(unitChoices(tahini, true).map((c) => c.key), ['tbsp', 'tsp', 'serving']);
-  assert.deepEqual(unitChoices({ serving: null, units: null }, true), []);
-  assert.deepEqual(unitChoices(null, true), []);
-  assert.deepEqual(unitChoices({ serving: 0, units: { cup: 0, unit: -3 } }, true), []);
+  assert.deepEqual(unitChoices(tahini, HE.tr).map((c) => c.key), ['tbsp', 'tsp', 'serving']);
+  assert.deepEqual(unitChoices({ serving: null, units: null }, HE.tr), []);
+  assert.deepEqual(unitChoices(null, HE.tr), []);
+  assert.deepEqual(unitChoices({ serving: 0, units: { cup: 0, unit: -3 } }, HE.tr), []);
 });
 
 test('n measures → grams, rounded and kept inside 1–2000 g', () => {
@@ -75,15 +76,15 @@ test('n measures → grams, rounded and kept inside 1–2000 g', () => {
 });
 
 test('− / + on the count: whole steps for pieces, half steps for cups and spoons, never below one step', () => {
-  const egg = unitChoices({ units: { unit: 50 } }, true)[0];
-  const cup = unitChoices({ units: { cup: 158 } }, true)[0];
+  const egg = unitChoices({ units: { unit: 50 } }, HE.tr)[0];
+  const cup = unitChoices({ units: { cup: 158 } }, HE.tr)[0];
   assert.equal(stepCount(egg, 1, +1), 2);
   assert.equal(stepCount(egg, 1, -1), 1);
   assert.equal(stepCount(cup, 1, +1), 1.5);
   assert.equal(stepCount(cup, 0.5, -1), 0.5);
   assert.equal(stepCount(cup, 12, +1), 12.5);        // 12.5 cups = 1975 g, still allowed
   assert.equal(stepCount(cup, 12.5, +1), 12.5);      // 13 cups = 2054 g: capped
-  const big = unitChoices({ units: { unit: 900 } }, true)[0];
+  const big = unitChoices({ units: { unit: 900 } }, HE.tr)[0];
   assert.equal(stepCount(big, 2, +1), 2);            // 3 × 900 g > 2000 g
 });
 

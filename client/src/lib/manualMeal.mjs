@@ -49,20 +49,22 @@ export function validateManualMeal({ name, calories, protein, carbs, fat }) {
 
 // The sentence for one field's error, in the user's language.
 // `fmtEnergy` (optional, kcal → text with unit): the calorie limit is written in the chosen energy unit.
-export function manualErrorText(field, code, isHe, fmtEnergy) {
+export function manualErrorText(field, code, tr, fmtEnergy) {
   const names = {
-    name: isHe ? 'שם הארוחה' : 'The meal name',
-    calories: isHe ? 'קלוריות' : 'Calories',
-    protein: isHe ? 'חלבון' : 'Protein',
-    carbs: isHe ? 'פחמימות' : 'Carbs',
-    fat: isHe ? 'שומן' : 'Fat',
+    name: tr('manualMeal.name'),
+    calories: tr('t.calories'),
+    protein: tr('t.protein'),
+    carbs: tr('t.carbs'),
+    fat: tr('t.fat'),
   };
-  const unit = field === 'calories' ? (isHe ? 'קק״ל' : 'kcal') : (isHe ? 'ג׳' : 'g');
-  if (code === 'required') return isHe ? `${names[field]}: חובה למלא` : `${names[field]} is required`;
-  if (code === 'too-long') return isHe ? 'השם ארוך מדי (עד 500 תווים)' : 'The name is too long (500 characters at most)';
+  const unit = field === 'calories' ? tr('common.kcalShort') : tr('common.g');
+  if (code === 'required') return tr('manualMeal.required', { field: names[field] });
+  if (code === 'too-long') return tr('manualMeal.tooLong');
   if (code === 'too-big' && MANUAL_LIMITS[field] !== undefined) {
-    const max = field === 'calories' && typeof fmtEnergy === 'function' ? fmtEnergy(MANUAL_LIMITS[field]) : `${fmtNumber(MANUAL_LIMITS[field])} ${unit}`;
-    return isHe ? `${names[field]}: עד ${max}` : `${names[field]}: ${max} at most`;
+    const written = field === 'calories' && typeof fmtEnergy === 'function' ? fmtEnergy(MANUAL_LIMITS[field]) : `${fmtNumber(MANUAL_LIMITS[field])} ${unit}`;
+    // Hebrew names the field and the unit with the same word ("קלוריות"): say it once
+    const max = written.endsWith(` ${names[field]}`) ? written.slice(0, -(names[field].length + 1)) : written;
+    return tr('manualMeal.atMost', { field: names[field], max });
   }
-  return isHe ? `${names[field]}: הזן מספר` : `${names[field]}: enter a number`;
+  return tr('manualMeal.number', { field: names[field] });
 }

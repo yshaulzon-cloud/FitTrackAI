@@ -41,3 +41,11 @@ test('menuVsTarget: no usable target or total → null (never a made-up comparis
   assert.equal(menuVsTarget(1500, undefined), null);
   assert.equal(menuVsTarget(NaN, 2000), null);
 });
+
+import { nextSeen } from './menuFresh.mjs';
+test('nextSeen: shown menus add up, a new round starts over, junk is dropped', () => {
+  assert.deepEqual(nextSeen([1, 2], [3]), [1, 2, 3]);
+  assert.deepEqual(nextSeen([1, 2], [2]), [1, 2]);
+  assert.deepEqual(nextSeen([1, 2], [3], true), [3]);
+  assert.deepEqual(nextSeen(undefined, [undefined, 4]), [4]);
+});

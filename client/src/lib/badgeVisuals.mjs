@@ -1,4 +1,4 @@
-// Every badge and how its medal looks: one line icon per family, the family's colour, and the number
+// Every badge and how its medal looks: one icon (components/AppIcon.jsx) per family, the family's colour, and the number
 // that tells the badges of a family apart. Names and descriptions are t.badge_<id> / _desc.
 // The ids are the server's (BADGES in server/utils/progression.js); badgeVisuals.test.mjs keeps the
 // two lists in step.
@@ -16,8 +16,8 @@ export const ALL_BADGES = [
 const FAMILIES = [
   [/^(first_workout|workout_\d+)$/, 'dumbbell', 'var(--accent)'],
   [/^streak_\d+$/, 'flame', 'var(--streak)'],
-  [/^level_\d+$/, 'levels', 'var(--c-protein)'],
-  [/^xp_\d+$/, 'spark', 'var(--c-fat)'],
+  [/^level_\d+$/, 'shield', 'var(--c-protein)'],
+  [/^xp_\d+$/, 'bolt', 'var(--c-fat)'],
   [/^first_calorie_goal$/, 'bullseye', 'var(--c-carbs)'],
   [/^first_protein_goal$/, 'egg', 'var(--c-carbs)'],
   [/^nutrition_streak_\d+$/, 'salad', 'var(--c-carbs)'],

@@ -34,6 +34,7 @@
 //     the range; a return week (D2) −10 %. Never an increase in those weeks.
 // The result carries a machine-readable `reason`; `explain()` turns it into a sentence.
 import { findExercise, harderVariant } from './exerciseLibrary.mjs';
+import { exerciseName } from './exerciseNames.mjs';
 
 export const TOO_HARD_WINDOW_DAYS = 14;
 export const BIG_STEP_SHARE = 0.1;   // R4: a step bigger than this share of the weight → reps first
@@ -528,61 +529,57 @@ export function clearTooHard(names, opts) {
 
 // ── One sentence for the UI, in the user's language ─────────────────────
 // Facts about what the user did and what comes next only: no promises about results.
-const heName = (n) => String(n ?? '').replace(/\s*\([^)]*\)\s*$/, '').trim() || String(n ?? '');
-const enName = (n) => (String(n ?? '').match(/\(([^)]+)\)\s*$/) || [])[1] || String(n ?? '');
 
-// `fmtLift` (optional) writes a lift weight in the person's unit: u.lift from UnitsContext. Without it the weight is kg.
-export function explain(rec, isHe, fmtLift) {
+// `loc` = { tr, isHe } (isHe only picks the exercise name). `fmtLift` (optional) writes a lift weight in the
+// person's unit: u.lift from UnitsContext. Without it the weight is kg.
+export function explain(rec, { tr, isHe }, fmtLift) {
   const r = rec?.reason;
   if (!r) return '';
-  const kg = isHe ? 'ק״ג' : 'kg';
-  const hand = rec.perHand ? (isHe ? ' לכל יד' : ' per hand') : '';
-  const load = (w) => `${typeof fmtLift === 'function' ? fmtLift(w) : `${w} ${kg}`}${hand}`;
-  const ex = (n) => (isHe ? heName(n) : enName(n));
+  const hand = rec.perHand ? ` ${tr('workoutSession.perHand')}` : '';
+  const load = (w) => `${typeof fmtLift === 'function' ? fmtLift(w) : `${w} ${tr('t.kg')}`}${hand}`;
+  const ex = (n) => exerciseName(n, isHe);
   const timedRec = r.kind === 'time';
   switch (r.code) {
-    case 'readyTwice': return isHe ? `פעמיים ברצף הגעת ל-${r.reps} חזרות בכל הסטים עם ${load(r.from)}` : `Twice in a row you hit ${r.reps} reps on every set at ${load(r.from)}`;
-    case 'topPlusTwo': return isHe ? `הגעת ל-${r.reps} חזרות בכל הסטים עם ${load(r.from)}, מעל הטווח, אז אפשר לעלות כבר עכשיו` : `You hit ${r.reps} reps on every set at ${load(r.from)}, above the range, so you can go up now`;
+    case 'readyTwice': return tr('explain.readyTwice', { reps: r.reps, load: load(r.from) });
+    case 'topPlusTwo': return tr('explain.topPlusTwo', { reps: r.reps, load: load(r.from) });
     case 'oneMore':
-      if (r.kind === 'weight' || (!r.kind && rec.weight > 0)) return isHe ? 'עוד אימון אחד כזה ועולים במשקל' : 'One more session like this and the weight goes up';
-      return isHe ? 'עוד אימון אחד כזה ועולים שלב' : 'One more session like this and you move up a step';
-    case 'repsFirst': return isHe ? 'הקפיצה הבאה גדולה מדי, אז קודם עוד 2 חזרות' : 'The next weight jump is too big, so first 2 more reps';
-    case 'harder': return isHe ? `הגעת לראש הטווח (${r.reps} חזרות) בכל הסטים. נסה גרסה קשה יותר: ${ex(r.name)}` : `You reached the top of the range (${r.reps} reps) on every set. Try a harder version: ${ex(r.name)}`;
-    case 'bwAddRep': return isHe ? `עשית ${r.reps} חזרות בכל הסטים. הפעם נסה ${r.to}` : `You did ${r.reps} reps on every set. This time try ${r.to}`;
-    case 'bwAddSet': return isHe ? `הגעת ל-${r.reps} חזרות בכל הסטים, אז מוסיפים סט: ${r.sets} סטים` : `You reached ${r.reps} reps on every set, so add a set: ${r.sets} sets`;
+      if (r.kind === 'weight' || (!r.kind && rec.weight > 0)) return tr('explain.oneMoreWeight');
+      return tr('explain.oneMoreStep');
+    case 'repsFirst': return tr('explain.repsFirst');
+    case 'harder': return tr('explain.harder', { reps: r.reps, name: ex(r.name) });
+    case 'bwAddRep': return tr('explain.bwAddRep', { reps: r.reps, to: r.to });
+    case 'bwAddSet': return tr('explain.bwAddSet', { reps: r.reps, sets: r.sets });
     case 'atMax':
-      if (timedRec) return isHe ? `החזקת ${r.sec} שניות, הגבול שלנו לתרגיל הזה. אפשר להמשיך כך או להחליף לתרגיל מאתגר יותר` : `You held ${r.sec} s, our limit for this exercise. Keep it there or swap to a more challenging exercise`;
-      return isHe ? `${r.sets} סטים של ${r.reps} חזרות: הגבול שלנו לתרגיל הזה. אפשר להמשיך כך או להחליף לתרגיל מאתגר יותר` : `${r.sets} sets of ${r.reps} reps: our limit for this exercise. Keep it there or swap to a more challenging exercise`;
-    case 'timeAdd': return isHe ? `החזקת ${r.fromSec} שניות בכל הסטים. הפעם ${r.toSec} שניות` : `You held ${r.fromSec} s on every set. This time ${r.toSec} s`;
-    case 'timeHarder': return isHe ? `פעמיים ברצף החזקת ${r.sec} שניות. נסה גרסה קשה יותר: ${ex(r.name)}` : `Twice in a row you held ${r.sec} s. Try a harder version: ${ex(r.name)}`;
-    case 'plateau': return isHe ? 'תקוע 3 אימונים: נוריד 10% ונבנה חזרה' : 'Stuck for 3 sessions: down 10%, then build back up';
+      if (timedRec) return tr('explain.atMaxTime', { sec: r.sec });
+      return tr('explain.atMaxReps', { sets: r.sets, reps: r.reps });
+    case 'timeAdd': return tr('explain.timeAdd', { fromSec: r.fromSec, toSec: r.toSec });
+    case 'timeHarder': return tr('explain.timeHarder', { sec: r.sec, name: ex(r.name) });
+    case 'plateau': return tr('explain.plateau');
     case 'deload':
-      if (timedRec) return isHe ? 'שבוע קל: קצת פחות זמן, כדי להתאושש' : 'Light week: a little less time, to recover';
-      if (rec.weight > 0) return isHe ? `שבוע קל: 90% מהמשקל הרגיל (${load(r.from)}) ופחות חזרות, כדי להתאושש` : `Light week: 90% of your usual weight (${load(r.from)}) and fewer reps, to recover`;
-      return isHe ? 'שבוע קל: פחות חזרות, כדי להתאושש' : 'Light week: fewer reps, to recover';
+      if (timedRec) return tr('explain.deloadTime');
+      if (rec.weight > 0) return tr('explain.deloadWeight', { load: load(r.from) });
+      return tr('explain.deload');
     case 'return':
-      if (timedRec) return isHe ? 'חוזרים אחרי הפסקה: 10% פחות זמן מהפעם האחרונה, ובונים חזרה' : 'Back after a break: 10% less time than last time, then build back up';
-      if (rec.weight > 0) return isHe ? `חוזרים אחרי הפסקה: 10% פחות מ-${load(r.from)}, ובונים חזרה` : `Back after a break: 10% less than ${load(r.from)}, then build back up`;
-      return isHe ? 'חוזרים אחרי הפסקה: מתחילים מתחתית הטווח ובונים חזרה' : 'Back after a break: start at the bottom of the range and build back up';
+      if (timedRec) return tr('explain.returnTime');
+      if (rec.weight > 0) return tr('explain.returnWeight', { load: load(r.from) });
+      return tr('explain.return');
     case 'firstInRange':
-      if (timedRec || r.max == null) return isHe ? 'פעם ראשונה בטווח הזה: התחלנו ממה שעשית בפעם הקודמת. מהאימון הבא נציע לבד.' : "First time in this range: we started from what you did last time. From the next workout we'll suggest it for you.";
-      return isHe
-        ? `פעם ראשונה בטווח ${r.min}-${r.max}: התחלנו מהמשקל של הפעם הקודמת. בחר משקל שאיתו תגיע ל-${r.max} חזרות ועוד יישארו לך 2–3 בבטן. מהאימון הבא נציע לבד.`
-        : `First time in the ${r.min}-${r.max} range: we started from your last weight. Pick a weight you can do ${r.max} reps with and still have 2–3 left in the tank. From the next workout we'll suggest it for you.`;
+      if (timedRec || r.max == null) return tr('explain.firstInRangeSimple');
+      return tr('explain.firstInRange', { min: r.min, max: r.max });
     case 'firstEver':
-      if (timedRec) return isHe ? 'בחר זמן שתוכל להחזיק בכל הסטים בלי לאבד צורה. מהאימון הבא נציע לבד.' : "Pick a time you can hold on every set with good form. From the next workout we'll suggest it for you.";
-      if (r.max == null) return isHe ? 'בחר משקל שאיתו יישארו לך 2–3 חזרות בבטן. מהאימון הבא נציע לבד.' : "Pick a weight that leaves 2–3 reps in the tank. From the next workout we'll suggest it for you.";
-      return isHe ? `בחר משקל שאיתו תגיע ל-${r.max} חזרות ועוד יישארו לך 2–3 בבטן. מהאימון הבא נציע לבד.` : `Pick a weight you can do ${r.max} reps with and still have 2–3 left in the tank. From the next workout we'll suggest it for you.`;
+      if (timedRec) return tr('explain.firstTime');
+      if (r.max == null) return tr('explain.firstNoRange');
+      return tr('explain.firstEver', { max: r.max });
     // codes kept from the 1.3.x engine (old suggestions still explain themselves)
-    case 'topRange': return isHe ? `הגעת ל-${r.reps} חזרות בכל הסטים עם ${load(r.from)}` : `You hit ${r.reps} reps on every set at ${load(r.from)}`;
-    case 'topRangeBodyweight': return isHe ? `עשית ${r.reps} חזרות בכל הסטים. אפשר להוסיף חזרה` : `You did ${r.reps} reps on every set. Add one`;
-    case 'tooHard': return isHe ? 'סימנת שהתרגיל היה קשה מדי, אז מורידים קצת' : 'You flagged it as too hard, so a little lighter';
-    case 'missedTwice': return isHe ? 'פעמיים ברציפות לא הגעת למינימום החזרות, אז מורידים קצת' : 'You missed the minimum reps twice in a row, so a little lighter';
-    case 'sleepEase': return isHe ? `בגלל השינה הקצרה, צעד אחד קל יותר מ-${load(r.from)}` : `Because of the short sleep, one step lighter than ${load(r.from)}`;
-    case 'missedOnce': return isHe ? 'בפעם שעברה לא הגעת למינימום החזרות. נשארים באותו משקל' : 'You missed the minimum reps last time. Same weight';
+    case 'topRange': return tr('explain.topRange', { reps: r.reps, load: load(r.from) });
+    case 'topRangeBodyweight': return tr('explain.topRangeBodyweight', { reps: r.reps });
+    case 'tooHard': return tr('explain.tooHard');
+    case 'missedTwice': return tr('explain.missedTwice');
+    case 'sleepEase': return tr('explain.sleepEase', { load: load(r.from) });
+    case 'missedOnce': return tr('explain.missedOnce');
     case 'building':
-      if (!(rec.weight > 0)) return isHe ? 'חזרה אחת יותר מפעם שעברה' : 'One more rep than last time';
-      return isHe ? 'אותו משקל, חזרה אחת יותר מפעם שעברה' : 'Same weight, one more rep than last time';
-    default: return isHe ? 'אותו משקל, חזרה אחת יותר מפעם שעברה' : 'Same weight, one more rep than last time';
+      if (!(rec.weight > 0)) return tr('explain.oneMoreRepBodyweight');
+      return tr('explain.oneMoreRepWeight');
+    default: return tr('explain.oneMoreRepWeight');
   }
 }

@@ -13,7 +13,7 @@ const meals = Object.values(mealPlans).flat().flatMap((p) => p.meals);
 
 test('every part of every meal is a food of the database with an amount (the meal is data, not text)', () => {
   const ids = new Set(FOODS.map((f) => f.id));
-  assert.strictEqual(meals.length, 150);
+  assert.strictEqual(meals.length, 580);
   for (const m of meals) {
     assert.ok(Array.isArray(m.parts) && m.parts.length >= 1);
     // the Hebrew line is made of the same parts, in the same order
@@ -25,11 +25,33 @@ test('every part of every meal is a food of the database with an amount (the mea
   }
 });
 
-test('the Hebrew and English lines and the computed numbers are unchanged by the parts', () => {
+test('the app lines say household amounts, with the weight only for a food with no clear unit', () => {
   const m = mealPlans['1000-1500'][0].meals[0];
-  assert.strictEqual(m.he, '100 גרם ביצה קשה + 150 גרם ירקות + 30 גרם לחם מלא');
-  assert.strictEqual(m.en, '100 g hard-boiled egg + 150 g vegetables + 30 g whole wheat bread');
+  assert.strictEqual(m.he, '2 ביצים קשות + מנת ירקות (150 גרם) + פרוסת לחם מלא');
+  assert.strictEqual(m.en, '2 hard-boiled eggs + serving of vegetables (150 g) + 1 slice whole wheat bread');
   assert.ok(m.calories > 0 && m.protein > 0);
+  for (const x of meals) { assert.strictEqual(x.he, mealText(x, 'he')); assert.strictEqual(x.en, mealText(x, 'en')); }
+});
+
+test('no part of any meal starts with a weight, in any language', () => {
+  const weightFirst = /^\s*[\d.,/]+\s*(גרם|מ״ל|g |ml |克|毫升|ग्राम|मिली|গ্রাম|মিলি|غرام|مل |г |мл |گرام|ملی)/;
+  for (const tag of TAGS) for (const m of meals) for (const p of mealParts(m, tag)) assert.ok(!weightFirst.test(p.text), `${tag}: ${p.text}`);
+});
+
+test('one is written as one and two as two ("ביצה אחת" / "2 ביצים")', () => {
+  const eggs = (amount, tag) => mealParts({ parts: [{ id: 'areto:eggs', amount, unit: 'g', he: 'ביצים', en: 'egg' }] }, tag)[0].text;
+  assert.deepStrictEqual([eggs(50, 'he'), eggs(100, 'he')], ['ביצה אחת', '2 ביצים']);
+  assert.deepStrictEqual([eggs(50, 'en'), eggs(100, 'en')], ['1 egg', '2 eggs']);
+  assert.deepStrictEqual([eggs(50, 'es'), eggs(100, 'es')], ['1 huevo', '2 huevos']);
+  assert.deepStrictEqual([eggs(50, 'fr'), eggs(100, 'fr')], ['1 œuf', '2 œufs']);
+});
+
+test('a whole meal line reads back with every part, so it can be logged as one entry', () => {
+  for (const tag of TAGS) for (const m of meals) {
+    const line = mealText(m, tag);
+    assert.ok(line.length <= 500, `${tag}: longer than a log entry may be: ${line}`);
+    assert.strictEqual(estimator.parse(line).foods.length, m.parts.length, `${tag}: ${line}`);
+  }
 });
 
 for (const tag of TAGS) {
@@ -47,18 +69,17 @@ for (const tag of TAGS) {
   });
 }
 
-test('the line is written in the language: names from the database, the unit of the language, no hand-typed text', () => {
-  const m = mealPlans['1000-1500'][0].meals[2]; // 150 g chicken breast + 200 g salad + 10 g olive oil
-  assert.strictEqual(mealText(m, 'es'), '150 g pechuga de pollo + 200 g ensalada + 10 g aceite de oliva');
-  assert.strictEqual(mealText(m, 'zh'), '150克鸡胸肉 + 200克沙拉 + 10克橄榄油');
-  // Hebrew too can be derived (the database name of the food: "סלט"), the hand-written line ("סלט ירקות") stays in `he`
-  assert.strictEqual(mealText(m, 'he'), '150 גרם חזה עוף + 200 גרם סלט + 10 גרם שמן זית');
-  assert.strictEqual(m.he, '150 גרם חזה עוף + 200 גרם סלט ירקות + 10 גרם שמן זית');
-  assert.ok(/^150 غرام /.test(mealText(m, 'ar')));
-  assert.ok(/^150 г /.test(mealText(m, 'ru')));
-  // a drink is in millilitres
-  const drink = meals.find((x) => x.parts.some((p) => p.unit === 'ml'));
-  assert.ok(/(ml|мл|مل|毫升|मिली|মিলি|ملی)/.test(mealText(drink, 'es') + mealText(drink, 'ru') + mealText(drink, 'ar') + mealText(drink, 'zh')));
+test('the line is written in the language: names from the database, the measures of the language', () => {
+  const m = mealPlans['1000-1500'][0].meals[2]; // chicken breast 150 g + salad 200 g + olive oil 9 g
+  assert.strictEqual(m.he, 'נתח חזה עוף (150 גרם) + קערת סלט ירקות (200 גרם) + 2 כפיות שמן זית');
+  assert.strictEqual(mealText(m, 'es'), '1 trozo de pechuga de pollo (150 g) + 1 tazón de ensalada (200 g) + 2 cucharaditas de aceite de oliva');
+  assert.strictEqual(mealText(m, 'zh'), '1块鸡胸肉(150克) + 1碗沙拉(200克) + 2茶匙橄榄油');
+  assert.strictEqual(mealText(m, 'ru'), 'куриная грудка — кусок (150 г) + салат — миска (200 г) + оливковое масло (2 чайные ложки)');
+  assert.ok(mealText(m, 'ar').includes('(150 غرام)'));
+  // a drink is a cup, without millilitres
+  const drink = meals.find((x) => x.parts.some((p) => p.id === 'areto:milk'));
+  assert.ok(/כוס[^+]*חלב/.test(drink.he), drink.he);
+  assert.ok(/cups? milk/.test(drink.en), drink.en);
 });
 
 test('withItems with a language adds text and the item names in that language; without it nothing is added', () => {
@@ -73,5 +94,5 @@ test('withItems with a language adds text and the item names in that language; w
   // the plan itself is never changed (menu plans are shared)
   assert.ok(!('text' in m) && !('items' in m));
   const menu = withItemsForMenu({ id: 1, meals: [m] }, 'id');
-  assert.ok(menu.meals[0].text.includes('gram') || menu.meals[0].text.includes(' g '));
+  assert.ok(menu.meals[0].text.includes('telur'), menu.meals[0].text);
 });

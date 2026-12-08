@@ -60,7 +60,7 @@ function failureResponse(reason) {
       body: {
         code: 'INVALID_VALUES',
         message: 'Please enter valid numbers (calories up to 3000, protein up to 400 g, carbs up to 600 g, fat up to 300 g).',
-        messageHe: 'יש להזין מספרים תקינים (עד 3000 קק״ל, 400 ג׳ חלבון, 600 ג׳ פחמימות ו-300 ג׳ שומן).',
+        messageHe: 'יש להזין מספרים תקינים (עד 3000 קלוריות, 400 ג׳ חלבון, 600 ג׳ פחמימות ו-300 ג׳ שומן).',
       },
     };
   }

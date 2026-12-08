@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert';
 import { isNetworkError, friendlyError, fetchOrNetworkError, readJsonSafe, networkMessage } from './netError.mjs';
+import { HE, EN } from './testTr.mjs';
 
 test('browser network failures are recognised, other errors are not', () => {
   assert.ok(isNetworkError(new TypeError('Failed to fetch')));
@@ -17,23 +18,23 @@ test('browser network failures are recognised, other errors are not', () => {
 
 test('friendlyError: Hebrew and English sentence for a dropped connection, the server text otherwise', () => {
   const net = new TypeError('Failed to fetch');
-  assert.strictEqual(friendlyError(net, true), 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.');
-  assert.match(friendlyError(net, false), /Can’t reach the server/);
-  assert.ok(!/Failed to fetch/.test(friendlyError(net, true)));
-  assert.strictEqual(friendlyError(new Error('קוד שגוי'), true), 'קוד שגוי');
-  assert.strictEqual(friendlyError(new Error('Unexpected token < in JSON at position 0'), true), 'שגיאת שרת, נסה שוב עוד רגע.');
-  assert.strictEqual(friendlyError(undefined, false, 'fallback'), 'fallback');
+  assert.strictEqual(friendlyError(net, HE.tr), 'אין חיבור לשרת. בדוק את האינטרנט ונסה שוב.');
+  assert.match(friendlyError(net, EN.tr), /Can’t reach the server/);
+  assert.ok(!/Failed to fetch/.test(friendlyError(net, HE.tr)));
+  assert.strictEqual(friendlyError(new Error('קוד שגוי'), HE.tr), 'קוד שגוי');
+  assert.strictEqual(friendlyError(new Error('Unexpected token < in JSON at position 0'), HE.tr), 'שגיאת שרת, נסה שוב עוד רגע.');
+  assert.strictEqual(friendlyError(undefined, EN.tr, 'fallback'), 'fallback');
 });
 
 test('fetchOrNetworkError turns a rejected fetch into a coded, localised error and lets a response through', async () => {
   await assert.rejects(
-    () => fetchOrNetworkError(async () => { throw new TypeError('Failed to fetch'); }, '/x', {}, true),
-    (e) => e.code === 'NETWORK' && e.status === 0 && e.message === networkMessage(true),
+    () => fetchOrNetworkError(async () => { throw new TypeError('Failed to fetch'); }, '/x', {}, HE.tr),
+    (e) => e.code === 'NETWORK' && e.status === 0 && e.message === networkMessage(HE.tr),
   );
-  const res = await fetchOrNetworkError(async () => ({ ok: true, status: 200 }), '/x', {}, false);
+  const res = await fetchOrNetworkError(async () => ({ ok: true, status: 200 }), '/x', {}, EN.tr);
   assert.strictEqual(res.status, 200);
   await assert.rejects(
-    () => fetchOrNetworkError(async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); }, '/x', {}, true),
+    () => fetchOrNetworkError(async () => { throw Object.assign(new Error('aborted'), { name: 'AbortError' }); }, '/x', {}, HE.tr),
     (e) => e.name === 'AbortError',
   );
 });

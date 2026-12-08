@@ -39,3 +39,11 @@ test('big XP numbers are shortened on the medal', () => {
   assert.equal(badgeVisual('xp_500').tier, '500');
   assert.equal(badgeVisual('first_sleep').tier, '');
 });
+
+test('every badge icon is drawn in the shared icon set', () => {
+  const source = fs.readFileSync(new URL('../components/AppIcon.jsx', import.meta.url), 'utf8');
+  for (const id of ALL_BADGES) {
+    const { icon } = badgeVisual(id);
+    assert.ok(source.includes(`\n  ${icon}: (`) || source.includes(`\r\n  ${icon}: (`), `${id}: no drawing named ${icon}`);
+  }
+});

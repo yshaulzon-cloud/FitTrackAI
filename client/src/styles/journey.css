@@ -113,8 +113,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent);
-  background: var(--accent-glow);
 }
 .jr-milestone__name { color: var(--text-1); min-width: 0; }
 .jr-milestone__date { color: var(--text-3); font-size: 12px; white-space: nowrap; }

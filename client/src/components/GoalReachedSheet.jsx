@@ -8,14 +8,14 @@ import { useLang } from '../context/LanguageContext';
 // "Extra workout", and when the server refuses a save with weeklyLimitReached.
 // Wording and rules live in lib/goalSuggestion.mjs.
 export default function GoalReachedSheet({ done, goal, known = true, loggedToday, saveFailed, userId, isHe, onClose, onOpenSettings }) {
-  const { isRtl } = useLang();
+  const { isRtl, tr } = useLang();
   // Read once, when the sheet opens: ticking the box does not change the open
   // sheet, so it can still be unticked before closing.
   const [suggestionOff] = useState(() => isSuggestionOff(userId));
   const [dontSuggest, setDontSuggest] = useState(false);
   const checkboxId = useId();
   const dialogRef = useRef(null);
-  const c = goalSheetContent({ done, goal, known, loggedToday, saveFailed, suggestionOff, isHe });
+  const c = goalSheetContent({ done, goal, known, loggedToday, saveFailed, suggestionOff, tr });
 
   // Every way out saves the box as it stands at that moment.
   function leave(next) {

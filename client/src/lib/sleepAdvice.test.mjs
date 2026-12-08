@@ -2,11 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sleepAdvice, nutritionNote, dayKey, getChoice, setChoice, easeActive, previousNightHours, SHORT_NIGHT_MAX_HOURS,
+  sleepAdvice, adviceText, nutritionNote, dayKey, getChoice, setChoice, easeActive, previousNightHours, SHORT_NIGHT_MAX_HOURS,
 } from './sleepAdvice.mjs';
 import { easeForSleep, recommend, explain } from './workoutAdapt.mjs';
+import { HE, EN } from './testTr.mjs';
 
 const ADULT = { min: 7, max: 9 };
+// the sleep note of the nutrition tab in both languages (null stays null)
+const noteOf = (advice, fmtEnergy) => {
+  const he = nutritionNote(advice, HE.tr, fmtEnergy);
+  return he === null ? null : { he, en: nutritionNote(advice, EN.tr, fmtEnergy) };
+};
 const TEEN = { min: 8, max: 10 };
 const mem = () => { const m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } }; };
 
@@ -16,8 +22,8 @@ test('no log today → nothing, with no guesses from older nights', () => {
     assert.equal(a.level, 'none');
     assert.equal(a.ease, false);
     assert.equal(a.reason.code, 'no_log');
-    assert.equal(a.he, null);
-    assert.equal(a.en, null);
+    assert.equal(adviceText(a, HE.tr), null);
+    assert.equal(adviceText(a, EN.tr), null);
   }
   assert.equal(sleepAdvice({}).level, 'none');
 });
@@ -25,7 +31,7 @@ test('no log today → nothing, with no guesses from older nights', () => {
 test('8 hours (inside the recommended range) → no advice', () => {
   for (const day of [true, false]) {
     const a = sleepAdvice({ hours: 8, range: ADULT, isTrainingDay: day });
-    assert.deepEqual([a.level, a.short, a.ease, a.reason.code, a.he], ['none', false, false, 'in_range', null]);
+    assert.deepEqual([a.level, a.short, a.ease, a.reason.code, adviceText(a, HE.tr)], ['none', false, false, 'in_range', null]);
   }
   assert.equal(sleepAdvice({ hours: 7, range: ADULT, isTrainingDay: true }).level, 'none'); // lower edge
   assert.equal(sleepAdvice({ hours: 9, range: ADULT, isTrainingDay: true }).level, 'none'); // upper edge
@@ -34,8 +40,8 @@ test('8 hours (inside the recommended range) → no advice', () => {
 test('5 hours on a training day → an "adjust" card that offers one lighter step', () => {
   const a = sleepAdvice({ hours: 5, range: ADULT, isTrainingDay: true });
   assert.deepEqual([a.level, a.short, a.ease, a.reason.code], ['adjust', true, true, 'short_training']);
-  assert.match(a.he, /ישנת 5 שעות/);
-  assert.match(a.en, /You slept 5 h/);
+  assert.match(adviceText(a, HE.tr), /ישנת 5 שעות/);
+  assert.match(adviceText(a, EN.tr), /You slept 5 h/);
   assert.equal(a.reason.hours, 5);
   assert.equal(a.reason.consecutive, false);
 });
@@ -43,14 +49,14 @@ test('5 hours on a training day → an "adjust" card that offers one lighter ste
 test('5 hours on a rest day → a note only, no change to the workout', () => {
   const a = sleepAdvice({ hours: 5, range: ADULT, isTrainingDay: false });
   assert.deepEqual([a.level, a.short, a.ease, a.reason.code], ['note', true, false, 'short_rest']);
-  assert.ok(a.he.length > 10 && a.en.length > 10);
+  assert.ok(adviceText(a, HE.tr).length > 10 && adviceText(a, EN.tr).length > 10);
 });
 
 test('two short nights in a row → the "second night" wording, same single step', () => {
   const a = sleepAdvice({ hours: 5.5, range: ADULT, isTrainingDay: true, previousHours: 5 });
   assert.deepEqual([a.level, a.ease, a.reason.code, a.reason.consecutive, a.reason.previousHours], ['adjust', true, 'short_consecutive_training', true, 5]);
-  assert.match(a.he, /הלילה השני ברצף/);
-  assert.match(a.en, /second short night/);
+  assert.match(adviceText(a, HE.tr), /הלילה השני ברצף/);
+  assert.match(adviceText(a, EN.tr), /second short night/);
   // the night before was fine → it is not "in a row"
   const single = sleepAdvice({ hours: 5.5, range: ADULT, isTrainingDay: true, previousHours: 7.5 });
   assert.equal(single.reason.code, 'short_training');
@@ -64,7 +70,7 @@ test('two short nights in a row → the "second night" wording, same single step
 test('under 18 (range 8–10): 7 h is below range → a note, never a load change', () => {
   const teen = sleepAdvice({ hours: 7, range: TEEN, isTrainingDay: true });
   assert.deepEqual([teen.level, teen.ease, teen.short, teen.reason.code], ['note', false, false, 'below_range']);
-  assert.match(teen.he, /8–10/);
+  assert.match(adviceText(teen, HE.tr), /8–10/);
   // the same 7 h is fine for an adult
   assert.equal(sleepAdvice({ hours: 7, range: ADULT, isTrainingDay: true }).level, 'none');
   // 8 h is inside the teen range
@@ -96,21 +102,21 @@ test('every code that can be returned has a Hebrew and an English sentence', () 
   ];
   for (const c of cases) {
     const a = sleepAdvice(c);
-    assert.ok(a.he && a.en, a.reason.code);
-    assert.ok(!/undefined|NaN/.test(a.he + a.en), a.reason.code);
+    assert.ok(adviceText(a, HE.tr) && adviceText(a, EN.tr), a.reason.code);
+    assert.ok(!/undefined|NaN/.test(adviceText(a, HE.tr) + adviceText(a, EN.tr)), a.reason.code);
   }
 });
 
 test('nutrition: only a short night gets a note, and it never changes the target', () => {
-  const short = nutritionNote(sleepAdvice({ hours: 5, range: ADULT, isTrainingDay: false }));
+  const short = noteOf(sleepAdvice({ hours: 5, range: ADULT, isTrainingDay: false }));
   assert.ok(short.he.includes('הרגל') === false);
   assert.match(short.he, /היעד שלך לא משתנה/);
   assert.match(short.en, /target doesn't change/);
-  assert.equal(nutritionNote(sleepAdvice({ hours: 6.5, range: ADULT, isTrainingDay: false })), null); // below range but not short
-  assert.equal(nutritionNote(sleepAdvice({ hours: 8, range: ADULT, isTrainingDay: false })), null);
-  assert.equal(nutritionNote(sleepAdvice({ range: ADULT })), null);
-  assert.equal(nutritionNote(null), null);
-  assert.match(nutritionNote(sleepAdvice({ hours: 5, range: ADULT, isTrainingDay: false }), (n) => `${n * 4} kJ`).en, /about 1540 kJ a day/);
+  assert.equal(noteOf(sleepAdvice({ hours: 6.5, range: ADULT, isTrainingDay: false })), null); // below range but not short
+  assert.equal(noteOf(sleepAdvice({ hours: 8, range: ADULT, isTrainingDay: false })), null);
+  assert.equal(noteOf(sleepAdvice({ range: ADULT })), null);
+  assert.equal(noteOf(null), null);
+  assert.match(noteOf(sleepAdvice({ hours: 5, range: ADULT, isTrainingDay: false }), (n) => `${n * 4} kJ`).en, /about 1540 kJ a day/);
 });
 
 test('the approve/skip answer is kept for the day and for those exact hours only', () => {
@@ -188,9 +194,9 @@ test('easeForSleep: one weight step off, never below zero, never twice, never on
   assert.equal(easeForSleep(null), null);
   // the explanation names the sleep and the original weight in both languages
   const eased = easeForSleep(hold(40));
-  assert.match(explain(eased, true), /השינה/);
-  assert.match(explain(eased, true), /40/);
-  assert.match(explain(eased, false), /short sleep/);
+  assert.match(explain(eased, HE), /השינה/);
+  assert.match(explain(eased, HE), /40/);
+  assert.match(explain(eased, EN), /short sleep/);
   // pure: the input is not mutated
   const src = hold(40);
   easeForSleep(src);

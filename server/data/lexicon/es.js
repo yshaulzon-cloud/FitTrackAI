@@ -56,7 +56,7 @@ module.exports = {
     can: 'lata latas',
     bottle: 'botella botellas',
     bag: 'bolsa bolsas bolsita',
-    pack: 'paquete paquetes caja cajas envase',
+    pack: 'paquete paquetes caja cajas envase envases',
     bite: 'bocado bocados mordisco mordiscos',
     sip: 'sorbo sorbos trago tragos',
     piece: 'pieza piezas unidad unidades trozo trozos pedazo pedazos',

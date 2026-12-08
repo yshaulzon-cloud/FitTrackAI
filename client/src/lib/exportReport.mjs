@@ -3,86 +3,66 @@
 // the interface language, that goes to printHtml() → "Save as PDF". The JSON file stays available next to it, for
 // moving the data to another service.
 //
-// Pure: buildExportReport(data, isHe, { now, timeZone }) → a complete HTML document string. No ids, no raw keys, no ISO
+// Pure: buildExportReport(data, isHe, { tr, now, timeZone }) → a complete HTML document string. No ids, no raw keys, no ISO
 // stamps: every value is turned into words, a local date or a number first, and every piece of text that came from the
 // user's own data (meal descriptions, names, notes, exercise names) is HTML-escaped (the same rule as the menu PDF,
 // security audit S14).
 import { escapeHtml as esc } from './printHtml.js';
 import { EQUIPMENT_LABELS } from './exerciseLibrary.mjs';
-import { formatBodyWeight, formatHeight, formatLift, formatVolume, formatEnergy, energyValue, energyUnitLabel, liftUnitLabel, cmToInches } from './units.mjs';
+import { exerciseName, repsText } from './exerciseNames.mjs';
+import { equipmentName } from './equipmentNames.mjs';
+import { formatBodyWeight, formatHeight, formatLift, formatVolume, formatEnergy, energyValue, energyUnitLabel, liftUnitLabel, cmToInches, unitLabels } from './units.mjs';
 
 const DEFAULT_TZ = 'Asia/Jerusalem';
 const DASH = '–';
 
 // ── words ────────────────────────────────────────────────────────────────────
-const WORDS = {
-  goal: {
-    bulk: { he: 'עלייה במסה', en: 'Build muscle' },
-    cut: { he: 'חיטוב', en: 'Lose fat' },
-    recomp: { he: 'שינוי הרכב גוף', en: 'Body recomposition' },
-    maintain: { he: 'שמירה על המצב', en: 'Maintain' },
-  },
-  experience: {
-    beginner: { he: 'מתחיל', en: 'Beginner' },
-    intermediate: { he: 'בינוני', en: 'Intermediate' },
-    advanced: { he: 'מתקדם', en: 'Advanced' },
-  },
-  gender: { male: { he: 'גבר', en: 'Male' }, female: { he: 'אישה', en: 'Female' } },
-  location: { gym: { he: 'חדר כושר', en: 'Gym' }, home: { he: 'בית', en: 'Home' } },
-  quality: {
-    bad: { he: 'גרועה', en: 'Poor' }, ok: { he: 'סבירה', en: 'Fair' },
-    good: { he: 'טובה', en: 'Good' }, great: { he: 'מצוינת', en: 'Excellent' },
-  },
-  phase: { deload: { he: 'שבוע פריקה', en: 'Deload week' }, return: { he: 'שבוע חזרה', en: 'Return week' } },
+// Stored values → words of the interface language (`tr` = the translator of useLang()).
+const wordsOf = (tr) => ({
+  goal: { bulk: tr('t.goalBulk'), cut: tr('t.goalCut'), recomp: tr('report.goalRecomp'), maintain: tr('t.goalMaintain') },
+  experience: { beginner: tr('t.expBeginner'), intermediate: tr('t.expIntermediate'), advanced: tr('t.expAdvanced') },
+  gender: { male: tr('t.male'), female: tr('t.female') },
+  location: { gym: tr('equipmentChip.gym'), home: tr('report.home') },
+  quality: { bad: tr('report.qualityBad'), ok: tr('report.qualityOk'), good: tr('report.qualityGood'), great: tr('report.qualityGreat') },
+  phase: { deload: tr('report.deloadWeek'), return: tr('report.returnWeek') },
   measure: {
-    waist: { he: 'מותניים', en: 'Waist' }, chest: { he: 'חזה', en: 'Chest' }, arm: { he: 'זרוע', en: 'Arm' },
-    thigh: { he: 'ירך', en: 'Thigh' }, hip: { he: 'אגן', en: 'Hips' }, neck: { he: 'צוואר', en: 'Neck' },
-    forearm: { he: 'אמה', en: 'Forearm' }, calf: { he: 'תאום', en: 'Calf' },
+    waist: tr('report.measureWaist'), chest: tr('muscle.chest'), arm: tr('report.measureArm'), thigh: tr('report.measureThigh'),
+    hip: tr('report.measureHips'), neck: tr('report.measureNeck'), forearm: tr('report.measureForearm'), calf: tr('report.measureCalf'),
   },
-  // old profiles may still hold the coarse pre-2026 values
-  legacyEquipment: { gym: { he: 'חדר כושר', en: 'Gym' }, home: { he: 'בית', en: 'Home' } },
-};
-const pick = (map, key, isHe) => (map && map[key] ? map[key][isHe ? 'he' : 'en'] : null);
+});
+const pick = (map, key) => (map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : null);
 
-const STR = {
-  he: {
-    title: 'הדוח האישי שלי', subtitle: 'כל הנתונים השמורים בחשבון שלך', produced: 'הופק ב-',
-    noData: 'אין נתונים', summary: 'סיכום',
-    account: 'חשבון ופרופיל', progress: 'רמה, ניסיון ורצף', measurements: 'מדידות היקף', weighIns: 'שקילות',
-    meals: 'ארוחות לפי יום', workouts: 'אימונים', sleep: 'שינה',
-    name: 'שם', email: 'אימייל', joined: 'הצטרפות', age: 'גיל', gender: 'מין', height: 'גובה', weight: 'משקל', bodyFat: 'אחוז שומן',
-    goal: 'מטרה', experience: 'ניסיון', perWeek: 'אימונים בשבוע', equipment: 'ציוד', city: 'עיר', tz: 'אזור זמן', swaps: 'החלפות קבועות בתוכנית',
-    level: 'רמה', xp: 'נקודות ניסיון', streak: 'רצף נוכחי', bestStreak: 'הרצף הארוך ביותר', days: 'ימים', totalWorkouts: 'אימונים שהושלמו',
-    badges: 'הישגים שנפתחו', calorieStreak: 'רצף עמידה ביעד הקלוריות', sleepStreak: 'רצף שינה טובה',
-    date: 'תאריך', time: 'שעה', type: 'סוג', value: 'ערך', note: 'הערה', dish: 'תיאור', kcal: 'קק״ל', protein: 'חלבון', carbs: 'פחמימה', fat: 'שומן',
-    fiber: 'סיבים', dayTotal: 'סה״כ ליום', hours: 'שעות', quality: 'איכות', cm: 'ס״מ', kg: 'ק״ג', g: 'ג׳',
-    minutes: 'דקות', volume: 'נפח', burned: 'קלוריות שנשרפו', exercises: 'תרגילים', repsShort: 'חז׳', secShort: 'שנ׳',
-    setsLegend: 'סט מוצג כמשקל בק״ג × חזרות.', tooHard: 'סומן כקשה מדי', notDone: 'לא הושלם', noSets: 'ללא סטים שנרשמו',
-    meals_n: 'ארוחות', workouts_n: 'אימונים', sleep_n: 'לילות שינה', measurements_n: 'מדידות', weighIns_n: 'שקילות',
+// Every label of the page, plus the unit words of the language (`lang`: units.mjs UNIT_LABELS).
+function stringsOf(tr, lang) {
+  const unit = unitLabels(lang);
+  return {
+    w: wordsOf(tr),
+    title: tr('report.title'), subtitle: tr('report.subtitle'), noData: tr('report.noData'),
+    account: tr('report.account'), progress: tr('report.progress'), measurements: tr('report.measurements'), weighIns: tr('report.weighIns'),
+    meals: tr('report.meals'), workouts: tr('report.workouts'), sleep: tr('report.sleep'),
+    name: tr('report.name'), email: tr('t.email'), joined: tr('report.joined'), age: tr('t.age'), gender: tr('report.sex'),
+    height: tr('t.heightName'), weight: tr('t.weight'), bodyFat: tr('report.bodyFat'),
+    goal: tr('t.goalLabel'), experience: tr('report.experience'), perWeek: tr('report.perWeek'), equipment: tr('dashboard.equipment'),
+    city: tr('report.city'), swaps: tr('report.swaps'),
+    level: tr('t.level'), xp: tr('report.xp'), streak: tr('report.streak'), bestStreak: tr('report.bestStreak'), days: tr('t.days'),
+    totalWorkouts: tr('report.totalWorkouts'), badges: tr('report.badges'), calorieStreak: tr('report.calorieStreak'), sleepStreak: tr('report.sleepStreak'),
+    date: tr('report.date'), time: tr('dashboard.time'), type: tr('report.type'), value: tr('report.value'), note: tr('report.note'),
+    dish: tr('report.description'), protein: tr('t.protein'), carbs: tr('t.carbs'), fat: tr('t.fat'),
+    dayTotal: tr('report.dayTotal'), hours: tr('report.hours'), quality: tr('report.quality'),
+    kcal: unit.kcal, cm: unit.cm, kg: unit.kg, g: tr('common.g'),
+    minutes: tr('t.minutes'), volume: tr('report.volume'), burned: tr('report.burned'),
+    repsShort: tr('report.repsShort'), secShort: tr('report.secShort'),
+    setsLegend: (liftWord) => tr('report.setsLegend', { unit: liftWord }),
+    tooHard: tr('report.tooHard'), notDone: tr('report.notDone'), noSets: tr('report.noSets'),
     // (used as "label: number" in the page header)
-    footer: 'הדוח כולל את הנתונים המרכזיים שלך בלבד. הנתונים המלאים, לשימוש בשירות אחר, זמינים בקובץ ה-JSON.',
-    back: '→ חזרה לאפליקציה', save: 'שמור כ-PDF', hint: 'אפשר גם לסגור את הכרטיסייה הזו כדי לחזור',
-    fromTo: '→',
-  },
-  en: {
-    title: 'My personal report', subtitle: 'Everything stored in your account', produced: 'Created ',
-    noData: 'No data', summary: 'Summary',
-    account: 'Account & profile', progress: 'Level, XP & streak', measurements: 'Body measurements', weighIns: 'Weigh-ins',
-    meals: 'Meals by day', workouts: 'Workouts', sleep: 'Sleep',
-    name: 'Name', email: 'Email', joined: 'Joined', age: 'Age', gender: 'Sex', height: 'Height', weight: 'Weight', bodyFat: 'Body fat',
-    goal: 'Goal', experience: 'Experience', perWeek: 'Workouts per week', equipment: 'Equipment', city: 'City', tz: 'Time zone', swaps: 'Permanent plan swaps',
-    level: 'Level', xp: 'XP', streak: 'Current streak', bestStreak: 'Longest streak', days: 'days', totalWorkouts: 'Workouts completed',
-    badges: 'Badges unlocked', calorieStreak: 'Calorie-goal streak', sleepStreak: 'Good-sleep streak',
-    date: 'Date', time: 'Time', type: 'Type', value: 'Value', note: 'Note', dish: 'Description', kcal: 'kcal', protein: 'Protein', carbs: 'Carbs', fat: 'Fat',
-    fiber: 'Fiber', dayTotal: 'Day total', hours: 'Hours', quality: 'Quality', cm: 'cm', kg: 'kg', g: 'g',
-    minutes: 'min', volume: 'Volume', burned: 'Calories burned', exercises: 'Exercises', repsShort: 'reps', secShort: 's',
-    setsLegend: 'A set is shown as weight in kg × reps.', tooHard: 'Marked too hard', notDone: 'Not completed', noSets: 'No sets recorded',
-    meals_n: 'Meals', workouts_n: 'Workouts', sleep_n: 'Nights of sleep', measurements_n: 'Measurements', weighIns_n: 'Weigh-ins',
-    footer: 'This report holds your main data only. The full data, for use in another service, is in the JSON file.',
-    back: '← Back to app', save: 'Save as PDF', hint: 'You can also just close this tab to go back',
-    fromTo: '→',
-  },
-};
+    countMeals: tr('report.countMeals'), countSleep: tr('report.countSleep'), countMeasurements: tr('report.countMeasurements'),
+    footer: tr('report.footer'), back: tr('report.back'), save: tr('report.save'), hint: tr('report.closeHint'),
+    created: (date) => tr('report.created', { date }),
+    legacyEquipment: { gym: tr('equipmentChip.gym'), home: tr('report.home') },
+    equipmentName: (id, isHe) => equipmentName(id, isHe, tr),
+    repsText: (v) => repsText(v, lang === 'he', tr),
+  };
+}
 
 // ── value helpers (everything returns text that is already safe or plain) ───
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -133,7 +113,7 @@ function unitWriters(t, units, { lang, locale } = {}) {
     energy: (kcal) => `${ltr(fmt(kcal))} ${esc(t.kcal)}`,
     energyCell: (kcal) => whole(kcal),
     energyHeader: t.kcal,
-    legend: t.setsLegend,
+    legend: t.setsLegend(t.kg),
     measure: (v, unit) => `${ltr(fmt(v))} ${esc(!text(unit) || text(unit).toLowerCase() === 'cm' ? t.cm : text(unit))}`,
   };
   if (!units) return legacy;
@@ -148,7 +128,7 @@ function unitWriters(t, units, { lang, locale } = {}) {
     energy: only((kcal) => ltr(formatEnergy(kcal, units.energy, { ...o, brackets: false })), legacy.energy),
     energyCell: only((kcal) => String(Math.round(energyValue(kcal, units.energy))), legacy.energyCell),
     energyHeader: energyUnitLabel(units.energy, o.lang),
-    legend: t === STR.he ? `סט מוצג כמשקל ב${liftWord} × חזרות.` : `A set is shown as weight in ${liftWord} × reps.`,
+    legend: t.setsLegend(liftWord),
     // a body measurement the server keeps in cm: inches when the person's height unit is feet and inches
     measure: (v, unit) => (isNum(v) && units.height === 'ftin' && (!text(unit) || text(unit).toLowerCase() === 'cm')
       ? ltr(`${fmt(cmToInches(v))}″`)
@@ -160,7 +140,7 @@ function unitWriters(t, units, { lang, locale } = {}) {
 const exerciseLabel = (name, isHe) => {
   const n = text(name);
   if (!n) return DASH;
-  return isHe ? n.replace(/\s*\(.*\)\s*$/, '') || n : (n.match(/\(([^)]+)\)/) || [null, n])[1];
+  return exerciseName(n, isHe);
 };
 
 // Newest first: a long history is read from the top.
@@ -189,17 +169,17 @@ function accountSection(data, t, isHe, D) {
   if (acc.createdAt) rows.push([t.joined, esc(D.long(acc.createdAt))]);
   if (p) {
     if (isNum(p.age)) rows.push([t.age, esc(String(p.age))]);
-    const g = pick(WORDS.gender, p.gender, isHe); if (g) rows.push([t.gender, esc(g)]);
+    const g = pick(t.w.gender, p.gender); if (g) rows.push([t.gender, esc(g)]);
     if (isNum(p.height)) rows.push([t.height, D.u.height(p.height)]);
     if (isNum(p.weight)) rows.push([t.weight, D.u.weight(p.weight)]);
     if (isNum(p.bodyFatPercentage)) rows.push([t.bodyFat, ltr(`${fmt(p.bodyFatPercentage)}%`)]);
-    const goal = pick(WORDS.goal, p.goal, isHe); if (goal) rows.push([t.goal, esc(goal)]);
-    const exp = pick(WORDS.experience, p.experience, isHe); if (exp) rows.push([t.experience, esc(exp)]);
+    const goal = pick(t.w.goal, p.goal); if (goal) rows.push([t.goal, esc(goal)]);
+    const exp = pick(t.w.experience, p.experience); if (exp) rows.push([t.experience, esc(exp)]);
     if (isNum(p.workoutsPerWeek)) rows.push([t.perWeek, esc(String(p.workoutsPerWeek))]);
     const eq = arr(p.equipment)
-      .map((k) => pick(EQUIPMENT_LABELS, k, isHe) || pick(WORDS.legacyEquipment, k, isHe))
+      .map((k) => (pick(EQUIPMENT_LABELS, k) ? t.equipmentName(k, isHe) : pick(t.legacyEquipment, k)))
       .filter(Boolean);
-    if (eq.length) rows.push([t.equipment, esc([...new Set(eq)].join(isHe ? ', ' : ', '))]);
+    if (eq.length) rows.push([t.equipment, esc([...new Set(eq)].join(', '))]);
     if (text(p.city)) rows.push([t.city, esc(p.city)]);
     const swaps = arr(p.planSwaps).filter((s) => text(s?.from) && text(s?.to));
     if (swaps.length) {
@@ -229,7 +209,7 @@ function measurementsSection(data, t, isHe, D) {
   if (!list.length) return section(t.measurements, empty(t));
   const rows = list.map((m) => [
     esc(D.short(m?.createdAt)),
-    esc(pick(WORDS.measure, m?.type, isHe) || DASH),
+    esc(pick(t.w.measure, m?.type) || DASH),
     // the server stores the unit as "cm"; show it in the report's language
     D.u.measure(m?.value, m?.unit),
     esc(text(m?.notes)),
@@ -283,7 +263,7 @@ function setsText(ex, t, D) {
       return esc(DASH);
     }).join(' · ');
   }
-  if (isNum(ex?.sets) && ex.sets > 0) return ltr(`${fmt(ex.sets)} × ${text(ex.reps) || DASH}`);
+  if (isNum(ex?.sets) && ex.sets > 0) return ltr(`${fmt(ex.sets)} × ${t.repsText(text(ex.reps)) || DASH}`);
   return null;
 }
 
@@ -292,11 +272,11 @@ function workoutsSection(data, t, isHe, D) {
   if (!list.length) return section(t.workouts, empty(t));
   const body = list.map((w) => {
     const bits = [];
-    const loc = pick(WORDS.location, w?.location, isHe); if (loc) bits.push(esc(loc));
+    const loc = pick(t.w.location, w?.location); if (loc) bits.push(esc(loc));
     if (isNum(w?.durationMinutes) && w.durationMinutes > 0) bits.push(`${ltr(fmt(w.durationMinutes))} ${esc(t.minutes)}`);
     if (isNum(w?.totalVolume) && w.totalVolume > 0) bits.push(`${esc(t.volume)} ${D.u.volume(w.totalVolume)}`);
     if (isNum(w?.caloriesBurned) && w.caloriesBurned > 0) bits.push(D.u.energy(w.caloriesBurned));
-    const phase = pick(WORDS.phase, w?.phase, isHe); if (phase) bits.push(esc(phase));
+    const phase = pick(t.w.phase, w?.phase); if (phase) bits.push(esc(phase));
     if (w?.completed === false) bits.push(esc(t.notDone));
     const exercises = arr(w?.exercises).map((ex) => {
       const sets = setsText(ex, t, D);
@@ -314,7 +294,7 @@ function workoutsSection(data, t, isHe, D) {
 function sleepSection(data, t, isHe, D) {
   const list = newestFirst(arr(data?.sleep), 'date');
   if (!list.length) return section(t.sleep, empty(t));
-  const rows = list.map((s) => [esc(D.short(s?.date)), ltr(fmt(s?.hours)), esc(pick(WORDS.quality, s?.quality, isHe) || DASH)]);
+  const rows = list.map((s) => [esc(D.short(s?.date)), ltr(fmt(s?.hours)), esc(pick(t.w.quality, s?.quality) || DASH)]);
   return section(t.sleep, table([t.date, t.hours, t.quality], rows, { nowrap: [0, 1] }));
 }
 
@@ -356,15 +336,15 @@ table{border-collapse:collapse;width:100%}
 @media print{body{padding:0;max-width:none;font-size:11.5px}.no-print{display:none!important}}
 `;
 
-export function exportReportJobName(date = new Date(), isHe = true) {
+export function exportReportJobName(date, tr) {
   const pad = (n) => String(n).padStart(2, '0');
-  return `${isHe ? 'הדוח-שלי' : 'my-report'}-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${tr('report.fileName')}-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 // `units` ({ bodyWeight, height, energy, lift } from useUnits().units) writes weights, heights, lifts and energy in the person's units;
 // without it the report is in kg, cm and kcal.
-export function buildExportReport(data, isHe, { now = new Date(), timeZone, locale, rtl, lang, units } = {}) {
-  const t = isHe ? STR.he : STR.en;
+export function buildExportReport(data, isHe, { tr, now = new Date(), timeZone, locale, rtl, lang, units } = {}) {
+  const t = stringsOf(tr, lang || (isHe ? 'he' : 'en'));
   const tz = validTimeZone(timeZone || data?.profile?.timezone);
   const D = makeDates(isHe, tz, { locale, rtl });
   D.u = unitWriters(t, units, { lang: lang || (isHe ? 'he' : 'en'), locale });
@@ -377,8 +357,8 @@ export function buildExportReport(data, isHe, { now = new Date(), timeZone, loca
   };
   // "label: number" reads right in both languages (no plural agreement: "1 אימונים")
   const counts = [
-    [t.meals_n, c.meals], [t.workouts_n, c.workouts], [t.sleep_n, c.sleep],
-    [t.measurements_n, c.measurements], [t.weighIns_n, c.weighIns],
+    [t.countMeals, c.meals], [t.workouts, c.workouts], [t.countSleep, c.sleep],
+    [t.countMeasurements, c.measurements], [t.weighIns, c.weighIns],
   ].map(([label, n]) => `${label}: ${n}`).join(' · ');
 
   const body = [
@@ -403,7 +383,7 @@ export function buildExportReport(data, isHe, { now = new Date(), timeZone, loca
 <div class="header">
   <div class="logo">Areto</div>
   <div class="title">${esc(t.title)}</div>
-  <div class="sub">${esc(t.subtitle)} · ${esc(t.produced)}${esc(D.long(now))}</div>
+  <div class="sub">${esc(t.subtitle)} · ${esc(t.created(D.long(now)))}</div>
   <div class="counts">${esc(counts)}</div>
 </div>
 ${body}
