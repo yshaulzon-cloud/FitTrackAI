@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useLang } from '../context/LanguageContext';
 import { useLegal } from '../context/LegalContext';
 import { fmtNumber } from '../lib/format.mjs';
-import AppIcon from './AppIcon';
+import LineIcon from './LineIcon';
 import { layoutBoard } from '../lib/boardLayout.mjs';
 
 function useBoard(api) {
@@ -137,12 +137,12 @@ function Podium({ rows, openRow, onToggle }) {
         return (
           <li key={e.id || 'me'} className={`lb-pod lb-pod--${e.rank <= 3 ? e.rank : 'other'}${e.isMe ? ' lb-pod--me' : ''}`} style={{ order: column }}>
             <span className="sr-only">{e.rank}</span>
-            <span className="lb-pod__crown">{e.rank === 1 && <AppIcon name="crown" size={30} />}</span>
+            <span className="lb-pod__crown">{e.rank === 1 && <LineIcon name="crown" size={30} />}</span>
             <bdi className="lb-pod__name">{e.nickname}</bdi>
             {e.isMe && <span className="lb-row__me">{tr('leaderboard.me')}</span>}
             <span className="lb-pod__xp" dir="ltr">{fmtNumber(e.xp)} XP</span>
             <span className="lb-pod__step" aria-hidden="true">
-              {e.rank <= 3 ? <AppIcon name="medal" rank={e.rank} size={36} /> : <span className="lb-pod__number">{e.rank}</span>}
+              {e.rank <= 3 ? <LineIcon name="medal" rank={e.rank} size={36} /> : <span className="lb-pod__number">{e.rank}</span>}
             </span>
             {e.id && <MoreButton entry={e} open={openRow === e.id} onToggle={() => onToggle(e.id)} />}
           </li>
@@ -180,7 +180,7 @@ export default function Leaderboard({ api, onManage }) {
   if (!board.joined) {
     return (
       <div className="lb-card">
-        <div className="lb-card__title"><AppIcon name="trophy" size={20} /> {tr('leaderboard.title')}</div>
+        <div className="lb-card__title"><LineIcon name="trophy" size={20} /> {tr('leaderboard.title')}</div>
         <p className="lb-card__text">{tr('leaderboard.explain')}</p>
         <p className="lb-card__text">{tr('leaderboard.prize')}</p>
         <Membership api={api} board={board} onChange={setBoard} />
@@ -208,7 +208,7 @@ export default function Leaderboard({ api, onManage }) {
   );
   return (
     <>
-      <div className="lb-week"><AppIcon name="trophy" size={20} /> {tr('leaderboard.week')}</div>
+      <div className="lb-week"><LineIcon name="trophy" size={20} /> {tr('leaderboard.week')}</div>
       {podium.length > 0 && (
         <div className="lb-stage">
           <Podium rows={podium} openRow={openRow} onToggle={toggle} />

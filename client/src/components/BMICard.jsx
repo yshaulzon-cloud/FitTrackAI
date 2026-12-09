@@ -6,7 +6,7 @@ import { useUnits } from '../context/UnitsContext';
 import { daysLabel } from '../lib/plural.mjs';
 import { historyTargetFor } from '../lib/dayTarget.mjs';
 import { useBackHandler } from '../lib/useBackStack';
-import AppIcon from './AppIcon';
+import LineIcon from './LineIcon';
 
 // No `icon` field — the status dot in the render is a plain CSS circle in
 // `color` (see the BMI classification pill), not an emoji glyph.
@@ -627,7 +627,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
             borderRadius: 'var(--r-md)',
             marginTop: 8,
           }}>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8 }}><AppIcon name={Math.abs(profile.weight - targetWeight) < 0.5 ? 'trophy' : 'target'} size={48} /></div>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 8, color: 'var(--success, #22c55e)' }}><LineIcon name={Math.abs(profile.weight - targetWeight) < 0.5 ? 'trophy' : 'target'} size={48} /></div>
             <div style={{
               fontFamily: 'var(--font-display)',
               fontSize: 18,
@@ -648,7 +648,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
               style={{ width: 'auto', padding: '12px 22px', display: 'inline-flex', alignItems: 'center', gap: 8 }}
               onClick={() => { setNewGoalChoice(null); setShowNewGoalModal(true); }}
             >
-              <AppIcon name="bullseye" size={20} />
+              <LineIcon name="bullseye" size={20} />
               {tr('bMICard.pickANewGoal')}
             </button>
           </div>
@@ -784,7 +784,7 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
             </div>
           ) : (
             <div style={{ padding: 14, background: 'rgba(34, 197, 94, 0.06)', borderRadius: 'var(--r-md)', border: '1px solid rgba(34, 197, 94, 0.20)', textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, color: 'var(--success)' }}>
-              <AppIcon name="check" size={36} />
+              <LineIcon name="check" size={36} />
             </div>
           )}
         </div>
@@ -1002,12 +1002,13 @@ export default function BMICard({ bmiAnalysis, profile, calorieTarget: calorieTa
                       transition: 'all 0.15s',
                     }}
                   >
-                    <span style={{ display: 'flex' }}><AppIcon name={g.icon} size={30} /></span>
+                    {/* as in Settings → Goal: grey until picked, then the accent */}
+                    <span style={{ display: 'flex', color: sel ? 'var(--accent-text, var(--accent))' : 'var(--text-3)' }}><LineIcon name={g.icon} size={30} /></span>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>{g.label}</div>
                       <div style={{ fontSize: 12, color: 'var(--text-3)' }}>{g.desc}</div>
                     </div>
-                    {sel && <AppIcon name="check" size={22} />}
+                    {sel && <span style={{ display: 'flex', color: 'var(--accent-text, var(--accent))' }}><LineIcon name="check" size={22} /></span>}
                   </button>
                 );
               })}

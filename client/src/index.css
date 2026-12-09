@@ -1202,6 +1202,7 @@ select:focus-visible {
   background: color-mix(in srgb, var(--tint) 14%, transparent);
   border: 1.5px solid color-mix(in srgb, var(--tint) 60%, transparent);
 }
+.bdg-medal > .line-icon { color: var(--tint); }
 .bdg-medal__tier {
   position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
   min-width: 22px; padding: 2px 6px; border-radius: 999px;
@@ -1213,13 +1214,14 @@ select:focus-visible {
   width: 20px; height: 20px; border-radius: 50%;
   background: var(--surface); border: 1px solid var(--border);
   display: flex; align-items: center; justify-content: center;
+  color: var(--text-3);
 }
 .bdg-card__name { font-size: 13.5px; font-weight: 600; color: var(--text-1); margin-top: 12px; }
 .bdg-card__desc { font-size: 11.5px; color: var(--text-4); margin-top: 3px; line-height: 1.4; }
 /* Not-yet-earned: same card, drained of the accent and dimmed */
 .bdg-card--locked .bdg-card__name, .bdg-card--locked .bdg-card__desc { opacity: .72; }
 .bdg-card--locked .bdg-medal { background: transparent; border: 1.5px dashed var(--border-strong); }
-.bdg-card--locked .bdg-medal > .app-icon { filter: grayscale(1); opacity: .38; }
+.bdg-card--locked .bdg-medal > .line-icon { color: var(--text-4); opacity: .6; }
 .bdg-card--locked .bdg-medal__tier { border-color: var(--border-strong); color: var(--text-4); }
 /* Fills the tail of a short row so cards keep their width */
 .bdg-card--ghost { background: none; border: none; padding: 0; }
@@ -3204,6 +3206,12 @@ select:focus-visible {
 .lvl__total { font-size: 13px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .lvl__foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 9px; font-size: 12.5px; color: var(--text-3); }
 .lvl__streak { display: inline-flex; align-items: center; gap: 5px; }
+/* The Journey tab's line icons are accent-coloured, like the settings rows */
+.lvl__streak .line-icon,
+.streak-icon .line-icon,
+.chart-card__title .line-icon,
+.lb-card__title .line-icon,
+.lb-week .line-icon { color: var(--accent-text, var(--accent)); }
 
 .tier-section { margin-bottom: 16px; }
 .tier-section__header {
@@ -4109,6 +4117,8 @@ html.kb-open .mobile-nav { display: none !important; }
 .lb-pod--2 { --tone: #92A5C0; }
 .lb-pod--3 { --tone: #C9783B; }
 .lb-pod__crown { height: 30px; display: flex; align-items: flex-end; }
+/* crown and medal: gold / silver / bronze, pulled towards the text colour so silver still reads on light */
+.lb-pod__crown, .lb-pod__step { color: color-mix(in srgb, var(--tone) 65%, var(--text-1)); }
 .lb-pod__name {
   max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   overflow-wrap: anywhere; font-size: 13px; font-weight: 700; line-height: 1.3; color: var(--text-1);

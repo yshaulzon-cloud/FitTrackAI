@@ -1,4 +1,4 @@
-// Every badge and how its medal looks: one icon (components/AppIcon.jsx) per family, the family's colour, and the number
+// Every badge and how its medal looks: one icon (components/LineIcon.jsx) per family, the family's colour, and the number
 // that tells the badges of a family apart. Names and descriptions are t.badge_<id> / _desc.
 // The ids are the server's (BADGES in server/utils/progression.js); badgeVisuals.test.mjs keeps the
 // two lists in step.

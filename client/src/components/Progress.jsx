@@ -15,7 +15,7 @@ import { muscleName } from '../lib/muscles.mjs';
 import { weekLetters } from '../lib/weekdays.mjs';
 import Bold from './Bold';
 import '../styles/journey.css';
-import AppIcon from './AppIcon';
+import LineIcon from './LineIcon';
 
 // ─── Calorie line area chart (variable-length time range) ─
 function CalorieLineArea({ days, calorieTarget, isHe }) {
@@ -217,7 +217,7 @@ function PlanRoadmapCard({ program, milestones, experience, isHe }) {
               {ms.map((m, i) => (
                 <li key={`${m.code}-${i}`} className="jr-milestone">
                   <span className="jr-milestone__icon" aria-hidden="true">
-                    <AppIcon name="check" size={22} />
+                    <LineIcon name="check" size={18} />
                   </span>
                   <span className="jr-milestone__name">{milestoneText(m.code, tr)}</span>
                   <span className="jr-milestone__date">{date(m.date)}</span>
@@ -627,7 +627,7 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
   let headline;
   if (workoutsThisWeek >= workoutTarget) {
     headline = {
-      sign: <AppIcon name="check" size={48} />,
+      sign: <LineIcon name="check" size={48} />,
       cls: 'positive',
       title: tr('progress.weeklyTargetHitWorkouts', { workoutsThisWeek, workoutTarget }),
       sub: <Bold text={tr('progress.onGoalPace')} />,
@@ -765,7 +765,7 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
       <div className="chart-card">
         <div className="chart-card__header">
           <div className="chart-card__title" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <AppIcon name="moon" size={20} /> {tr('progress.lastNight')}
+            <LineIcon name="moon" size={20} /> {tr('progress.lastNight')}
           </div>
           <div className="chart-card__meta" style={{ color: 'var(--accent)' }}>
             {tr('progress.targetH', { sleepTargetMin, sleepTargetMax })}
@@ -879,12 +879,12 @@ export default function Progress({ nutrition, todayNutrition, workoutHistory, pr
               {tr('progress.monthlyHighs')}
             </div>
             <div className="chart-card__meta" style={{ color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <AppIcon name="trophy" size={18} /> {weekRecords.length}
+              <LineIcon name="trophy" size={18} /> {weekRecords.length}
             </div>
           </div>
           {weekRecords.map((pr, i) => (
             <div className="pr-row" key={i}>
-              <div className="pr-row__icon"><AppIcon name={pr.icon} size={24} /></div>
+              <div className="pr-row__icon"><LineIcon name={pr.icon} size={pr.icon === 'dumbbell' ? 26 : 22} /></div>
               <div>
                 <div className="pr-row__name">{pr.name}</div>
                 <div className="pr-row__sub">{pr.sub}</div>

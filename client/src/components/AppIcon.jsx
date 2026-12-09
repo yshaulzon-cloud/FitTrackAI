@@ -1,6 +1,7 @@
-// The app's one icon set: filled, colorful gradient drawings built in code, in the spirit of the streak
+// The app's filled icon set: colorful gradient drawings built in code, in the spirit of the streak
 // flame (public/streak-logo.png). Everything sits on a 24×24 box; the pale shapes (egg, calendar, silver)
-// carry an edge so they still read on the light theme.
+// carry an edge so they still read on the light theme. Settings and the Journey tab use the line set in
+// LineIcon.jsx instead.
 import { useId } from 'react';
 
 const GRADIENTS = {
