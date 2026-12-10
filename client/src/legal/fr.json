@@ -15,7 +15,7 @@
     "updated": "Dernière mise à jour : décembre 2026",
     "tldr": [
       "Nous collectons des données de profil et d’activité (nutrition, entraînements, sommeil)",
-      "Nous ne vendons pas vos données ; ni publicité ni IA. Les prestataires d’infrastructure ne reçoivent que ce qui est nécessaire au fonctionnement de l’application",
+      "Nous ne vendons pas vos données et n’utilisons aucune IA. L’application Android peut afficher des publicités Google ; vos données de santé ne sont jamais transmises aux annonceurs",
       "Vous pouvez supprimer votre compte à tout moment : toutes les données sont effacées de notre serveur"
     ],
     "sections": [
@@ -38,13 +38,14 @@
         "Les données sont stockées dans MongoDB Atlas via des connexions chiffrées. Les mots de passe ne sont jamais conservés en clair, uniquement sous forme hachée. L’accès au serveur est contrôlé par JWT.",
         "Pour des raisons de sécurité et pour prévenir les abus, un journal technique des actions du compte, telles que la connexion, le changement de mot de passe, l’export des données et la suppression du compte, est conservé pendant une durée limitée chez notre hébergeur (Render). Il contient un identifiant utilisateur interne, une adresse IP raccourcie et une étiquette codée à la place de votre adresse e-mail, sans mot de passe et sans aucune donnée sur vos entraînements, votre alimentation ou votre corps. Les entrées existantes restent jusqu’à la fin de cette durée, même après la suppression du compte."
       ] },
-      { "h": "5. Services tiers", "p": ["Nous ne vendons pas vos données, et l’application ne contient ni publicité, ni outil d’analyse, ni rapport de plantage de tiers. Les services externes avec lesquels nous interagissons sont :"], "list": [
+      { "h": "5. Services tiers", "p": ["Nous ne vendons pas vos données, et l’application ne contient ni outil d’analyse ni rapport de plantage tiers. L’application Android peut afficher des publicités de Google. Les services externes avec lesquels nous interagissons sont :"], "list": [
         "MongoDB Atlas : stockage de vos données dans le cloud.",
         "Render : hébergement du serveur de l’application.",
         "Wangus : hébergement du site web et des fichiers statiques.",
         "Resend : envoi des codes de réinitialisation du mot de passe (reçoit votre adresse e-mail et le code).",
         "Google Sign-In : uniquement si vous choisissez de vous connecter avec Google (nous recevons votre adresse e-mail et votre nom).",
-        "Google Fonts : chargement des polices (Google reçoit l’adresse IP de l’appareil)."
+        "Google Fonts : chargement des polices (Google reçoit l’adresse IP de l’appareil).",
+        "Google AdMob — affiche des publicités dans l’application Android. Lorsque des publicités s’affichent, la bibliothèque publicitaire de Google recueille sur l’appareil l’identifiant publicitaire, l’adresse IP (et, à partir de celle-ci, une position approximative), des informations sur l’appareil, les interactions avec les publicités et des données de diagnostic, afin d’afficher et de mesurer les publicités et de prévenir la fraude. Nous ne lui donnons ni votre nom, ni votre adresse e-mail, ni vos données d’alimentation, d’entraînement, de sommeil ou corporelles. Vous pouvez réinitialiser ou supprimer l’identifiant publicitaire dans les réglages de l’appareil."
       ] },
       { "h": "6. Vos droits", "p": ["À tout moment, vous pouvez :"], "list": [
         "Modifier votre profil dans les Paramètres.",

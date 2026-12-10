@@ -6141,3 +6141,43 @@ svg { overflow: hidden; }
   align-self: flex-start; min-height: 40px; padding: 6px 4px; background: none; border: none; font-family: inherit;
   font-size: 13.5px; color: var(--accent-text, var(--accent)); text-decoration: underline; cursor: pointer;
 }
+
+/* ── Ads (Android app) ───────────────────────────────────── */
+/* --ad-space is set by lib/ads.js to the banner's height while it is on screen, so the last
+   card can still be scrolled above it. */
+@media (max-width: 768px) {
+  .main-content:not(.main-content--settings) {
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 100px + var(--ad-space, 0px));
+  }
+}
+.ad-offer { margin-top: 14px; text-align: center; }
+.ad-offer__text { margin: 0 0 10px; font-size: 14px; color: var(--text-1); }
+.ad-offer__button,
+.ad-set__save {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.ad-set__save { display: block; width: 100%; margin-top: 12px; }
+.ad-offer__note,
+.ad-set__note { margin: 8px 0 0; font-size: 13px; color: var(--text-muted); }
+.ad-set__group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-faint); }
+.ad-set__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 14px;
+  color: var(--text-1);
+}
+.ad-set__row--sub { padding-inline-start: 18px; }
+.ad-set__row--off { opacity: 0.45; }
+.ad-set__row input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #2FE3C2; }
+.ad-set__row input[type="number"] { flex: none; width: 76px; text-align: center; }

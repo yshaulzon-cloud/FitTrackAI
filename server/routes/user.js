@@ -12,6 +12,8 @@ const TrainingProgram = require('../models/TrainingProgram');
 const WeighIn = require('../models/WeighIn');
 const WeeklyXP = require('../models/WeeklyXP');
 const BoardReport = require('../models/BoardReport');
+const AdSettings = require('../models/AdSettings');
+const { toSettings: toAdSettings } = require('../utils/adSettings');
 const { shouldRecordWeighIn, recordWeighIn } = require('../utils/weighIns');
 const { withUserLock } = require('../utils/userLock');
 const { requireRecentAuth } = require('../middleware/recentAuth');
@@ -346,6 +348,17 @@ router.put(
 // ────────────────────────────────────────────────────────────
 
 // GET /user/measurements - list all of the user's measurements
+// GET /user/ads — which ads the Android app should show and how often. The same for everyone;
+// the owner changes it with PUT /admin/ads.
+router.get('/ads', auth, async (req, res) => {
+  try {
+    res.json(toAdSettings(await AdSettings.findOne({ key: 'global' }).lean()));
+  } catch (error) {
+    logError('Ad settings error:', error);
+    res.status(500).json({ message: 'שגיאה בטעינת הגדרות', messageHe: 'שגיאה בטעינת הגדרות', messageEn: 'Failed to load the settings' });
+  }
+});
+
 router.get('/measurements', auth, async (req, res) => {
   try {
     const items = await Measurement.find({ userId: req.userId })

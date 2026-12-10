@@ -5,4 +5,6 @@
     <string name="package_name">com.areto.app</string>
     <string name="custom_url_scheme">com.areto.app</string>
     <string name="server_client_id">674273831957-r79t2lo52fpddlairlldu9gvihkjvf7h.apps.googleusercontent.com</string>
+    <!-- Areto's AdMob app id (not a secret). The ad unit ids and the test switch are in src/lib/adIds.mjs. -->
+    <string name="admob_app_id">ca-app-pub-5754218088233936~8756946971</string>
 </resources>

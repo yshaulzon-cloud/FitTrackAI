@@ -5,6 +5,8 @@ const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Workout = require('../models/Workout');
 const Nutrition = require('../models/Nutrition');
+const AdSettings = require('../models/AdSettings');
+const ads = require('../utils/adSettings');
 const board = require('../utils/leaderboard');
 const { securityEvent, logError } = require('../utils/securityLog');
 const { fail, strictBody } = require('../utils/validate');
@@ -82,6 +84,33 @@ router.post(
     } catch (error) {
       logError('Admin report action error:', error);
       res.status(500).json({ message: 'שגיאה בטיפול בדיווח', messageHe: 'שגיאה בטיפול בדיווח', messageEn: 'Could not handle the report' });
+    }
+  }
+);
+
+// PUT /admin/ads — which ads the Android app shows and how often (read by GET /user/ads).
+// Only the fields sent are changed.
+router.put(
+  '/ads',
+  strictBody(ads.FIELDS),
+  [
+    ...Object.keys(ads.BOOLEANS).map((name) => body(name).optional().isBoolean({ strict: true })),
+    ...Object.entries(ads.NUMBERS).map(([name, { min, max }]) =>
+      body(name).optional().custom((v) => Number.isInteger(v) && v >= min && v <= max)),
+  ],
+  async (req, res) => {
+    if (fail(req, res)) return;
+    try {
+      const doc = await AdSettings.findOneAndUpdate(
+        { key: 'global' },
+        { $set: req.body },
+        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+      ).lean();
+      securityEvent(req, 'admin.ads');
+      res.json(ads.toSettings(doc));
+    } catch (error) {
+      logError('Admin ads error:', error);
+      res.status(500).json({ message: 'שגיאה בשמירת הגדרות הפרסומות', messageHe: 'שגיאה בשמירת הגדרות הפרסומות', messageEn: 'Could not save the ad settings' });
     }
   }
 );

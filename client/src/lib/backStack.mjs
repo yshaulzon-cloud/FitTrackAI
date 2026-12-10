@@ -40,11 +40,19 @@ export function popTab(trail, current) {
 // nothing) means it dealt with the press.
 export function createBackRegistry() {
   let layers = [];
+  const watchers = new Set();
+  const changed = () => watchers.forEach((w) => w());
   return {
     register(fn) {
       const layer = { fn };
       layers.push(layer);
-      return () => { layers = layers.filter((l) => l !== layer); };
+      changed();
+      return () => { layers = layers.filter((l) => l !== layer); changed(); };
+    },
+    // Told when a layer opens or closes (the ad banner steps aside while one is open).
+    subscribe(watcher) {
+      watchers.add(watcher);
+      return () => watchers.delete(watcher);
     },
     // Newest layer first. true = something handled the press.
     handle() {

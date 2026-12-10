@@ -44,6 +44,8 @@ import { useBackHandler, useBackGuard } from '../lib/useBackStack';
 import { useRatePrompt } from '../lib/useRatePrompt';
 import { useKeyboardClass } from '../lib/useKeyboardClass';
 import RatePromptSheet from '../components/RatePromptSheet';
+import { useAds } from '../lib/useAds';
+import AdFreeOffer from '../components/AdFreeOffer';
 import LanguagePicker from '../components/LanguagePicker';
 import UnitsSettings from '../components/UnitsSettings';
 import { BodyWeightField, HeightField, useFieldLabels } from '../components/UnitFields';
@@ -152,6 +154,14 @@ export default function Dashboard() {
   // otherwise the ask would never find a calm moment (it fails safe: it just never shows).
   const rate = useRatePrompt({
     isCalm: () => !loading && !reward && backRegistry.size <= 1,
+  });
+
+  // Ads (Android app only; what is shown and how often is set on the admin screen).
+  useAds({
+    api,
+    tab: activeTab,
+    covered: loading || !!reward || rate.open,
+    mealCount: todayNutrition?.meals?.length,
   });
 
   // Keeps local reminders in step with what's already been done today (meals
@@ -1000,6 +1010,8 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
 
       {/* Sleep — compact row that opens the sleep sheet (prototype) */}
       <SleepTracker api={api} showXP={showXP} />
+
+      <AdFreeOffer />
     </>
   );
 }

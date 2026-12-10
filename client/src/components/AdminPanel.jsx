@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useLang } from '../context/LanguageContext';
 import { fmtDate } from '../lib/format.mjs';
+import AdSettingsCard from './AdSettingsCard';
 
 const goalLabels = { bulk: 'עלייה במסה', cut: 'חיטוב', maintain: 'שמירה', recomp: 'Recomp' };
 const goalLabelsEn = { bulk: 'Bulk', cut: 'Cut', maintain: 'Maintain', recomp: 'Recomp' };
@@ -153,6 +154,8 @@ export default function AdminPanel({ api }) {
           <div className="stat-label">{t.totalMealsAdmin}</div>
         </div>
       </div>
+
+      <AdSettingsCard api={api} />
 
       <NicknameReports api={api} />
 

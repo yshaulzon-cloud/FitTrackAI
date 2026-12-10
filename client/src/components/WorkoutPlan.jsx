@@ -13,6 +13,7 @@ import useSleepAdvice from '../lib/useSleepAdvice';
 import SleepAdviceCard from './SleepAdviceCard';
 import GoalReachedSheet from './GoalReachedSheet';
 import { useBackHandler } from '../lib/useBackStack';
+import { noteWorkoutDone } from '../lib/ads';
 import { cycleStatus } from '../lib/workoutCycle.mjs';
 import { isAdaptEnabled, sessionsFor, recommend, isPerHand, tooHardAtFor } from '../lib/workoutAdapt.mjs';
 import BlockReviewCard from './BlockReviewCard';
@@ -285,6 +286,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
       setMessage(`"${getDayName(day.day, lang, tr)}" ${t.workoutSaved}`);
       setTimeout(() => setMessage(''), 3000);
       setCompletingDay(null);
+      noteWorkoutDone();
       onComplete();
     } catch (err) {
       const msg = err?.message || '';
@@ -595,6 +597,7 @@ export default function WorkoutPlan({ plan, profile, api, onComplete, workoutHis
             setSession(null);
             setResumeAvailable(null);
             if (showXP && result?.xp) showXP(result.xp);
+            noteWorkoutDone();
             onComplete();
             if (opts?.goHome) onGoHome && onGoHome();
           }}

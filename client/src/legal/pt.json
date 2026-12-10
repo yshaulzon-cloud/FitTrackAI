@@ -15,7 +15,7 @@
     "updated": "Última atualização: dezembro de 2026",
     "tldr": [
       "Coletamos dados de perfil e de atividade (nutrição, treinos, sono)",
-      "Não vendemos seus dados; sem anúncios e sem IA. Os provedores de infraestrutura recebem apenas o necessário para o app funcionar",
+      "Não vendemos seus dados e não usamos IA. O aplicativo Android pode mostrar anúncios do Google; seus dados de saúde nunca são entregues a anunciantes",
       "Você pode excluir sua conta a qualquer momento: todos os dados são removidos do nosso servidor"
     ],
     "sections": [
@@ -38,13 +38,14 @@
         "Os dados são armazenados no MongoDB Atlas, com conexões criptografadas. As senhas nunca são guardadas em texto simples, apenas como hash. O acesso ao servidor é controlado por JWT.",
         "Por segurança e para evitar abusos, um registro técnico de ações da conta, como login, troca de senha, exportação de dados e exclusão da conta, é mantido por tempo limitado em nosso provedor de hospedagem (Render). Ele contém um identificador interno de usuário, um endereço IP abreviado e uma etiqueta codificada no lugar do seu e-mail, sem senhas e sem nenhum dado dos seus treinos, da sua nutrição ou do seu corpo. As entradas existentes permanecem até o fim desse prazo, mesmo depois que a conta for excluída."
       ] },
-      { "h": "5. Serviços de terceiros", "p": ["Não vendemos seus dados, e o app não tem anúncios, ferramentas de análise nem relatórios de falhas de terceiros. Os serviços externos com os quais interagimos são:"], "list": [
+      { "h": "5. Serviços de terceiros", "p": ["Não vendemos seus dados, e o aplicativo não tem ferramentas de análise nem relatórios de falhas de terceiros. O aplicativo Android pode mostrar anúncios do Google. Os serviços externos com os quais interagimos são:"], "list": [
         "MongoDB Atlas: armazenamento dos seus dados na nuvem.",
         "Render: hospedagem do servidor do app.",
         "Wangus: hospedagem do site e dos arquivos estáticos.",
         "Resend: envio dos códigos de redefinição de senha (recebe seu e-mail e o código).",
         "Google Sign-In: somente se você escolher entrar com o Google (recebemos seu e-mail e seu nome).",
-        "Google Fonts: carregamento de fontes (o Google recebe o endereço IP do dispositivo)."
+        "Google Fonts: carregamento de fontes (o Google recebe o endereço IP do dispositivo).",
+        "Google AdMob — mostra anúncios no aplicativo Android. Quando há anúncios, a biblioteca de publicidade do Google coleta do aparelho o ID de publicidade, o endereço IP (e, a partir dele, uma localização aproximada), dados do aparelho, as interações com os anúncios e dados de diagnóstico, para exibir e medir anúncios e evitar fraudes. Não entregamos a ele seu nome, seu e-mail nem seus dados de alimentação, treino, sono ou corpo. Você pode redefinir ou excluir o ID de publicidade nas configurações do aparelho."
       ] },
       { "h": "6. Seus direitos", "p": ["A qualquer momento, você pode:"], "list": [
         "Editar seu perfil em Configurações.",

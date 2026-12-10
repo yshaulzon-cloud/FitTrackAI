@@ -9,7 +9,7 @@
     "updated": "Last updated: December 2026",
     "tldr": [
       "We collect profile and activity data (nutrition, workouts, sleep)",
-      "We don’t sell your data; no ads and no AI. Infrastructure providers get only what is needed to run the app",
+      "We don’t sell your data and use no AI. The Android app may show Google ads; your health data is never given to advertisers",
       "You can delete your account anytime — all data is removed from our server"
     ],
     "sections": [
@@ -55,7 +55,7 @@
       {
         "h": "5. Third-party services",
         "p": [
-          "We do not sell your data, and the app has no third-party ads, analytics or crash reporting. The external services we interact with are:"
+          "We do not sell your data, and the app has no third-party analytics or crash reporting. The Android app may show ads from Google. The external services we interact with are:"
         ],
         "list": [
           "MongoDB Atlas — cloud storage of your data.",
@@ -63,7 +63,8 @@
           "Wangus — hosting of the website and static files.",
           "Resend — sends password reset codes (receives your email address and the code).",
           "Google Sign-In — only if you choose to sign in with Google (we receive your email and name).",
-          "Google Fonts — font loading (Google receives the device’s IP address)."
+          "Google Fonts — font loading (Google receives the device’s IP address).",
+          "Google AdMob — shows ads in the Android app. When ads are shown, Google’s ad library collects the device’s advertising ID, its IP address (and from it an approximate location), device details, interactions with the ads and diagnostic data, in order to show and measure ads and to prevent fraud. We do not give it your name, email address or your nutrition, workout, sleep or body data. You can reset or delete the advertising ID in your device settings."
         ]
       },
       {

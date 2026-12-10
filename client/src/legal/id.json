@@ -15,7 +15,7 @@
     "updated": "Terakhir diperbarui: Desember 2026",
     "tldr": [
       "Kami mengumpulkan data profil dan aktivitas (nutrisi, latihan, tidur)",
-      "Kami tidak menjual data Anda; tanpa iklan dan tanpa AI. Penyedia infrastruktur hanya menerima yang diperlukan agar aplikasi berjalan",
+      "Kami tidak menjual data Anda dan tidak memakai AI. Aplikasi Android dapat menampilkan iklan Google; data kesehatan Anda tidak pernah diberikan kepada pengiklan",
       "Anda dapat menghapus akun kapan saja — semua data dihapus dari server kami"
     ],
     "sections": [
@@ -38,13 +38,14 @@
         "Data disimpan di MongoDB Atlas melalui koneksi terenkripsi. Kata sandi tidak pernah disimpan sebagai teks biasa, hanya dalam bentuk hash. Akses ke server dikendalikan dengan JWT.",
         "Demi keamanan dan untuk mencegah penyalahgunaan, log teknis tindakan akun seperti masuk, ganti kata sandi, ekspor data, dan penghapusan akun disimpan untuk waktu terbatas di penyedia hosting kami (Render). Log ini berisi ID pengguna internal, alamat IP yang dipersingkat, dan label berkode sebagai pengganti alamat email Anda, tanpa kata sandi dan tanpa data latihan, nutrisi, atau tubuh Anda. Entri log yang sudah ada tetap tersimpan sampai masa tersebut berakhir, bahkan setelah akun dihapus."
       ] },
-      { "h": "5. Layanan pihak ketiga", "p": ["Kami tidak menjual data Anda, dan aplikasi ini tidak memiliki iklan, analitik, atau pelaporan error dari pihak ketiga. Layanan eksternal yang kami gunakan adalah:"], "list": [
+      { "h": "5. Layanan pihak ketiga", "p": ["Kami tidak menjual data Anda, dan aplikasi ini tidak memiliki analitik atau pelaporan kerusakan pihak ketiga. Aplikasi Android dapat menampilkan iklan dari Google. Layanan luar yang berinteraksi dengan kami adalah:"], "list": [
         "MongoDB Atlas — penyimpanan data Anda di cloud.",
         "Render — hosting server aplikasi.",
         "Wangus — hosting situs web dan file statis.",
         "Resend — mengirim kode reset kata sandi (menerima alamat email Anda dan kodenya).",
         "Google Sign-In — hanya jika Anda memilih masuk dengan Google (kami menerima email dan nama Anda).",
-        "Google Fonts — pemuatan font (Google menerima alamat IP perangkat)."
+        "Google Fonts — pemuatan font (Google menerima alamat IP perangkat).",
+        "Google AdMob — menampilkan iklan di aplikasi Android. Saat iklan ditampilkan, pustaka iklan Google mengumpulkan dari perangkat ID iklan, alamat IP (dan dari situ perkiraan lokasi), rincian perangkat, interaksi dengan iklan, dan data diagnostik, untuk menampilkan dan mengukur iklan serta mencegah penipuan. Kami tidak memberikan nama, alamat email, atau data gizi, latihan, tidur, atau tubuh Anda kepadanya. Anda dapat mengatur ulang atau menghapus ID iklan di pengaturan perangkat."
       ] },
       { "h": "6. Hak Anda", "p": ["Kapan saja, Anda dapat:"], "list": [
         "Mengedit profil melalui Pengaturan.",
