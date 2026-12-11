@@ -25,7 +25,8 @@
         "Objectifs : objectif d’entraînement et nombre d’entraînements par semaine.",
         "Journaux d’activité : repas que vous enregistrez, entraînements, données de sommeil, mensurations et pesées datées (enregistrées lorsque vous mettez votre poids à jour avec une nouvelle valeur).",
         "Métadonnées d’utilisation de base : dates de connexion et actions effectuées dans l’application.",
-        "Les points d’expérience (XP) par semaine et, pour les personnes qui rejoignent le classement hebdomadaire, le pseudo, les lignes masquées et les signalements (section 9)."
+        "Les points d’expérience (XP) par semaine et, pour les personnes qui rejoignent le classement hebdomadaire, le pseudo, les lignes masquées et les signalements (section 9).",
+        "Suppression des publicités : ton code d'invitation, le nombre d'amis inscrits avec ce code, la date jusqu'à laquelle tu n'as pas de publicité et, si tu as acheté un abonnement, son identifiant d'achat Google Play et sa date de fin."
       ] },
       { "h": "2. Comment nous les utilisons", "p": ["Vos données servent uniquement à :"], "list": [
         "Calculer des objectifs de calories, de macronutriments et des prévisions de poids personnalisés.",
@@ -36,7 +37,8 @@
       { "h": "3. Estimation des repas", "p": ["L’enregistrement des repas s’effectue à partir d’une base de données alimentaire locale hébergée sur le serveur. Chaque repas saisi est identifié et calculé à partir des valeurs de cette base. Aucune requête n’est envoyée à un service d’IA externe pour estimer la nutrition."] },
       { "h": "4. Stockage et sécurité", "p": [
         "Les données sont stockées dans MongoDB Atlas via des connexions chiffrées. Les mots de passe ne sont jamais conservés en clair, uniquement sous forme hachée. L’accès au serveur est contrôlé par JWT.",
-        "Pour des raisons de sécurité et pour prévenir les abus, un journal technique des actions du compte, telles que la connexion, le changement de mot de passe, l’export des données et la suppression du compte, est conservé pendant une durée limitée chez notre hébergeur (Render). Il contient un identifiant utilisateur interne, une adresse IP raccourcie et une étiquette codée à la place de votre adresse e-mail, sans mot de passe et sans aucune donnée sur vos entraînements, votre alimentation ou votre corps. Les entrées existantes restent jusqu’à la fin de cette durée, même après la suppression du compte."
+        "Pour des raisons de sécurité et pour prévenir les abus, un journal technique des actions du compte, telles que la connexion, le changement de mot de passe, l’export des données et la suppression du compte, est conservé pendant une durée limitée chez notre hébergeur (Render). Il contient un identifiant utilisateur interne, une adresse IP raccourcie et une étiquette codée à la place de votre adresse e-mail, sans mot de passe et sans aucune donnée sur vos entraînements, votre alimentation ou votre corps. Les entrées existantes restent jusqu’à la fin de cette durée, même après la suppression du compte.",
+        "Quand quelqu'un s'inscrit avec un code d'invitation, nous conservons un code haché dérivé de son adresse e-mail, et non l'adresse elle-même, pour qu'il ne soit pas compté deux fois. Il reste même après la suppression du compte. La personne qui a invité voit seulement combien d'amis se sont inscrits, pas qui ils sont."
       ] },
       { "h": "5. Services tiers", "p": ["Nous ne vendons pas vos données, et l’application ne contient ni outil d’analyse ni rapport de plantage tiers. L’application Android peut afficher des publicités de Google. Les services externes avec lesquels nous interagissons sont :"], "list": [
         "MongoDB Atlas : stockage de vos données dans le cloud.",
@@ -45,7 +47,8 @@
         "Resend : envoi des codes de réinitialisation du mot de passe (reçoit votre adresse e-mail et le code).",
         "Google Sign-In : uniquement si vous choisissez de vous connecter avec Google (nous recevons votre adresse e-mail et votre nom).",
         "Google Fonts : chargement des polices (Google reçoit l’adresse IP de l’appareil).",
-        "Google AdMob — affiche des publicités dans l’application Android. Lorsque des publicités s’affichent, la bibliothèque publicitaire de Google recueille sur l’appareil l’identifiant publicitaire, l’adresse IP (et, à partir de celle-ci, une position approximative), des informations sur l’appareil, les interactions avec les publicités et des données de diagnostic, afin d’afficher et de mesurer les publicités et de prévenir la fraude. Nous ne lui donnons ni votre nom, ni votre adresse e-mail, ni vos données d’alimentation, d’entraînement, de sommeil ou corporelles. Vous pouvez réinitialiser ou supprimer l’identifiant publicitaire dans les réglages de l’appareil."
+        "Google AdMob — affiche des publicités dans l’application Android. Lorsque des publicités s’affichent, la bibliothèque publicitaire de Google recueille sur l’appareil l’identifiant publicitaire, l’adresse IP (et, à partir de celle-ci, une position approximative), des informations sur l’appareil, les interactions avec les publicités et des données de diagnostic, afin d’afficher et de mesurer les publicités et de prévenir la fraude. Nous ne lui donnons ni votre nom, ni votre adresse e-mail, ni vos données d’alimentation, d’entraînement, de sommeil ou corporelles. Vous pouvez réinitialiser ou supprimer l’identifiant publicitaire dans les réglages de l’appareil.",
+        "Google Play — si tu achètes un abonnement, tu paies Google. Nous ne recevons jamais tes données de paiement, seulement un identifiant d'achat que nous vérifions auprès de Google. Si tu as installé l'appli depuis un lien d'invitation, Google Play transmet le code à l'appli."
       ] },
       { "h": "6. Vos droits", "p": ["À tout moment, vous pouvez :"], "list": [
         "Modifier votre profil dans les Paramètres.",
@@ -94,7 +97,15 @@
         "Un pseudo qui enfreint les règles est retiré. Un pseudo signalé par trois participants est retiré automatiquement et ne peut plus être choisi.",
         "Nous pouvons retirer un pseudo et fermer un compte qui enfreint les règles. Vous pouvez aussi nous écrire à bodysync11@gmail.com."
       ] },
-      { "h": "11. Droit applicable", "p": ["Ces conditions sont régies par le droit de l’État d’Israël. Les tribunaux compétents de Tel-Aviv ont compétence exclusive."] }
+      { "h": "11. Supprimer les publicités : invitations et abonnement", "p": ["Dans l'appli Android, tu peux supprimer les publicités en invitant des amis ou avec un abonnement mensuel."], "list": [
+        "Pour chaque nouvelle personne qui s'inscrit avec ton code d'invitation, tu obtiens 30 jours sans publicité. Les jours se cumulent et chaque personne compte une seule fois.",
+        "Tu ne peux pas t'inviter toi-même ni créer de faux comptes, et nous pouvons annuler les jours obtenus ainsi. Ces jours n'ont aucune valeur monétaire et ne sont pas transférables.",
+        "L'abonnement s'achète via Google Play. Le prix est affiché avant l'achat et l'abonnement se renouvelle automatiquement chaque mois jusqu'à ce que tu l'annules.",
+        "Les jours obtenus grâce à tes amis sont utilisés en premier, puis le temps payé. Tu peux t'abonner même s'il te reste de tels jours : le premier paiement est prélevé à l'achat et le suivant est repoussé du nombre de jours restants. Il en va de même si un ami s'inscrit pendant un abonnement actif. Si tu l'as annulé, les jours commencent à la fin de la période payée.",
+        "Tu peux annuler sur Google Play à tout moment ; tu n'as alors pas de publicité jusqu'à la fin de la période payée. Les remboursements suivent la politique de Google Play.",
+        "Supprimer ton compte n'annule pas l'abonnement. Tu dois l'annuler sur Google Play."
+      ] },
+      { "h": "12. Droit applicable", "p": ["Ces conditions sont régies par le droit de l’État d’Israël. Les tribunaux compétents de Tel-Aviv ont compétence exclusive."] }
     ]
   },
   "deleteAccount": {
@@ -117,11 +128,13 @@
         "Tous les entraînements et leur historique.",
         "Les données de sommeil et les mensurations.",
         "Les données de progression, les points d’expérience (XP) et les succès.",
-        "Votre pseudo du classement, les XP hebdomadaires et les signalements concernant des pseudos."
+        "Votre pseudo du classement, les XP hebdomadaires et les signalements concernant des pseudos.",
+        "Ton code d'invitation, les jours sans publicité gagnés et les informations de ton abonnement dans l'appli."
       ] },
       { "h": "Durée de conservation", "p": [
         "La suppression depuis l’application est immédiate : aucune copie de vos données n’est conservée ensuite. Les demandes par e-mail sont traitées sous 30 jours. L’action est irréversible.",
-        "Toutefois, un journal technique de sécurité (type d’action, identifiant interne et adresse IP raccourcie, sans aucun contenu de vos données) est conservé pendant une durée limitée après la suppression afin de prévenir les abus."
+        "Toutefois, un journal technique de sécurité (type d’action, identifiant interne et adresse IP raccourcie, sans aucun contenu de vos données) est conservé pendant une durée limitée après la suppression afin de prévenir les abus.",
+        "Si tu t'es inscrit avec un code d'invitation, un code haché dérivé de ton adresse e-mail (pas l'adresse) est conservé pour que tu ne sois pas compté deux fois. Supprimer le compte n'annule pas un abonnement Google Play : annule-le là-bas."
       ] }
     ]
   }

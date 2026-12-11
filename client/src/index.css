@@ -6151,7 +6151,8 @@ svg { overflow: hidden; }
   }
 }
 .ad-offer { margin-top: 14px; text-align: center; }
-.ad-offer__text { margin: 0 0 10px; font-size: 14px; color: var(--text-1); }
+.ad-offer__title { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; color: var(--text-1); }
+.ad-offer__text { margin: 4px 0 14px; font-size: 14px; color: var(--text-muted); }
 .ad-offer__button,
 .ad-set__save {
   min-height: 44px;
@@ -6165,6 +6166,37 @@ svg { overflow: hidden; }
   cursor: pointer;
 }
 .ad-set__save { display: block; width: 100%; margin-top: 12px; }
+.ad-offer__button { width: 100%; background: #2FE3C2; border-color: #2FE3C2; color: #04241B; font-weight: 700; }
+.ad-offer__button:disabled { opacity: 0.6; cursor: progress; }
+/* Settings → Remove ads, and the invite sheet */
+.ra-status {
+  padding: 12px 14px; border-radius: 12px; text-align: center; font-size: 15px; font-weight: 600;
+  background: var(--fill-ghost); border: 1px solid var(--border-faint); color: var(--text-1);
+}
+.ra-status--on { background: rgba(47, 227, 194, 0.12); border-color: rgba(47, 227, 194, 0.35); }
+.ra-card { margin-top: 14px; text-align: center; }
+.ra-title { margin: 0 0 6px; font-size: 17px; font-weight: 700; color: var(--text-1); }
+.ra-text { margin: 0 0 12px; font-size: 14px; line-height: 1.55; color: var(--text-muted); }
+.ra-count { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text-1); }
+.ra-price { margin: 0 0 12px; font-size: 22px; font-weight: 700; color: var(--text-1); }
+.ra-button {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; padding: 8px 16px;
+  border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--text-1);
+  font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; box-sizing: border-box;
+}
+.ra-button--main { background: #2FE3C2; border-color: #2FE3C2; color: #04241B; }
+.ra-button:disabled { opacity: 0.6; cursor: progress; }
+.ra-link-button {
+  display: block; margin: 6px auto 0; min-height: 40px; padding: 6px 10px; background: none; border: none;
+  color: var(--accent-text, var(--accent)); font-family: inherit; font-size: 14px; text-decoration: underline; cursor: pointer;
+}
+.ra-link-button--start { margin: 0; align-self: flex-start; }
+.ra-fine { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
+.ra-note { margin: 10px 0 0; text-align: center; font-size: 13.5px; color: var(--text-muted); }
+.ra-code { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 4px 0 6px; color: var(--text-muted); font-size: 14px; }
+.ra-code strong { font-size: 22px; letter-spacing: 0.12em; color: var(--text-1); }
+.ra-link { margin: 0 0 14px; font-size: 12px; line-height: 1.5; word-break: break-all; text-align: center; color: var(--text-3); }
+
 .ad-offer__note,
 .ad-set__note { margin: 8px 0 0; font-size: 13px; color: var(--text-muted); }
 .ad-set__group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-faint); }

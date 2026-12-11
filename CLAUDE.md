@@ -127,7 +127,10 @@ RESET_CODE_LOG=       # Local dev only: 1 = print the reset code to the console 
 GLOBAL_RATE_LIMIT_MAX= # Test servers only: raises the global limiter (default 120/min per user, else per IP). Never set in production
 CORS_ORIGIN=          # Comma-separated production origins (blank = allow all in dev)
 GOOGLE_CLIENT_ID=     # 674273831957-r79t2lo52fpddlairlldu9gvihkjvf7h.apps.googleusercontent.com
+GOOGLE_PLAY_SERVICE_ACCOUNT= # Optional: the JSON key (one line) of a service account with access to the app in Play Console. Without it the "remove ads" subscription is not offered (utils/playBilling.js)
 ```
+
+"Remove ads" (`server/utils/adFree.js`): a friend who signs up with an invite code gives the inviter 30 days (`ref` on register / google), or a monthly Google Play subscription `remove_ads_monthly` that the server verifies. Friend days are used before paid time: one can subscribe while they last (Google charges the first month at once), and for a renewing subscription the server postpones the next payment by them (`subscriptionsv2.defer`, so the service account also needs "Manage orders and subscriptions"). The app reads `GET /user/ad-free`; the subscription and install-referrer code are two small native plugins (`AretoBillingPlugin.java`, `AretoInstallReferrerPlugin.java`). The server must be deployed before an app build that sends `ref`.
 
 Client build requires `VITE_API_URL` set to the production API base URL for non-dev builds.
 

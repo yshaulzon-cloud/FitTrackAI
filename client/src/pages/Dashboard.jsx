@@ -46,6 +46,8 @@ import { useKeyboardClass } from '../lib/useKeyboardClass';
 import RatePromptSheet from '../components/RatePromptSheet';
 import { useAds } from '../lib/useAds';
 import AdFreeOffer from '../components/AdFreeOffer';
+import RemoveAdsScreen from '../components/RemoveAdsScreen';
+import { adsSupported, getAdSettings, getEntitledUntil } from '../lib/ads';
 import LanguagePicker from '../components/LanguagePicker';
 import UnitsSettings from '../components/UnitsSettings';
 import { BodyWeightField, HeightField, useFieldLabels } from '../components/UnitFields';
@@ -344,6 +346,7 @@ export default function Dashboard() {
             showXP={showXP}
             setActiveTab={setActiveTab}
             onUpdateBody={openBodyUpdate}
+            onSleepSaved={loadData}
             progressionData={progressionData}
             dailyStreak={dailyStreak}
           />
@@ -746,7 +749,7 @@ function dismissHomeIntro() {
   localStorage.setItem(HOME_INTRO_KEY, '1');
 }
 
-function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userName, api, showXP, setActiveTab, onUpdateBody, progressionData, dailyStreak }) {
+function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userName, api, showXP, setActiveTab, onUpdateBody, onSleepSaved, progressionData, dailyStreak }) {
   const { t, lang, isRtl, tr } = useLang();
   const u = useUnits();
   const isHe = lang === 'he';
@@ -1009,7 +1012,7 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
       </div>
 
       {/* Sleep — compact row that opens the sleep sheet (prototype) */}
-      <SleepTracker api={api} showXP={showXP} />
+      <SleepTracker api={api} showXP={showXP} onSaved={onSleepSaved} />
 
       <AdFreeOffer />
     </>
@@ -1325,6 +1328,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           workoutsPerWeek: parseInt(workoutsPerWeek),
         }),
       });
+      dismissBodyPrompt(); // the weight was just confirmed: the weekly "update it" card waits another week
       // Targets moved (weight ≥1 kg or goal changed): hand the change to the
       // nutrition tab, which shows the banner and rebuilds the menu if it may.
       if (saved?.targetChange) {
@@ -1402,7 +1406,12 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     account:  tr('dashboard.account'),
     security: tr('dashboard.security'),
     privacy:  tr('dashboard.privacyData'),
+    adfree:   tr('removeAds.title'),
   };
+
+  // Only where there are ads to remove: the Android app, with ads switched on (or an account that
+  // already paid or invited, so it can still see and manage what it has).
+  const showRemoveAds = adsSupported() && (!!getAdSettings()?.enabled || getEntitledUntil() > Date.now());
 
   const allItems = [
     { screen: 'body',     label: tr('dashboard.weightHeight') },
@@ -1427,6 +1436,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     { screen: 'privacy',  label: tr('dashboard.deleteAccount') },
     { screen: 'privacy',  label: tr('dashboard.foodDataSources') },
     { screen: 'privacy',  label: tr('leaderboard.title') },
+    ...(showRemoveAds ? [{ screen: 'adfree', label: tr('removeAds.inviteTitle') }] : []),
   ];
 
   const goalLabels = {
@@ -1439,6 +1449,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     : 0;
 
   const sections = [
+    ...(showRemoveAds ? [{ id: 'adfree', icon: 'shield', label: tr('removeAds.title'), sub: tr('removeAds.sub') }] : []),
     { id: 'body',     icon: 'user',    label: tr('dashboard.bodyData'),      sub: tr('dashboard.weightHeightGender'),
       value: weight && height ? `${u.bodyWeight(parseFloat(weight))} · ${u.height(parseFloat(height))}` : null },
     { id: 'goal',     icon: 'target',  label: tr('dashboard.trainingGoal'),  sub: tr('dashboard.cutBulkMaintain'),
@@ -1460,7 +1471,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   // The prototype groups the eight sections under three headers.
   const navGroups = [
     { label: tr('dashboard.profile'),            ids: ['body', 'goal', 'equipment', 'account'] },
-    { label: tr('dashboard.preferences'),        ids: ['notif', 'display', 'language', 'access'] },
+    { label: tr('dashboard.preferences'),        ids: [...(showRemoveAds ? ['adfree'] : []), 'notif', 'display', 'language', 'access'] },
     { label: tr('dashboard.privacySecurity'), ids: ['security', 'privacy'] },
   ];
 
@@ -1665,6 +1676,8 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
           <div className="st2-version">{`Areto v${__APP_VERSION__}`}</div>
         </div>
       )}
+
+      {screen === 'adfree' && <RemoveAdsScreen api={api} />}
 
       {/* ── Body data ─────────────────────────────────────────── */}
       {screen === 'body' && (

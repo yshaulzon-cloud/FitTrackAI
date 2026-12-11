@@ -27,7 +27,7 @@ const HOUR_OPTIONS = [
 // Ordered best → worst, matching the prototype's row.
 const QUALITY_OPTIONS = ['great', 'good', 'ok', 'bad'];
 
-export default function SleepTracker({ api, showXP }) {
+export default function SleepTracker({ api, showXP, onSaved }) {
   const { t, lang, isRtl, tr } = useLang();
   const isHe = lang === 'he';
   const [todaySleep, setTodaySleep] = useState(null);
@@ -100,7 +100,9 @@ export default function SleepTracker({ api, showXP }) {
       const res = await api('/sleep/log', { method: 'POST', body: JSON.stringify({ hours, quality }) });
       setTodaySleep(res.sleep);
       setRecommendation(res.recommendation);
-      updateReminderState({ sleepLoggedToday: true }, { isHe });
+      // A sleep log also counts for the streak, so today's streak reminder goes too.
+      updateReminderState({ sleepLoggedToday: true, activityDoneToday: true }, { isHe });
+      if (onSaved) onSaved(); // the streak and its flame are the server's: read them again
       notifySleepChanged(); // workout / nutrition tabs re-read last night's sleep
       if (res.xpResults?.length > 0) {
         for (const xp of res.xpResults) if (xp.xpGained && showXP) showXP(xp);

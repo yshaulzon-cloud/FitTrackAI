@@ -28,7 +28,8 @@ export default function AdFreeOffer() {
 
   return (
     <div className="card ad-offer">
-      <p className="ad-offer__text">{tr('ads.offerText', { v1: settings.rewardedAdFreeHours })}</p>
+      <p className="ad-offer__title">{tr('ads.offerTitle', { count: settings.rewardedAdFreeHours })}</p>
+      <p className="ad-offer__text">{tr('ads.offerText')}</p>
       <button type="button" className="ad-offer__button" onClick={watch} disabled={status === 'loading'}>
         {status === 'loading' ? tr('ads.offerLoading') : tr('ads.offerButton')}
       </button>

@@ -7,6 +7,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(PrintPdfPlugin.class);
+        registerPlugin(AretoBillingPlugin.class);
+        registerPlugin(AretoInstallReferrerPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

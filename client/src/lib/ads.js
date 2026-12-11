@@ -5,10 +5,10 @@
 // Note: the Capacitor plugin object is never returned from an async function (it would be treated
 // as a promise), so each function imports what it needs.
 import { AD_UNITS, TEST_ADS } from './adIds.mjs';
-import { emptyAdState, onAdBreak, afterInterstitial, afterReward, countMeals } from './adPolicy.mjs';
+import { BANNER_GAP, bannerMargin, emptyAdState, onAdBreak, afterInterstitial, afterReward, countMeals } from './adPolicy.mjs';
 
 const STATE_KEY = 'areto_ads_state';
-const BANNER_GAP = 8; // between the banner and the bottom bar, so a tab is not an accidental ad click
+const ENTITLED_KEY = 'areto_ads_entitled';
 
 export const adsSupported = () => typeof window !== 'undefined'
   && window.Capacitor?.isNativePlatform?.() === true
@@ -31,11 +31,33 @@ export function setAdSettings(next) {
 }
 
 export function getAdState() {
+  let own = emptyAdState();
   try {
-    return { ...emptyAdState(), ...JSON.parse(localStorage.getItem(STATE_KEY) || '{}') };
+    own = { ...own, ...JSON.parse(localStorage.getItem(STATE_KEY) || '{}') };
+  } catch { /* storage unavailable or damaged */ }
+  return { ...own, entitledUntil: getEntitledUntil() };
+}
+
+// Until when the account itself has no ads (ms since 1970; 0 = it has none). The server decides;
+// the phone remembers the last answer so the next start does not show an ad before the new one arrives.
+let entitledMemory = 0;
+export function getEntitledUntil() {
+  try {
+    return Number(localStorage.getItem(ENTITLED_KEY)) || 0;
   } catch {
-    return emptyAdState();
+    return entitledMemory;
   }
+}
+// status: the answer of GET /user/ad-free.
+export function applyAdFreeStatus(status) {
+  entitledMemory = Date.parse(status?.adFreeUntil) || 0;
+  try { localStorage.setItem(ENTITLED_KEY, String(entitledMemory)); } catch { /* storage unavailable */ }
+  changed();
+}
+// Signing out: the next account on this phone starts from nothing.
+export function forgetAdFreeStatus() {
+  entitledMemory = 0;
+  try { localStorage.removeItem(ENTITLED_KEY); } catch { /* storage unavailable */ }
 }
 function saveAdState(state) {
   try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
@@ -66,7 +88,7 @@ function start() {
 
 // ── Banner ───────────────────────────────────────────────────────────────────
 let banner = 'none'; // 'none' | 'shown' | 'hidden'
-let bannerMargin = 0;
+let shownMargin = 0;
 let bannerHeight = 0;
 let wanted = { show: false, margin: 0 };
 let queue = Promise.resolve();
@@ -77,10 +99,11 @@ function leaveRoom() {
   document.documentElement.style.setProperty('--ad-space', `${space}px`);
 }
 
-// `barHeight` is the height of the bottom bar the banner sits above. Calls are applied one at a time.
-export function setBanner(show, barHeight = 0) {
+// `barHeight` is the height of the bottom bar the banner sits above, `safeAreaBottom` the part of it
+// that is the system's own inset (see bannerMargin). Calls are applied one at a time.
+export function setBanner(show, barHeight = 0, safeAreaBottom = 0) {
   if (!adsSupported()) return;
-  wanted = { show, margin: show ? Math.round(barHeight) + BANNER_GAP : bannerMargin };
+  wanted = { show, margin: show ? bannerMargin(barHeight, safeAreaBottom) : shownMargin };
   queue = queue.then(applyBanner).catch((err) => console.warn('Ad banner:', err?.message || err));
 }
 
@@ -93,7 +116,7 @@ async function applyBanner() {
     await AdMob.hideBanner();
     banner = 'hidden';
   } else {
-    if (banner !== 'none' && margin !== bannerMargin) {
+    if (banner !== 'none' && margin !== shownMargin) {
       await AdMob.removeBanner();
       banner = 'none';
     }
@@ -111,7 +134,7 @@ async function applyBanner() {
         margin,
         isTesting: TEST_ADS,
       });
-      bannerMargin = margin;
+      shownMargin = margin;
     } else if (banner === 'hidden') {
       await AdMob.resumeBanner();
     }

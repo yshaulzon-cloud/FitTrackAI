@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { eatenSlots, workedOutToday } from './notifPlan.mjs';
+import { eatenSlots, mealTimes, workedOutToday } from './notifPlan.mjs';
 import { cycleStatus } from './workoutCycle.mjs';
 import { updateReminderState, setWorkoutQuietUntil, requestReminderSync } from './notifications';
 
@@ -19,6 +19,9 @@ export function useReminderSync({ todayNutrition, workoutHistory, profile, progr
   // Meals eaten today: manual log entries (by time of day) + ticked menu rows.
   const loggedMeals = todayNutrition?.meals;
   useEffect(() => {
+    // Not loaded yet, or the load failed: say nothing, so what was saved earlier today stays. Saying
+    // "nothing eaten" here would bring back the reminder for a meal that is already logged.
+    if (!loggedMeals) return undefined;
     const compute = () => {
       let menuMeals = [], menuTicked = [];
       try {
@@ -28,7 +31,10 @@ export function useReminderSync({ todayNutrition, workoutHistory, profile, progr
           menuTicked = saved.menuLogged.idxs || [];
         }
       } catch { /* ignore corrupt storage */ }
-      updateReminderState({ eatenSlots: [...eatenSlots({ loggedMeals: loggedMeals || [], menuMeals, menuTicked })].sort() }, { isHe });
+      updateReminderState({
+        eatenSlots: [...eatenSlots({ loggedMeals, menuMeals, menuTicked })].sort(),
+        mealTimes: mealTimes(loggedMeals),
+      }, { isHe });
     };
     compute();
     window.addEventListener('areto:menu-logged', compute);

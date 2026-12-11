@@ -11,6 +11,7 @@ import { useLegal } from '../context/LegalContext';
 import { requestNotificationPermission } from '../lib/notifications';
 import { EQUIPMENT_OPTIONS, GYM_LABEL_KEY, toggleEquipment as pickEquipment, toggleGymKit, isGymKitOn } from '../lib/equipmentPick.mjs';
 import { translateDayName } from '../lib/dayNames.mjs';
+import { CODE_LENGTH, cleanCode, heldInviteCode, holdInviteCode } from '../lib/invite.mjs';
 
 // ─────────────────────────────────────────────────────────────────────
 // Single-flow onboarding: value prop → one question per screen → plan
@@ -98,6 +99,34 @@ function ObCheck() {
 
 async function safeJson(res) {
   try { return await res.json(); } catch { return null; }
+}
+
+// A friend's invite code. Already filled in when the app was installed from their link; otherwise it
+// can be typed. The phone holds it and it goes with the sign-up, whichever button is used.
+function InviteCodeField() {
+  const { tr } = useLang();
+  const [value, setValue] = useState(() => heldInviteCode(localStorage));
+  const [open, setOpen] = useState(() => !!heldInviteCode(localStorage));
+
+  if (!open) {
+    return (
+      <button type="button" className="ra-link-button ra-link-button--start" onClick={() => setOpen(true)}>
+        {tr('removeAds.haveCode')}
+      </button>
+    );
+  }
+  return (
+    <div>
+      <label className="ob-field__label" htmlFor="flow-invite" style={{ display: 'block' }}>{tr('removeAds.codeLabel')}</label>
+      <input
+        id="flow-invite" className="ob-input" style={{ fontSize: 15.5, fontWeight: 600, letterSpacing: '0.1em', textAlign: 'center' }}
+        type="text" dir="ltr" autoComplete="off" autoCapitalize="characters" spellCheck="false" maxLength={CODE_LENGTH + 4}
+        value={value}
+        onChange={(e) => { const typed = e.target.value.toUpperCase(); setValue(typed); holdInviteCode(localStorage, typed); }}
+      />
+      {value && !cleanCode(value) && <p className="ra-note">{tr('removeAds.codeLength', { n: CODE_LENGTH })}</p>}
+    </div>
+  );
 }
 
 export default function OnboardingFlow() {
@@ -636,6 +665,8 @@ export default function OnboardingFlow() {
               <p className="ob-sub">{tr('onboardingFlow.createAnAccountSoYour')}</p>
 
               <div className="ob-body" style={{ gap: 10 }}>
+                <InviteCodeField />
+
                 <button type="button" onClick={handleGoogleSignup} disabled={googleLoading || authLoading} className="ob-google">
                   <GoogleMark />
                   <span>{googleLoading ? (tr('t.loggingIn')) : (tr('common.continueWithGoogle'))}</span>

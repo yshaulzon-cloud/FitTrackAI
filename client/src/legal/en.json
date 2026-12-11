@@ -24,7 +24,8 @@
           "Goals: training goal and weekly workout count.",
           "Activity logs: meals you record, workouts, sleep entries, body measurements, and dated weigh-ins (saved when you update your weight to a new value).",
           "Basic usage metadata: sign-in timestamps and in-app actions.",
-          "XP points per week and, for those who join the weekly leaderboard, a nickname, hidden rows and reports (section 9)."
+          "XP points per week and, for those who join the weekly leaderboard, a nickname, hidden rows and reports (section 9).",
+          "Ad removal: your invite code, the number of friends who signed up with it, until when you see no ads and, if you bought a subscription, its Google Play purchase ID and end date."
         ]
       },
       {
@@ -49,7 +50,8 @@
         "h": "4. Storage and security",
         "p": [
           "Data is stored in MongoDB Atlas over encrypted connections. Passwords are never stored in plaintext — only hashed. Server access is gated by JWT.",
-          "For security and to prevent abuse, a technical log of account actions such as sign-in, password change, data export and account deletion is kept for a limited time at our hosting provider (Render). It contains an internal user ID, a shortened IP address and a coded tag instead of your email address, with no passwords and none of your workout, nutrition or body data. Existing log entries remain until that time ends, even after the account is deleted."
+          "For security and to prevent abuse, a technical log of account actions such as sign-in, password change, data export and account deletion is kept for a limited time at our hosting provider (Render). It contains an internal user ID, a shortened IP address and a coded tag instead of your email address, with no passwords and none of your workout, nutrition or body data. Existing log entries remain until that time ends, even after the account is deleted.",
+          "When someone signs up with an invite code, we keep a hashed code derived from their email address, not the address itself, so that they are not counted twice. It stays even after the account is deleted. The person who invited them only sees how many friends joined, not who they are."
         ]
       },
       {
@@ -64,7 +66,8 @@
           "Resend — sends password reset codes (receives your email address and the code).",
           "Google Sign-In — only if you choose to sign in with Google (we receive your email and name).",
           "Google Fonts — font loading (Google receives the device’s IP address).",
-          "Google AdMob — shows ads in the Android app. When ads are shown, Google’s ad library collects the device’s advertising ID, its IP address (and from it an approximate location), device details, interactions with the ads and diagnostic data, in order to show and measure ads and to prevent fraud. We do not give it your name, email address or your nutrition, workout, sleep or body data. You can reset or delete the advertising ID in your device settings."
+          "Google AdMob — shows ads in the Android app. When ads are shown, Google’s ad library collects the device’s advertising ID, its IP address (and from it an approximate location), device details, interactions with the ads and diagnostic data, in order to show and measure ads and to prevent fraud. We do not give it your name, email address or your nutrition, workout, sleep or body data. You can reset or delete the advertising ID in your device settings.",
+          "Google Play — if you buy a subscription, you pay Google. We never receive your payment details, only a purchase ID that we check with Google. If you installed the app from an invite link, Google Play passes the invite code to the app."
         ]
       },
       {
@@ -199,7 +202,21 @@
         ]
       },
       {
-        "h": "11. Governing law",
+        "h": "11. Removing ads: invites and subscription",
+        "p": [
+          "In the Android app you can remove ads by inviting friends or with a monthly subscription."
+        ],
+        "list": [
+          "For every new person who signs up with your invite code you get 30 days without ads. The days add up, and each person counts once.",
+          "You may not invite yourself or open fake accounts, and we may cancel days obtained that way. These days have no cash value and cannot be transferred.",
+          "The subscription is bought through Google Play. The price is shown before you buy, and the subscription renews automatically every month until you cancel it.",
+          "Days from friends are used first and paid time comes after them. You can subscribe while you still have such days: the first payment is charged when you buy, and the next one is postponed by the days you have left. The same happens when a friend joins during an active subscription. If you cancelled it, the days start when the period you paid for ends.",
+          "You can cancel in Google Play at any time; you then see no ads until the end of the period you paid for. Refunds follow Google Play policy.",
+          "Deleting your account does not cancel the subscription. You have to cancel it in Google Play."
+        ]
+      },
+      {
+        "h": "12. Governing law",
         "p": [
           "These terms are governed by the laws of the State of Israel. Exclusive jurisdiction lies with the competent courts of Tel Aviv."
         ]
@@ -247,14 +264,16 @@
           "All workouts and their history.",
           "Sleep entries and body measurements.",
           "Progression data, XP points, and achievements.",
-          "Your leaderboard nickname, weekly XP and reports on nicknames."
+          "Your leaderboard nickname, weekly XP and reports on nicknames.",
+          "Your invite code, the ad-free days you earned and your subscription details in the app."
         ]
       },
       {
         "h": "Retention period",
         "p": [
           "In-app deletion is immediate — no copy of your data is kept afterward. Email requests are handled within 30 days. The action is irreversible.",
-          "However, a technical security log (type of action, internal ID and shortened IP address, with none of your data content) is kept for a limited time after deletion, to prevent abuse."
+          "However, a technical security log (type of action, internal ID and shortened IP address, with none of your data content) is kept for a limited time after deletion, to prevent abuse.",
+          "If you signed up with an invite code, a hashed code derived from your email address (not the address itself) is kept so that you are not counted twice. Deleting the account does not cancel a Google Play subscription: cancel it there."
         ]
       }
     ]

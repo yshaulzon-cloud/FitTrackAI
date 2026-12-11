@@ -64,9 +64,20 @@ export function eatenSlots({ loggedMeals = [], menuMeals = [], menuTicked = [] }
   return out;
 }
 
+// A meal logged shortly before a meal reminder answers it too, even when the clock puts that meal in
+// another slot (eaten at 10:45 with the lunch reminder set to 11:30).
+export const RECENT_MEAL_MS = 90 * 60 * 1000;
+
+export function mealTimes(loggedMeals = []) {
+  return loggedMeals.map((m) => new Date(m?.time ?? m?.createdAt ?? NaN).getTime()).filter(Number.isFinite);
+}
+
+const ateJustBefore = (times, when) => times.some((t) => t <= when.getTime() && when.getTime() - t <= RECENT_MEAL_MS);
+
 // ── the plan ────────────────────────────────────────────────────────
 // state: {
 //   eatenSlots: Set<'breakfast'|'lunch'|'dinner'>   eaten today (see above)
+//   mealTimes: ms epoch[]                           when today's meals were logged
 //   workedOutToday: boolean
 //   workoutQuietUntil: ms epoch | null               workout goal reached: no workout
 //                                                    reminder before this time
@@ -105,6 +116,7 @@ export function buildPlan({ now = new Date(), prefs, state = {}, isHe = true, wi
         if (quiet) afterQuiet++;
         if (today && type === 'workout' && (state.workedOutToday || state.restDayToday)) continue;
         if (today && cfg.slot && eaten.has(cfg.slot)) continue;             // already ate / logged it
+        if (today && cfg.slot && ateJustBefore(state.mealTimes || [], at(day0, i, time))) continue;
         if (today && type === 'streak' && state.activityDoneToday) continue; // streak is safe today
         if (today && type === 'sleep_prompt' && state.sleepLoggedToday) continue; // already logged
         const when = at(day0, i, time);

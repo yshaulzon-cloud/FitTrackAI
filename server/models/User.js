@@ -63,6 +63,20 @@ const userSchema = new mongoose.Schema(
     },
     onboardingComplete: { type: Boolean, default: false },
     isAdmin: { type: Boolean, default: false },
+    // "Remove ads" (utils/adFree.js). adFreeUntil = the end of the days earned from invited friends.
+    adFreeUntil: { type: Date, default: null },
+    // This account's invite code, made the first time it is asked for. No default: the unique index
+    // skips accounts that do not have the field at all.
+    referralCode: { type: String },
+    referralCount: { type: Number, default: 0, min: 0 },
+    // The Google Play subscription. The purchase token is needed to ask Google again after a renewal
+    // and never leaves the server.
+    subscription: {
+      purchaseToken: { type: String, select: false },
+      expiresAt: { type: Date },
+      autoRenewing: { type: Boolean },
+      checkedAt: { type: Date },
+    },
     // Password-reset state. Stored as a sha256 hash of the 6-digit code (the
     // plaintext code exists only in the email). select:false keeps these out
     // of every routine user query — only the reset endpoint opts in.
@@ -72,6 +86,9 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+userSchema.index({ referralCode: 1 }, { unique: true, sparse: true });
+userSchema.index({ 'subscription.purchaseToken': 1 }, { unique: true, sparse: true });
 
 // Hash password before saving; stamp passwordChangedAt so old tokens are rejected
 userSchema.pre('save', async function (next) {

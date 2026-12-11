@@ -20,7 +20,18 @@ const dayKey = (now) => {
   return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 };
 
-export const isAdFree = (state, now) => state.adFreeUntil > now;
+// Two sources: `adFreeUntil` is this phone's own (a watched video), `entitledUntil` is the account's
+// (a subscription or friends who joined), as the server reports it.
+export const isAdFree = (state, now) => Math.max(state.adFreeUntil || 0, state.entitledUntil || 0) > now;
+
+// Space between the banner and the bottom bar, so a tab is not an accidental ad click.
+export const BANNER_GAP = 8;
+
+// How far from the bottom the native side should put the banner. It adds the system's bottom inset by
+// itself, and the bar's height already includes that inset, so it must not be counted twice.
+export function bannerMargin(barHeight, safeAreaBottom = 0) {
+  return Math.max(0, Math.round(barHeight - safeAreaBottom)) + BANNER_GAP;
+}
 
 // Which screens carry the banner. Workout, Settings and Admin never do.
 export function bannerWanted(settings, state, tab, now) {

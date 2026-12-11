@@ -3,6 +3,9 @@ import { getEffectiveLang } from './LanguageContext';
 import ReauthDialog from '../components/ReauthDialog';
 import { fetchOrNetworkError, readJsonSafe, serverMessage } from '../lib/netError.mjs';
 import { setWorkoutQuietUntil } from '../lib/notifications';
+import { forgetAdFreeStatus } from '../lib/ads';
+import { heldInviteCode, holdInviteCode } from '../lib/invite.mjs';
+import { readInstallInvite } from '../lib/nativeStore';
 import { useLang } from './LanguageContext';
 
 const AuthContext = createContext(null);
@@ -30,6 +33,7 @@ export function AuthProvider({ children }) {
       fetchProfile();
     } else {
       setLoading(false);
+      readInstallInvite(); // installed from a friend's link? keep their code for the sign-up
     }
   }, []);
 
@@ -155,9 +159,10 @@ export function AuthProvider({ children }) {
     const { res, data } = await request(`${API_BASE}/auth/google`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(existingOnly ? { ...credential, existingOnly: true } : credential),
+      body: JSON.stringify(existingOnly ? { ...credential, existingOnly: true } : { ...credential, ...invitedBy() }),
     });
     if (!res.ok) throw new Error(pickMsg(data));
+    if (!existingOnly) holdInviteCode(localStorage, ''); // used, or this account already existed
     if (!deferCommit) commitAuth(data.token, data.user);
     return data;
   }
@@ -169,13 +174,20 @@ export function AuthProvider({ children }) {
     setUser(newUser);
   }
 
+  // A friend's invite code, sent with the sign-up (only when there is one).
+  function invitedBy() {
+    const ref = heldInviteCode(localStorage);
+    return ref ? { ref } : {};
+  }
+
   async function register(email, password) {
     const { res, data } = await request(`${API_BASE}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, ...invitedBy() }),
     });
     if (!res.ok) throw new Error(pickMsg(data));
+    holdInviteCode(localStorage, '');
     localStorage.setItem('token', data.token);
     setToken(data.token);
     setUser(data.user);
@@ -187,6 +199,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('token');
     // "Workout goal reached" belongs to this user: the next one starts with reminders on.
     setWorkoutQuietUntil(null, { sync: false });
+    forgetAdFreeStatus();
     setToken(null);
     setUser(null);
   }

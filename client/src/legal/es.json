@@ -25,7 +25,8 @@
         "Objetivos: objetivo de entrenamiento y número de entrenamientos por semana.",
         "Registros de actividad: comidas que registras, entrenamientos, registros de sueño, medidas corporales y pesajes con fecha (se guardan cuando actualizas tu peso a un valor nuevo).",
         "Metadatos básicos de uso: fechas de inicio de sesión y acciones dentro de la app.",
-        "Puntos de experiencia (XP) por semana y, para quienes se unen a la clasificación semanal, el apodo, las filas ocultadas y las denuncias (sección 9)."
+        "Puntos de experiencia (XP) por semana y, para quienes se unen a la clasificación semanal, el apodo, las filas ocultadas y las denuncias (sección 9).",
+        "Eliminación de anuncios: tu código de invitación, el número de amigos que se registraron con él, hasta cuándo no ves anuncios y, si compraste una suscripción, su identificador de compra de Google Play y la fecha en que termina."
       ] },
       { "h": "2. Cómo los usamos", "p": ["Tus datos se usan solo para:"], "list": [
         "Calcular objetivos de calorías, macros y previsiones de peso personalizados para ti.",
@@ -36,7 +37,8 @@
       { "h": "3. Estimación de comidas", "p": ["El registro de comidas se hace con una base de datos de alimentos local almacenada en el servidor. Cada comida que introduces se identifica y se calcula con los valores de esa base de datos. No se envían consultas a ningún servicio externo de IA para estimar la nutrición."] },
       { "h": "4. Almacenamiento y seguridad", "p": [
         "Los datos se almacenan en MongoDB Atlas con conexiones cifradas. Las contraseñas nunca se guardan en texto plano, solo como hash. El acceso al servidor está controlado con JWT.",
-        "Por seguridad y para evitar abusos, nuestro proveedor de alojamiento (Render) conserva durante un tiempo limitado un registro técnico de acciones de la cuenta, como iniciar sesión, cambiar la contraseña, exportar datos y eliminar la cuenta. Contiene un identificador interno de usuario, una dirección IP abreviada y una etiqueta codificada en lugar de tu correo electrónico, sin contraseñas y sin ningún dato de tus entrenamientos, nutrición o cuerpo. Las entradas existentes permanecen hasta que termine ese plazo, incluso después de eliminar la cuenta."
+        "Por seguridad y para evitar abusos, nuestro proveedor de alojamiento (Render) conserva durante un tiempo limitado un registro técnico de acciones de la cuenta, como iniciar sesión, cambiar la contraseña, exportar datos y eliminar la cuenta. Contiene un identificador interno de usuario, una dirección IP abreviada y una etiqueta codificada en lugar de tu correo electrónico, sin contraseñas y sin ningún dato de tus entrenamientos, nutrición o cuerpo. Las entradas existentes permanecen hasta que termine ese plazo, incluso después de eliminar la cuenta.",
+        "Cuando alguien se registra con un código de invitación, guardamos un código cifrado (hash) derivado de su correo electrónico, no la dirección, para que no se cuente dos veces. Se conserva incluso después de eliminar la cuenta. Quien invitó solo ve cuántos amigos se unieron, no quiénes son."
       ] },
       { "h": "5. Servicios de terceros", "p": ["No vendemos tus datos, y la aplicación no tiene analítica ni informes de fallos de terceros. La aplicación de Android puede mostrar anuncios de Google. Los servicios externos con los que interactuamos son:"], "list": [
         "MongoDB Atlas: almacenamiento de tus datos en la nube.",
@@ -45,7 +47,8 @@
         "Resend: envía los códigos para restablecer la contraseña (recibe tu correo electrónico y el código).",
         "Google Sign-In: solo si decides iniciar sesión con Google (recibimos tu correo y tu nombre).",
         "Google Fonts: carga de fuentes (Google recibe la dirección IP del dispositivo).",
-        "Google AdMob — muestra anuncios en la aplicación de Android. Cuando hay anuncios, la biblioteca publicitaria de Google recoge del dispositivo el ID de publicidad, la dirección IP (y a partir de ella una ubicación aproximada), datos del dispositivo, las interacciones con los anuncios y datos de diagnóstico, para mostrar y medir anuncios y evitar el fraude. No le damos tu nombre, tu correo electrónico ni tus datos de alimentación, entrenamiento, sueño o cuerpo. Puedes restablecer o borrar el ID de publicidad en los ajustes del dispositivo."
+        "Google AdMob — muestra anuncios en la aplicación de Android. Cuando hay anuncios, la biblioteca publicitaria de Google recoge del dispositivo el ID de publicidad, la dirección IP (y a partir de ella una ubicación aproximada), datos del dispositivo, las interacciones con los anuncios y datos de diagnóstico, para mostrar y medir anuncios y evitar el fraude. No le damos tu nombre, tu correo electrónico ni tus datos de alimentación, entrenamiento, sueño o cuerpo. Puedes restablecer o borrar el ID de publicidad en los ajustes del dispositivo.",
+        "Google Play — si compras una suscripción, pagas a Google. Nunca recibimos tus datos de pago, solo un identificador de compra que verificamos con Google. Si instalaste la app desde un enlace de invitación, Google Play le pasa el código a la app."
       ] },
       { "h": "6. Tus derechos", "p": ["En cualquier momento puedes:"], "list": [
         "Editar tu perfil desde Ajustes.",
@@ -94,7 +97,15 @@
         "Un apodo que incumpla las reglas se retira. Un apodo denunciado por tres participantes se retira automáticamente y no se puede volver a elegir.",
         "Podemos retirar un apodo y cerrar una cuenta que incumpla las reglas. También puedes escribirnos a bodysync11@gmail.com."
       ] },
-      { "h": "11. Ley aplicable", "p": ["Estos términos se rigen por las leyes del Estado de Israel. Los tribunales competentes de Tel Aviv tienen jurisdicción exclusiva."] }
+      { "h": "11. Quitar anuncios: invitaciones y suscripción", "p": ["En la app de Android puedes quitar los anuncios invitando amigos o con una suscripción mensual."], "list": [
+        "Por cada persona nueva que se registre con tu código de invitación tienes 30 días sin anuncios. Los días se acumulan y cada persona cuenta una sola vez.",
+        "No puedes invitarte a ti mismo ni abrir cuentas falsas, y podemos anular los días conseguidos así. Estos días no tienen valor en dinero y no se pueden transferir.",
+        "La suscripción se compra a través de Google Play. El precio se muestra antes de comprar y se renueva automáticamente cada mes hasta que la canceles.",
+        "Primero se usan los días obtenidos con amigos y después el tiempo pagado. Puedes suscribirte aunque todavía te queden días: el primer pago se cobra al comprar y el siguiente se aplaza tantos días como te queden. Lo mismo ocurre si un amigo se une mientras tienes una suscripción activa. Si la cancelaste, los días empiezan cuando termine el período que pagaste.",
+        "Puedes cancelar en Google Play cuando quieras; no verás anuncios hasta el final del periodo pagado. Los reembolsos siguen la política de Google Play.",
+        "Eliminar tu cuenta no cancela la suscripción. Tienes que cancelarla en Google Play."
+      ] },
+      { "h": "12. Ley aplicable", "p": ["Estos términos se rigen por las leyes del Estado de Israel. Los tribunales competentes de Tel Aviv tienen jurisdicción exclusiva."] }
     ]
   },
   "deleteAccount": {
@@ -117,11 +128,13 @@
         "Todos los entrenamientos y su historial.",
         "Registros de sueño y medidas corporales.",
         "Datos de progresión, puntos de experiencia (XP) y logros.",
-        "Tu apodo de la clasificación, los XP semanales y las denuncias sobre apodos."
+        "Tu apodo de la clasificación, los XP semanales y las denuncias sobre apodos.",
+        "Tu código de invitación, los días sin anuncios que ganaste y los datos de tu suscripción en la app."
       ] },
       { "h": "Periodo de conservación", "p": [
         "La eliminación desde la app es inmediata: después no se conserva ninguna copia de tus datos. Las solicitudes por correo se tramitan en un plazo de 30 días. La acción es irreversible.",
-        "Sin embargo, un registro técnico de seguridad (tipo de acción, identificador interno y dirección IP abreviada, sin el contenido de tus datos) se conserva durante un tiempo limitado tras la eliminación para evitar abusos."
+        "Sin embargo, un registro técnico de seguridad (tipo de acción, identificador interno y dirección IP abreviada, sin el contenido de tus datos) se conserva durante un tiempo limitado tras la eliminación para evitar abusos.",
+        "Si te registraste con un código de invitación, se conserva un código cifrado (hash) derivado de tu correo electrónico (no la dirección) para que no se te cuente dos veces. Eliminar la cuenta no cancela una suscripción de Google Play: cancélala allí."
       ] }
     ]
   }

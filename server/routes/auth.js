@@ -12,6 +12,7 @@ const { reserveAttempt, clearAttempts, bumpCounter, sleep } = require('../utils/
 const { securityEvent, logError } = require('../utils/securityLog');
 const { strictBody, fail, badRequest } = require('../utils/validate');
 const { DUMMY_HASH } = require('../utils/dummyHash');
+const { creditInviter } = require('../utils/adFree');
 
 const router = express.Router();
 
@@ -23,6 +24,15 @@ router.use((req, res, next) => { res.setHeader('Cache-Control', 'no-store'); nex
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const msg = (he, en, extra = {}) => ({ message: he, messageHe: he, messageEn: en, ...extra });
+
+// A new account that arrived with a friend's invite code (`ref`). Signing up works whatever happens here.
+async function countInvite(req, user) {
+  try {
+    if (await creditInviter(user, req.body.ref)) securityEvent(req, 'referral.counted');
+  } catch (error) {
+    logError('Referral error:', error);
+  }
+}
 
 // Rate limiters (per IP, in memory: they reset when the server restarts). The per-ACCOUNT limits that
 // survive restarts and IP changes are in utils/loginGuard.js (MongoDB).
@@ -152,7 +162,7 @@ async function sendResetEmail(to, code) {
 router.post(
   '/register',
   authLimiter,
-  strictBody(['email', 'password']),
+  strictBody(['email', 'password', 'ref']),
   [emailRule(), body('password').isString().withMessage('יש להזין סיסמה')],
   async (req, res) => {
     try {
@@ -185,6 +195,7 @@ router.post(
       }
       req.userId = String(user._id);
       securityEvent(req, 'register.ok', { email });
+      await countInvite(req, user);
       res.status(201).json({ token: signToken(user), user: userPayload(user) });
     } catch (error) {
       logError('Register error:', error);
@@ -203,7 +214,7 @@ router.post(
 router.post(
   '/google',
   authLimiter,
-  strictBody(['idToken', 'accessToken', 'existingOnly']),
+  strictBody(['idToken', 'accessToken', 'existingOnly', 'ref']),
   [
     body('idToken').optional().isString().isLength({ min: 1, max: 4096 }),
     body('accessToken').optional().isString().isLength({ min: 1, max: 4096 }),
@@ -292,6 +303,7 @@ router.post(
           name,
         });
         securityEvent(req, 'register.google', { email });
+        await countInvite(req, user);
       } else if (name && !user.name) {
         user.name = name;
         await user.save();

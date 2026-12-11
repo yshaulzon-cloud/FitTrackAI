@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readPrefs, writeEnabled, writeTime, writeMaster, writeCategory, writeWeekday, isActive, isQuietTime, getCopy, NOTIF_TYPES, USER_TYPES, COPY } from './notifConfig.mjs';
-import { buildPlan, idFor, epochDay, eatenSlots, slotOfHour, isManagedId, LEGACY_IDS } from './notifPlan.mjs';
+import { buildPlan, idFor, epochDay, eatenSlots, mealTimes, slotOfHour, isManagedId, LEGACY_IDS } from './notifPlan.mjs';
 
 const mem = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)) }; };
 // Wednesday 2026-11-04, 07:50 local
@@ -303,4 +303,19 @@ test('time zones: "ate in that meal window" and the weekly day use the device cl
     return of(buildPlan({ now: new Date(2027, 2, 24, 9, 0), prefs: readPrefs(st), state: {}, isHe: true }), 'weekly').map((n) => n.at.getDay());
   });
   for (const tz of ['Asia/Jerusalem', 'America/New_York', 'UTC']) assert.deepEqual(weeklyDay(tz), [0, 0], tz);
+});
+
+test('a meal logged up to 90 minutes before a meal reminder answers it, whatever slot the clock says', () => {
+  const st = mem(); writeTime(st, 'meal_afternoon', '11:30');
+  const now = new Date(2026, 10, 4, 10, 50);
+  const meals = [{ time: new Date(2026, 10, 4, 10, 45).toISOString() }];
+  const p = plan(st, { eatenSlots: eatenSlots({ loggedMeals: meals }), mealTimes: mealTimes(meals) }, now);
+  assert.equal(of(p, 'meal_afternoon')[0].at.getDate(), 5, 'today is dropped');
+  assert.equal(of(p, 'meal_evening')[0].at.getDate(), 4, 'dinner is far from that meal and stays');
+});
+
+test('a meal from long before the reminder does not cancel it', () => {
+  const meals = [{ time: new Date(2026, 10, 4, 8, 0).toISOString() }];
+  const p = plan(mem(), { mealTimes: mealTimes(meals) }, new Date(2026, 10, 4, 9, 0));
+  assert.equal(of(p, 'meal_afternoon')[0].at.getDate(), 4); // 13:00, five hours later
 });

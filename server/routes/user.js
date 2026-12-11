@@ -14,6 +14,8 @@ const WeeklyXP = require('../models/WeeklyXP');
 const BoardReport = require('../models/BoardReport');
 const AdSettings = require('../models/AdSettings');
 const { toSettings: toAdSettings } = require('../utils/adSettings');
+const { adFreeStatus, applyPurchase, ensureReferralCode, activeUntil } = require('../utils/adFree');
+const { billingReady } = require('../utils/playBilling');
 const { shouldRecordWeighIn, recordWeighIn } = require('../utils/weighIns');
 const { withUserLock } = require('../utils/userLock');
 const { requireRecentAuth } = require('../middleware/recentAuth');
@@ -359,6 +361,63 @@ router.get('/ads', auth, async (req, res) => {
   }
 });
 
+// ── Remove ads (utils/adFree.js) ─────────────────────────────
+// Separate from /user/ads on purpose: that one is the owner's settings, which the admin card saves back whole.
+const adFreeFailed = {
+  message: 'שגיאה בטעינת מצב הפרסומות', messageHe: 'שגיאה בטעינת מצב הפרסומות', messageEn: 'Failed to load your ad status',
+};
+
+router.get('/ad-free', auth, async (req, res) => {
+  try {
+    res.json(await adFreeStatus(req.userId));
+  } catch (error) {
+    logError('Ad-free status error:', error);
+    res.status(500).json(adFreeFailed);
+  }
+});
+
+router.post('/referral-code', auth, strictBody([]), async (req, res) => {
+  try {
+    res.json({ code: await ensureReferralCode(req.userId) });
+  } catch (error) {
+    logError('Referral code error:', error);
+    res.status(500).json({ message: 'לא הצלחנו ליצור קוד הזמנה', messageHe: 'לא הצלחנו ליצור קוד הזמנה', messageEn: 'Could not create an invite code' });
+  }
+});
+
+const purchaseLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => `purchase:${req.userId}`,
+  message: { message: 'יותר מדי בקשות, נסה שוב מאוחר יותר', messageEn: 'Too many requests, try again later' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// The phone reports a Google Play purchase (or a restored one); Google is asked whether it is real.
+router.post(
+  '/subscription',
+  auth,
+  purchaseLimiter,
+  strictBody(['purchaseToken']),
+  [body('purchaseToken').isString().isLength({ min: 10, max: 2000 })],
+  async (req, res) => {
+    const refuse = (status, code, he, en) => res.status(status).json({ code, message: he, messageHe: he, messageEn: en });
+    try {
+      if (fail(req, res)) return;
+      if (!billingReady()) return refuse(503, 'BILLING_OFF', 'התשלום עוד לא זמין', 'Payment is not available yet');
+      const result = await applyPurchase(req.userId, req.body.purchaseToken);
+      securityEvent(req, `subscription.${result}`);
+      if (result === 'unknown') return refuse(400, 'PURCHASE_UNKNOWN', 'גוגל לא זיהתה את הרכישה', 'Google did not recognise this purchase');
+      if (result === 'taken') return refuse(409, 'PURCHASE_TAKEN', 'המנוי הזה כבר מחובר לחשבון אחר', 'This subscription belongs to another account');
+      res.json(await adFreeStatus(req.userId));
+    } catch (error) {
+      logError('Subscription error:', error);
+      refuse(502, 'BILLING_CHECK_FAILED', 'לא הצלחנו לאמת את הרכישה, ננסה שוב בפתיחה הבאה', 'Could not check the purchase, we will try again next time');
+    }
+  }
+);
+
 router.get('/measurements', auth, async (req, res) => {
   try {
     const items = await Measurement.find({ userId: req.userId })
@@ -480,7 +539,7 @@ router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res)
     const own = { userId };
     const strip = '-__v -userId';
     const [user, measurements, nutrition, workouts, sleep, progression, trainingProgram, weighIns, weeklyXp, nicknameReports] = await Promise.all([
-      User.findById(userId).select('email name profile onboardingComplete createdAt updatedAt').lean(),
+      User.findById(userId).select('email name profile onboardingComplete createdAt updatedAt adFreeUntil referralCode referralCount subscription').lean(),
       Measurement.find(own).select(strip).sort({ date: 1 }).lean(),
       Nutrition.find(own).select(strip).sort({ createdAt: 1 }).lean(),
       Workout.find(own).select(strip).sort({ createdAt: 1 }).lean(),
@@ -504,6 +563,12 @@ router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res)
         updatedAt: user.updatedAt || null,
       },
       profile: user.profile || null,
+      removeAds: {
+        inviteCode: user.referralCode || null,
+        friendsJoined: user.referralCount || 0,
+        noAdsUntil: activeUntil(user),
+        subscriptionEnds: user.subscription?.expiresAt || null,
+      },
       measurements,
       nutrition,
       workouts,

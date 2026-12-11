@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import {
-  AD_NUMBER_LIMITS, afterInterstitial, afterReward, bannerWanted, countMeals, emptyAdState, onAdBreak, rewardOffered,
+  AD_NUMBER_LIMITS, BANNER_GAP, afterInterstitial, afterReward, bannerMargin, bannerWanted, countMeals, emptyAdState,
+  onAdBreak, rewardOffered,
 } from './adPolicy.mjs';
 
 const server = createRequire(import.meta.url)('../../../server/utils/adSettings.js');
@@ -74,4 +75,21 @@ test('a watched video removes every ad for the set hours, then they come back', 
   const after = NOW + 13 * 60 * MIN;
   assert.equal(bannerWanted(s, state, 'overview', after), true);
   assert.equal(rewardOffered(s, state, after), true);
+});
+
+test('the banner sits right above the bar: the system inset is counted once', () => {
+  // 81px of bar plus a 48px system inset, which the native side adds again by itself.
+  assert.equal(bannerMargin(129, 48), 81 + BANNER_GAP);
+  assert.equal(bannerMargin(81, 0), 81 + BANNER_GAP);
+  assert.equal(bannerMargin(0, 48), BANNER_GAP, 'never negative');
+});
+
+test('an account without ads (subscription or invited friends): nothing at all until it ends', () => {
+  const s = on({ interstitialEveryMeals: 1, bannerOnNutrition: true });
+  const state = { ...countMeals(emptyAdState(), 5), entitledUntil: NOW + 60 * MIN };
+  assert.equal(bannerWanted(s, state, 'overview', NOW), false);
+  assert.equal(onAdBreak(s, state, 'workout', NOW).show, false);
+  assert.equal(onAdBreak(s, state, 'tab', NOW).show, false);
+  assert.equal(rewardOffered(s, state, NOW), false);
+  assert.equal(bannerWanted(s, state, 'overview', NOW + 61 * MIN), true);
 });
