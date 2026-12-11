@@ -1,13 +1,14 @@
-// The weekly XP table (Journey → Leaders) and its membership controls (also in Settings → Privacy).
+// Journey → Leaders: the public weekly XP table and my private leagues, and the public table's
+// membership controls (also in Settings → Privacy).
 // Opt-in: nothing is shown about anyone until they accept the rules and join with a nickname, and only
 // participants see the table. The server sends nickname, weekly XP, rank, "this is me" and a random row
 // handle for reporting or hiding it (Google Play's user-generated-content rules) — nothing else.
 import { useEffect, useState } from 'react';
 import { useLang } from '../context/LanguageContext';
 import { useLegal } from '../context/LegalContext';
-import { fmtNumber } from '../lib/format.mjs';
 import LineIcon from './LineIcon';
-import { layoutBoard } from '../lib/boardLayout.mjs';
+import BoardTable, { LoadState } from './BoardTable';
+import Leagues from './Leagues';
 
 function useBoard(api) {
   const [board, setBoard] = useState(null);
@@ -84,79 +85,9 @@ function Membership({ api, board, onChange }) {
   );
 }
 
-function LoadState({ failed, onRetry }) {
-  const { tr } = useLang();
-  if (!failed) return <div className="loading"><div className="spinner" /></div>;
-  return (
-    <div className="bdg-empty" style={{ marginTop: 12 }}>
-      <div>{tr('leaderboard.loadError')}</div>
-      <button type="button" className="lb-form__leave" onClick={onRetry}>{tr('common.retry')}</button>
-    </div>
-  );
-}
-
-// The ⋮ of someone else's row, and what it opens: report or hide (Google Play's rules for content users write).
-function MoreButton({ entry, open, onToggle }) {
-  const { tr } = useLang();
-  return (
-    <button type="button" className="lb-row__more" aria-expanded={open}
-      aria-label={tr('leaderboard.options', { v1: entry.nickname })} onClick={onToggle}>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" /></svg>
-    </button>
-  );
-}
-
-function RowActions({ busy, onReport, onHide }) {
-  const { tr } = useLang();
-  return (
-    <div className="lb-row__actions">
-      <button type="button" disabled={busy} onClick={onReport}>{tr('leaderboard.report')}</button>
-      <button type="button" disabled={busy} onClick={onHide}>{tr('leaderboard.hide')}</button>
-    </div>
-  );
-}
-
-// First in the middle and highest. The list order stays first, second, third (for screen readers);
-// only the columns are swapped.
-const PODIUM_COLUMN = [2, 1, 3];
-
-function Podium({ rows, openRow, onToggle }) {
-  const { tr } = useLang();
-  return (
-    <ol className="lb-podium">
-      {PODIUM_COLUMN.map((column, i) => {
-        const e = rows[i];
-        if (!e) {
-          return (
-            <li key={`empty-${column}`} className={`lb-pod lb-pod--${i + 1} lb-pod--empty`} style={{ order: column }} aria-hidden="true">
-              <span className="lb-pod__step" />
-            </li>
-          );
-        }
-        // the real rank decides the height and the medal: two first places stand equally high
-        return (
-          <li key={e.id || 'me'} className={`lb-pod lb-pod--${e.rank <= 3 ? e.rank : 'other'}${e.isMe ? ' lb-pod--me' : ''}`} style={{ order: column }}>
-            <span className="sr-only">{e.rank}</span>
-            <span className="lb-pod__crown">{e.rank === 1 && <LineIcon name="crown" size={30} />}</span>
-            <bdi className="lb-pod__name">{e.nickname}</bdi>
-            {e.isMe && <span className="lb-row__me">{tr('leaderboard.me')}</span>}
-            <span className="lb-pod__xp" dir="ltr">{fmtNumber(e.xp)} XP</span>
-            <span className="lb-pod__step" aria-hidden="true">
-              {e.rank <= 3 ? <LineIcon name="medal" rank={e.rank} size={36} /> : <span className="lb-pod__number">{e.rank}</span>}
-            </span>
-            {e.id && <MoreButton entry={e} open={openRow === e.id} onToggle={() => onToggle(e.id)} />}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-// Journey → Leaders
-export default function Leaderboard({ api, onManage }) {
+function PublicBoard({ api, onManage }) {
   const { tr } = useLang();
   const { board, setBoard, failed, load } = useBoard(api);
-  const [openRow, setOpenRow] = useState(null); // the row whose report / hide buttons are showing
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   if (!board) return <LoadState failed={failed} onRetry={load} />;
@@ -166,11 +97,12 @@ export default function Leaderboard({ api, onManage }) {
     setMessage('');
     try {
       setBoard(await api(`/progression/leaderboard/${path}`, options));
-      setOpenRow(null);
       if (done) setMessage(tr(done));
+      return true;
     } catch (err) {
       console.error('Leaderboard action error:', err);
       setMessage(tr('common.couldnTSaveTryAgain'));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -190,43 +122,12 @@ export default function Leaderboard({ api, onManage }) {
 
   const entries = board.entries || [];
   const scored = board.scored ?? entries.filter((e) => e.xp > 0).length;
-  const { podium, rest, apart } = layoutBoard(entries);
-  const toggle = (id) => setOpenRow(openRow === id ? null : id);
-  const actions = (id) => ({ busy, onReport: () => moderate('report', post(id), 'leaderboard.reported'), onHide: () => moderate('hide', post(id)) });
-  const openOnPodium = podium.find((e) => e.id && e.id === openRow);
-  const row = (e) => (
-    <li key={e.id || 'me'} className={`lb-row${e.rank === 4 || e.rank === 5 ? ' lb-row--high' : ''}${e.isMe ? ' lb-row--me' : ''}`}>
-      <span className="lb-row__rank">{e.xp > 0 ? e.rank : '–'}</span>
-      <span className="lb-row__name">
-        <bdi>{e.nickname}</bdi>
-        {e.isMe && <span className="lb-row__me">{tr('leaderboard.me')}</span>}
-      </span>
-      <span className="lb-row__xp" dir="ltr">{fmtNumber(e.xp)} XP</span>
-      {e.id ? <MoreButton entry={e} open={openRow === e.id} onToggle={() => toggle(e.id)} /> : <span className="lb-row__more" aria-hidden="true" />}
-      {e.id && openRow === e.id && <RowActions {...actions(e.id)} />}
-    </li>
-  );
   return (
     <>
       <div className="lb-week"><LineIcon name="trophy" size={20} /> {tr('leaderboard.week')}</div>
-      {podium.length > 0 && (
-        <div className="lb-stage">
-          <Podium rows={podium} openRow={openRow} onToggle={toggle} />
-          {openOnPodium && (
-            <div className="lb-stage__actions">
-              <bdi>{openOnPodium.nickname}</bdi>
-              <RowActions {...actions(openOnPodium.id)} />
-            </div>
-          )}
-        </div>
-      )}
-      {rest.length > 0 && <ol className="lb-list">{rest.map(row)}</ol>}
-      {apart && (
-        <>
-          {podium.length > 0 && <div className="lb-gap" aria-hidden="true"><i /><i /><i /></div>}
-          <ol className="lb-list">{row(apart)}</ol>
-        </>
-      )}
+      <BoardTable entries={entries} busy={busy}
+        onReport={(id) => moderate('report', post(id), 'leaderboard.reported')}
+        onHide={(id) => moderate('hide', post(id))} />
       {scored === 0 && <p className="lb-note">{tr('leaderboard.empty')}</p>}
       {scored < 2 && <p className="lb-note">{tr('leaderboard.needTwo')}</p>}
       {message && <p className="lb-note" role="status">{message}</p>}
@@ -240,10 +141,51 @@ export default function Leaderboard({ api, onManage }) {
   );
 }
 
-// Settings → Privacy & data: whether I am in the table, and rename / leave.
+// Journey → Leaders. `openLeague`: a league to show straight away (just joined from a link).
+export default function Leaderboard({ api, onManage, openLeague }) {
+  const { tr } = useLang();
+  const [view, setView] = useState(openLeague ? 'leagues' : 'public');
+  const tabs = [['public', tr('leagues.public')], ['leagues', tr('leagues.mine')]];
+  return (
+    <>
+      <div className="lg-switch" role="tablist">
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id}
+            className={`lg-switch__tab${view === id ? ' lg-switch__tab--on' : ''}`} onClick={() => setView(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === 'public' ? <PublicBoard api={api} onManage={onManage} /> : <Leagues api={api} openLeague={openLeague} />}
+    </>
+  );
+}
+
+// Settings → Privacy & data: whether I am in the table, and rename / leave. Somebody who is only in
+// private leagues has a nickname there too, and can change it here.
 export function LeaderboardSettings({ api }) {
   const { tr } = useLang();
   const { board, setBoard, failed, load } = useBoard(api);
+  const [name, setName] = useState(null); // null = not edited
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function rename(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const next = await api('/progression/leagues/nickname', { method: 'PUT', body: JSON.stringify({ nickname: name }) });
+      setBoard({ ...board, nickname: next.nickname });
+      setName(null);
+    } catch (err) {
+      const known = { INVALID_NICKNAME: 'leaderboard.badNickname', NICKNAME_REMOVED: 'leaderboard.nameRemoved' }[err?.code];
+      setError(tr(known || 'common.couldnTSaveTryAgain'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="lb-card">
       <div className="lb-card__title">{tr('leaderboard.title')}</div>
@@ -253,7 +195,25 @@ export function LeaderboardSettings({ api }) {
             <p className="lb-card__text">{tr('leaderboard.explain')}</p>
             <Membership api={api} board={board} onChange={setBoard} />
           </>
-        ) : <p className="lb-card__text">{tr('leaderboard.notJoined')}</p>}
+        ) : (
+          <>
+            <p className="lb-card__text">{tr('leaderboard.notJoined')}</p>
+            {board.nickname && (
+              <form className="lb-form" onSubmit={rename}>
+                <label className="lb-form__label" htmlFor="lg-nickname">{tr('leagues.nicknameIn')}</label>
+                <div className="lb-form__row">
+                  <input id="lg-nickname" className="lb-form__input" value={name ?? board.nickname} maxLength={20}
+                    autoComplete="off" dir="auto" onChange={(e) => setName(e.target.value)} />
+                  <button type="submit" className="lb-form__btn"
+                    disabled={busy || name === null || [...name.trim()].length < 2 || name.trim() === board.nickname}>
+                    {tr('leaderboard.saveNickname')}
+                  </button>
+                </div>
+                {error && <div className="lb-form__error" role="alert">{error}</div>}
+              </form>
+            )}
+          </>
+        )}
     </div>
   );
 }

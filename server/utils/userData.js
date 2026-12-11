@@ -21,11 +21,13 @@ const TrainingProgram = require('../models/TrainingProgram');
 const WeighIn = require('../models/WeighIn');
 const WeeklyXP = require('../models/WeeklyXP');
 const BoardReport = require('../models/BoardReport');
+const League = require('../models/League');
+const LeagueMember = require('../models/LeagueMember');
 const { withUserLock, closeUser } = require('./userLock');
 const { deleteAllFor } = require('./loginGuard');
 
 // Order: the big logs first; Progression / TrainingProgram last (they are recreated lazily from them).
-const USER_DATA_MODELS = [Nutrition, Workout, Sleep, Measurement, WeighIn, WeeklyXP, BoardReport, TrainingProgram, Progression];
+const USER_DATA_MODELS = [Nutrition, Workout, Sleep, Measurement, WeighIn, WeeklyXP, BoardReport, LeagueMember, TrainingProgram, Progression];
 
 function supportsTransactions() {
   if (process.env.DB_TRANSACTIONS === 'off') return false;
@@ -38,10 +40,16 @@ function supportsTransactions() {
 }
 
 async function deleteData(userId, session) {
+  const options = session ? { session } : {};
+  const leagueIds = await LeagueMember.distinct('leagueId', { userId }).session(session);
   const counts = {};
   for (const Model of USER_DATA_MODELS) {
-    const r = await Model.deleteMany({ userId }, session ? { session } : {});
+    const r = await Model.deleteMany({ userId }, options);
     counts[Model.modelName] = r.deletedCount || 0;
+  }
+  // a private league this person was the last member of goes too
+  for (const leagueId of leagueIds) {
+    if (!(await LeagueMember.exists({ leagueId }).session(session))) await League.deleteOne({ _id: leagueId }, options);
   }
   return counts;
 }

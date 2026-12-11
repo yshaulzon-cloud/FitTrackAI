@@ -12,6 +12,8 @@ const TrainingProgram = require('../models/TrainingProgram');
 const WeighIn = require('../models/WeighIn');
 const WeeklyXP = require('../models/WeeklyXP');
 const BoardReport = require('../models/BoardReport');
+const LeagueMember = require('../models/LeagueMember');
+require('../models/League'); // for the populate() in the export
 const AdSettings = require('../models/AdSettings');
 const { toSettings: toAdSettings } = require('../utils/adSettings');
 const { adFreeStatus, applyPurchase, ensureReferralCode, activeUntil } = require('../utils/adFree');
@@ -538,7 +540,7 @@ router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res)
     const userId = req.userId;
     const own = { userId };
     const strip = '-__v -userId';
-    const [user, measurements, nutrition, workouts, sleep, progression, trainingProgram, weighIns, weeklyXp, nicknameReports] = await Promise.all([
+    const [user, measurements, nutrition, workouts, sleep, progression, trainingProgram, weighIns, weeklyXp, nicknameReports, memberships] = await Promise.all([
       User.findById(userId).select('email name profile onboardingComplete createdAt updatedAt adFreeUntil referralCode referralCount subscription').lean(),
       Measurement.find(own).select(strip).sort({ date: 1 }).lean(),
       Nutrition.find(own).select(strip).sort({ createdAt: 1 }).lean(),
@@ -550,6 +552,7 @@ router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res)
       WeeklyXP.find(own).select(strip).sort({ week: 1 }).lean(),
       // nicknames this person reported; who they belong to is the other user's data
       BoardReport.find(own).select('nickname createdAt -_id').sort({ createdAt: 1 }).lean(),
+      LeagueMember.find(own).select('leagueId joinedAt -_id').populate('leagueId', 'code').sort({ joinedAt: 1 }).lean(),
     ]);
     if (!user) return res.status(404).json({ message: 'המשתמש לא נמצא' });
     res.json({
@@ -578,6 +581,7 @@ router.get('/export', auth, exportLimiter, requireRecentAuth(), async (req, res)
       weighIns,
       weeklyXp,
       nicknameReports,
+      privateLeagues: memberships.map((m) => ({ code: m.leagueId?.code || null, joinedAt: m.joinedAt })),
     });
   } catch (error) {
     logError('Export error:', error);

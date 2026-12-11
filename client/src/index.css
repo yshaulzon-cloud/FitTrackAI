@@ -4196,6 +4196,44 @@ span.lb-row__more { cursor: default; }
   background: none; border: none; font-size: 13px; font-family: inherit;
   color: var(--text-3); text-decoration: underline; cursor: pointer;
 }
+/* Private leagues (components/Leagues.jsx) */
+.lg-switch { display: flex; gap: 4px; margin-top: 14px; padding: 4px; border: 1px solid var(--border-faint); border-radius: 14px; background: var(--surface); }
+.lg-switch__tab {
+  flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border: none; border-radius: 10px;
+  background: transparent; color: var(--text-3); font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.lg-switch__tab--on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-1); }
+.lb-card.lb-form .lb-form__label,
+.lb-card.lb-form .lb-rules { margin-top: 12px; }
+.lg-code-input { text-align: center; letter-spacing: .18em; font-weight: 700; }
+.lg-submit { margin-top: 14px; }
+.lg-submit:disabled { opacity: .45; cursor: default; }
+.lg-code {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 12px; padding: 10px 14px; border: 1px dashed var(--border); border-radius: 12px; font-size: 13px; color: var(--text-3);
+}
+.lg-code strong { font-size: 19px; letter-spacing: .14em; color: var(--text-1); }
+.lg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.lg-actions .ra-button { flex: 1 1 130px; width: auto; min-height: 42px; font-size: 14px; }
+.lg-actions--start { margin-bottom: 8px; }
+.lg-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.lg-chip {
+  flex: none; max-width: 100%; padding: 7px 12px; border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--text-3); font-family: inherit; font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+.lg-chip--on { border-color: var(--accent); color: var(--text-1); }
+.lg-leave { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 12px; font-size: 13px; color: var(--text-1); }
+.lg-leave .lb-form__leave { margin: 0; }
+/* "Join this league?" — it can hold the rules and a nickname field, so it may have to scroll */
+.st2-sheet.lg-sheet { max-height: 92vh; overflow-y: auto; }
+.lg-sheet > * { flex: none; }
+.lg-sheet__form { display: flex; flex-direction: column; }
+.lg-sheet__fields { margin-top: 16px; text-align: start; }
+.lg-sheet__fields .lb-form__label { margin-top: 6px; }
+.lg-sheet__form .lb-form__error { text-align: center; }
+.lg-sheet__wait { margin: 28px auto 10px; }
+.lg-sheet .st2-sheet-icon .line-icon { color: var(--accent-text, var(--accent)); }
 
 /* Mobile fixes for progression */
 @media (max-width: 768px) {
@@ -6190,12 +6228,9 @@ svg { overflow: hidden; }
   display: block; margin: 6px auto 0; min-height: 40px; padding: 6px 10px; background: none; border: none;
   color: var(--accent-text, var(--accent)); font-family: inherit; font-size: 14px; text-decoration: underline; cursor: pointer;
 }
-.ra-link-button--start { margin: 0; align-self: flex-start; }
 .ra-fine { margin: 10px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--text-3); }
 .ra-note { margin: 10px 0 0; text-align: center; font-size: 13.5px; color: var(--text-muted); }
-.ra-code { display: flex; justify-content: center; align-items: baseline; gap: 10px; margin: 4px 0 6px; color: var(--text-muted); font-size: 14px; }
-.ra-code strong { font-size: 22px; letter-spacing: 0.12em; color: var(--text-1); }
-.ra-link { margin: 0 0 14px; font-size: 12px; line-height: 1.5; word-break: break-all; text-align: center; color: var(--text-3); }
+.ra-link { margin: 14px 0; font-size: 12px; line-height: 1.5; word-break: break-all; text-align: center; color: var(--text-3); }
 
 .ad-offer__note,
 .ad-set__note { margin: 8px 0 0; font-size: 13px; color: var(--text-muted); }

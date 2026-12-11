@@ -25,7 +25,7 @@
         "Metas: objetivo de treino e número de treinos por semana.",
         "Registros de atividade: refeições que você registra, treinos, registros de sono, medidas corporais e pesagens com data (salvas quando você atualiza seu peso para um novo valor).",
         "Metadados básicos de uso: datas de login e ações dentro do app.",
-        "Pontos de experiência (XP) por semana e, para quem entra no ranking semanal, o apelido, as linhas ocultadas e as denúncias (seção 9).",
+        "Pontos de experiência (XP) por semana e, para quem entra no ranking semanal ou em uma liga privada, o apelido, as suas ligas, as linhas ocultadas e as denúncias (seção 9).",
         "Remoção de anúncios: seu código de convite, o número de amigos que se cadastraram com ele, até quando você não vê anúncios e, se você comprou uma assinatura, o identificador da compra no Google Play e a data de término."
       ] },
       { "h": "2. Como usamos esses dados", "p": ["Seus dados são usados somente para:"], "list": [
@@ -38,7 +38,7 @@
       { "h": "4. Armazenamento e segurança", "p": [
         "Os dados são armazenados no MongoDB Atlas, com conexões criptografadas. As senhas nunca são guardadas em texto simples, apenas como hash. O acesso ao servidor é controlado por JWT.",
         "Por segurança e para evitar abusos, um registro técnico de ações da conta, como login, troca de senha, exportação de dados e exclusão da conta, é mantido por tempo limitado em nosso provedor de hospedagem (Render). Ele contém um identificador interno de usuário, um endereço IP abreviado e uma etiqueta codificada no lugar do seu e-mail, sem senhas e sem nenhum dado dos seus treinos, da sua nutrição ou do seu corpo. As entradas existentes permanecem até o fim desse prazo, mesmo depois que a conta for excluída.",
-        "Quando alguém se cadastra com um código de convite, guardamos um código embaralhado (hash) derivado do e-mail da pessoa, e não o endereço, para que ela não seja contada duas vezes. Ele permanece mesmo depois que a conta é excluída. Quem convidou vê apenas quantos amigos entraram, não quem são."
+        "Quando alguém se cadastra por um link de convite, guardamos um código embaralhado (hash) derivado do e-mail da pessoa, e não o endereço, para que ela não seja contada duas vezes. Ele permanece mesmo depois que a conta é excluída. Quem convidou vê apenas quantos amigos entraram, não quem são."
       ] },
       { "h": "5. Serviços de terceiros", "p": ["Não vendemos seus dados, e o aplicativo não tem ferramentas de análise nem relatórios de falhas de terceiros. O aplicativo Android pode mostrar anúncios do Google. Os serviços externos com os quais interagimos são:"], "list": [
         "MongoDB Atlas: armazenamento dos seus dados na nuvem.",
@@ -57,12 +57,14 @@
       ] },
       { "h": "7. Cookies e armazenamento local", "p": ["Usamos o localStorage do navegador para guardar seu token de autenticação e suas preferências (idioma, tema, notificações). Não usamos cookies de rastreamento."] },
       { "h": "8. Idade mínima", "p": ["O serviço é destinado a pessoas com 13 anos ou mais. Não coletamos intencionalmente dados de menores de 13 anos."] },
-      { "h": "9. Ranking semanal", "p": ["A participação é opcional e só começa depois que você aceita as regras e escolhe um apelido."], "list": [
-        "Os outros participantes veem apenas o seu apelido, o seu XP da semana e a sua posição. Eles não veem seu nome, seu e-mail nem nenhum outro dado.",
-        "O XP semanal é guardado em todas as contas por até 90 dias e só é mostrado a outras pessoas se você tiver entrado no ranking.",
-        "De quem participa guardamos também o apelido, o momento em que as regras foram aceitas, as linhas que você ocultou e os apelidos removidos após denúncias.",
+      { "h": "9. Ranking e ligas privadas", "p": ["A participação no ranking e nas ligas é opcional e só começa depois que você aceita as regras e escolhe um apelido."], "list": [
+        "Os outros veem apenas o seu apelido, o seu XP da semana e a sua posição. Eles não veem seu nome, seu e-mail nem nenhum outro dado.",
+        "Uma liga privada só é vista pelos seus membros. Quem tiver o código ou o link dela pode entrar e, antes de entrar, vê o apelido que dá nome à liga e o número de membros.",
+        "Entrar em uma liga privada não coloca você no ranking público.",
+        "O XP semanal é guardado em todas as contas por até 90 dias e só é mostrado a outras pessoas se você tiver entrado no ranking ou em uma liga.",
+        "De quem participa guardamos também o apelido, o momento em que as regras foram aceitas, as ligas de que você faz parte, as linhas que você ocultou e os apelidos removidos após denúncias.",
         "Uma denúncia sobre um apelido é guardada junto com esse apelido por até 180 dias.",
-        "Você pode sair a qualquer momento, e seu apelido é removido do ranking. Excluir a conta também exclui os seus dados do ranking."
+        "Você pode sair do ranking ou de uma liga a qualquer momento. Uma liga sem membros é excluída, e excluir a conta também exclui todos esses dados."
       ] },
       { "h": "10. Alterações nesta política", "p": ["Atualizaremos este documento se algo importante mudar. A data de «última atualização» aparece no início."] },
       { "h": "11. Contato", "p": ["Dúvidas sobre privacidade? Escreva para bodysync11@gmail.com."] }
@@ -92,13 +94,15 @@
       { "h": "7. Alterações e encerramento", "p": ["Podemos atualizar ou modificar os recursos a qualquer momento. Se encerrarmos o serviço, avisaremos você e permitiremos que baixe seus dados."] },
       { "h": "8. Limitação de responsabilidade", "p": ["O Areto, seus fundadores e colaboradores não são responsáveis por nenhum dano direto ou indireto decorrente do uso do serviço, inclusive mudanças na sua condição física ou de saúde baseadas nas recomendações do app."] },
       { "h": "9. Rescisão", "p": ["Você pode excluir sua conta a qualquer momento em Configurações. Podemos suspender contas que violem estes termos."] },
-      { "h": "10. Ranking e apelidos", "p": ["Para entrar no ranking é preciso aceitar as regras dele. O apelido é um conteúdo criado por você e visto pelos outros participantes."], "list": [
+      { "h": "10. Ranking, ligas e apelidos", "p": ["Para entrar no ranking ou em uma liga privada é preciso aceitar as regras. O apelido é um conteúdo criado por você e visto pelos outros participantes."], "list": [
+        "Compartilhar o código ou o link de uma liga permite que qualquer pessoa que o receba entre nela.",
+        "A liga leva o nome do apelido do membro mais antigo. Você pode participar de até 5 ligas, e cada liga aceita até 50 membros.",
         "Você pode denunciar ou ocultar um apelido pelos três pontos ao lado da linha.",
         "Um apelido que viole as regras é removido. Um apelido denunciado por três participantes é removido automaticamente e não pode ser escolhido de novo.",
         "Podemos remover um apelido e encerrar uma conta que viole as regras. Você também pode nos escrever em bodysync11@gmail.com."
       ] },
       { "h": "11. Remover anúncios: convites e assinatura", "p": ["No app Android você pode remover os anúncios convidando amigos ou com uma assinatura mensal."], "list": [
-        "Para cada pessoa nova que se cadastrar com seu código de convite você ganha 30 dias sem anúncios. Os dias se acumulam e cada pessoa conta uma só vez.",
+        "Para cada pessoa nova que instalar o app pelo seu link de convite e se cadastrar você ganha 30 dias sem anúncios. Os dias se acumulam e cada pessoa conta uma só vez.",
         "Não é permitido convidar a si mesmo nem abrir contas falsas, e podemos cancelar os dias obtidos assim. Esses dias não têm valor em dinheiro e não podem ser transferidos.",
         "A assinatura é comprada pelo Google Play. O preço aparece antes da compra e ela renova automaticamente todo mês até você cancelar.",
         "Primeiro são usados os dias ganhos com amigos e depois o tempo pago. Você pode assinar mesmo que ainda tenha esses dias: o primeiro pagamento é cobrado na compra e o seguinte é adiado pelos dias que restam. O mesmo acontece quando um amigo entra durante uma assinatura ativa. Se você a cancelou, os dias começam quando terminar o período pago.",
@@ -128,13 +132,13 @@
         "Todos os treinos e seu histórico.",
         "Registros de sono e medidas corporais.",
         "Dados de progressão, pontos de experiência (XP) e conquistas.",
-        "Seu apelido no ranking, o XP semanal e as denúncias sobre apelidos.",
+        "Seu apelido no ranking e nas ligas, as ligas de que você faz parte, o XP semanal e as denúncias sobre apelidos.",
         "Seu código de convite, os dias sem anúncios que você ganhou e os dados da sua assinatura no app."
       ] },
       { "h": "Prazo de retenção", "p": [
         "A exclusão pelo app é imediata: nenhuma cópia dos seus dados é mantida depois. Os pedidos por e-mail são tratados em até 30 dias. A ação é irreversível.",
         "No entanto, um registro técnico de segurança (tipo de ação, identificador interno e endereço IP abreviado, sem nenhum conteúdo dos seus dados) é mantido por tempo limitado após a exclusão, para evitar abusos.",
-        "Se você se cadastrou com um código de convite, um código embaralhado (hash) derivado do seu e-mail (não o endereço) é mantido para que você não seja contado duas vezes. Excluir a conta não cancela uma assinatura do Google Play: cancele por lá."
+        "Se você se cadastrou por um link de convite, um código embaralhado (hash) derivado do seu e-mail (não o endereço) é mantido para que você não seja contado duas vezes. Excluir a conta não cancela uma assinatura do Google Play: cancele por lá."
       ] }
     ]
   }

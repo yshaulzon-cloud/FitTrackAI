@@ -1,8 +1,10 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const auth = require('../middleware/auth');
 const Workout = require('../models/Workout');
 const { getProgressionStatus, getProgression } = require('../utils/progression');
 const board = require('../utils/leaderboard');
+const leagues = require('../utils/leagues');
 const { strictBody } = require('../utils/validate');
 const { withUserLock } = require('../utils/userLock');
 const { generateBMIAnalysis } = require('../utils/calculations');
@@ -91,6 +93,10 @@ const BOARD_ERRORS = {
   NICKNAME_REMOVED: [400, 'הכינוי הזה הוסר מהטבלה, צריך לבחור אחר', 'This nickname was removed from the table, pick another'],
   NOT_JOINED: [403, 'רק משתתפים בטבלה יכולים לדווח', 'Only participants can report'],
   ROW_NOT_FOUND: [404, 'השורה כבר לא בטבלה', 'That row is no longer in the table'],
+  NICKNAME_REQUIRED: [400, 'צריך לבחור כינוי', 'Pick a nickname first'],
+  CODE_NOT_FOUND: [404, 'לא מצאנו ליגה עם הקוד הזה', 'No league has this code'],
+  LEAGUE_FULL: [409, 'הליגה מלאה', 'This league is full'],
+  TOO_MANY_LEAGUES: [409, `אפשר להיות בעד ${leagues.MAX_LEAGUES} ליגות`, `You can be in up to ${leagues.MAX_LEAGUES} leagues`],
 };
 
 function boardError(res, code) {
@@ -137,5 +143,77 @@ router.post('/leaderboard/hide', auth, strictBody(['id']), boardRoute(async (req
 }));
 
 router.delete('/leaderboard/hidden', auth, strictBody([]), boardRoute((req) => board.showHidden(req.userId)));
+
+// ── Private leagues (utils/leagues.js) ──────────────────
+// GET    /progression/leagues                                       → my nickname and my leagues with their tables
+// POST   /progression/leagues {nickname?, acceptRules?}             → make one
+// POST   /progression/leagues/join {code, nickname?, acceptRules?}  → enter one
+// GET    /progression/leagues/preview/:code                         → whose it is, before entering
+// PUT    /progression/leagues/nickname {nickname, acceptRules?}     → choose or change my nickname
+// DELETE /progression/leagues/:code                                 → leave it
+// Reporting and hiding a row use the /leaderboard routes above. All but the preview answer with my
+// leagues as they now are; making or entering one adds `opened`: its code.
+function leagueRoute(action) {
+  return async (req, res) => {
+    try {
+      const result = (await action(req)) || {};
+      if (result.code) return boardError(res, result.code);
+      res.json({ ...(await leagues.leaguesFor(req.userId)), ...(result.opened && { opened: result.opened }) });
+    } catch (error) {
+      logError('League error:', error);
+      res.status(500).json({ message: 'שגיאה בליגה', messageHe: 'שגיאה בליגה', messageEn: 'The league could not be updated' });
+    }
+  };
+}
+
+// Trying codes is limited, so nobody can find a league by guessing.
+const codeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyGenerator: (req) => `league-code:${req.userId}`,
+  message: { message: 'יותר מדי ניסיונות, נסה שוב בעוד כמה דקות', messageEn: 'Too many tries, try again in a few minutes' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// → the new nickname (cleaned), undefined when none was sent, null when it is not allowed
+const sentNickname = (req) => (req.body.nickname === undefined ? undefined : board.cleanNickname(req.body.nickname));
+const needDocument = (req) => withUserLock(req.userId, () => getProgression(req.userId));
+
+router.get('/leagues', auth, leagueRoute(() => null));
+
+router.post('/leagues', auth, strictBody(['nickname', 'acceptRules']), leagueRoute(async (req) => {
+  const nickname = sentNickname(req);
+  if (nickname === null) return { code: 'INVALID_NICKNAME' };
+  await needDocument(req);
+  return leagues.create(req.userId, nickname, req.body.acceptRules);
+}));
+
+router.post('/leagues/join', auth, codeLimiter, strictBody(['code', 'nickname', 'acceptRules']), leagueRoute(async (req) => {
+  const nickname = sentNickname(req);
+  if (nickname === null) return { code: 'INVALID_NICKNAME' };
+  await needDocument(req);
+  return leagues.join(req.userId, req.body.code, nickname, req.body.acceptRules);
+}));
+
+router.get('/leagues/preview/:code', auth, codeLimiter, async (req, res) => {
+  try {
+    const found = await leagues.preview(req.userId, req.params.code);
+    if (!found) return boardError(res, 'CODE_NOT_FOUND');
+    res.json(found);
+  } catch (error) {
+    logError('League preview error:', error);
+    res.status(500).json({ message: 'שגיאה בליגה', messageHe: 'שגיאה בליגה', messageEn: 'The league could not be loaded' });
+  }
+});
+
+router.put('/leagues/nickname', auth, strictBody(['nickname', 'acceptRules']), leagueRoute(async (req) => {
+  const nickname = board.cleanNickname(req.body.nickname);
+  if (!nickname) return { code: 'INVALID_NICKNAME' };
+  await needDocument(req);
+  return board.setIdentity(req.userId, nickname, req.body.acceptRules);
+}));
+
+router.delete('/leagues/:code', auth, strictBody([]), leagueRoute((req) => leagues.leave(req.userId, req.params.code)));
 
 module.exports = router;

@@ -25,7 +25,7 @@
         "Objetivos: objetivo de entrenamiento y número de entrenamientos por semana.",
         "Registros de actividad: comidas que registras, entrenamientos, registros de sueño, medidas corporales y pesajes con fecha (se guardan cuando actualizas tu peso a un valor nuevo).",
         "Metadatos básicos de uso: fechas de inicio de sesión y acciones dentro de la app.",
-        "Puntos de experiencia (XP) por semana y, para quienes se unen a la clasificación semanal, el apodo, las filas ocultadas y las denuncias (sección 9).",
+        "Puntos de experiencia (XP) por semana y, para quienes se unen a la clasificación semanal o a una liga privada, el apodo, sus ligas, las filas ocultadas y las denuncias (sección 9).",
         "Eliminación de anuncios: tu código de invitación, el número de amigos que se registraron con él, hasta cuándo no ves anuncios y, si compraste una suscripción, su identificador de compra de Google Play y la fecha en que termina."
       ] },
       { "h": "2. Cómo los usamos", "p": ["Tus datos se usan solo para:"], "list": [
@@ -38,7 +38,7 @@
       { "h": "4. Almacenamiento y seguridad", "p": [
         "Los datos se almacenan en MongoDB Atlas con conexiones cifradas. Las contraseñas nunca se guardan en texto plano, solo como hash. El acceso al servidor está controlado con JWT.",
         "Por seguridad y para evitar abusos, nuestro proveedor de alojamiento (Render) conserva durante un tiempo limitado un registro técnico de acciones de la cuenta, como iniciar sesión, cambiar la contraseña, exportar datos y eliminar la cuenta. Contiene un identificador interno de usuario, una dirección IP abreviada y una etiqueta codificada en lugar de tu correo electrónico, sin contraseñas y sin ningún dato de tus entrenamientos, nutrición o cuerpo. Las entradas existentes permanecen hasta que termine ese plazo, incluso después de eliminar la cuenta.",
-        "Cuando alguien se registra con un código de invitación, guardamos un código cifrado (hash) derivado de su correo electrónico, no la dirección, para que no se cuente dos veces. Se conserva incluso después de eliminar la cuenta. Quien invitó solo ve cuántos amigos se unieron, no quiénes son."
+        "Cuando alguien se registra a través de un enlace de invitación, guardamos un código cifrado (hash) derivado de su correo electrónico, no la dirección, para que no se cuente dos veces. Se conserva incluso después de eliminar la cuenta. Quien invitó solo ve cuántos amigos se unieron, no quiénes son."
       ] },
       { "h": "5. Servicios de terceros", "p": ["No vendemos tus datos, y la aplicación no tiene analítica ni informes de fallos de terceros. La aplicación de Android puede mostrar anuncios de Google. Los servicios externos con los que interactuamos son:"], "list": [
         "MongoDB Atlas: almacenamiento de tus datos en la nube.",
@@ -57,12 +57,14 @@
       ] },
       { "h": "7. Cookies y almacenamiento local", "p": ["Usamos el localStorage del navegador para guardar tu token de autenticación y tus preferencias (idioma, tema, notificaciones). No usamos cookies de seguimiento."] },
       { "h": "8. Edad mínima", "p": ["El servicio está dirigido a personas de 13 años o más. No recopilamos a sabiendas datos de menores de 13 años."] },
-      { "h": "9. Clasificación semanal", "p": ["Participar es opcional y solo ocurre después de aceptar las reglas y elegir un apodo."], "list": [
-        "Los demás participantes solo ven tu apodo, tus XP de la semana y tu puesto. No ven tu nombre, tu correo electrónico ni ningún otro dato.",
-        "Los XP semanales se conservan en todas las cuentas hasta 90 días y solo se muestran a otras personas si te has unido.",
-        "De quienes participan guardamos además el apodo, el momento en que se aceptaron las reglas, las filas que ocultaste y los apodos retirados tras denuncias.",
+      { "h": "9. Clasificación y ligas privadas", "p": ["Participar en la clasificación y en las ligas es opcional y solo ocurre después de aceptar las reglas y elegir un apodo."], "list": [
+        "Los demás solo ven tu apodo, tus XP de la semana y tu puesto. No ven tu nombre, tu correo electrónico ni ningún otro dato.",
+        "Una liga privada solo la ven sus miembros. Quien tenga su código o su enlace puede unirse, y antes de unirse ve el apodo que da nombre a la liga y el número de miembros.",
+        "Unirte a una liga privada no te añade a la clasificación pública.",
+        "Los XP semanales se conservan en todas las cuentas hasta 90 días y solo se muestran a otras personas si te has unido a la clasificación o a una liga.",
+        "De quienes participan guardamos además el apodo, el momento en que se aceptaron las reglas, las ligas a las que perteneces, las filas que ocultaste y los apodos retirados tras denuncias.",
         "Una denuncia sobre un apodo se conserva junto con ese apodo hasta 180 días.",
-        "Puedes salir en cualquier momento y tu apodo se retira de la clasificación. Al eliminar tu cuenta se eliminan también tus datos de la clasificación."
+        "Puedes salir de la clasificación o de una liga en cualquier momento. Una liga sin miembros se elimina, y al eliminar tu cuenta se eliminan también todos estos datos."
       ] },
       { "h": "10. Cambios en esta política", "p": ["Actualizaremos este documento si cambia algo importante. La fecha de «última actualización» aparece al principio."] },
       { "h": "11. Contacto", "p": ["¿Preguntas sobre privacidad? Escríbenos a bodysync11@gmail.com."] }
@@ -92,13 +94,15 @@
       { "h": "7. Cambios e interrupción del servicio", "p": ["Podemos actualizar o modificar las funciones en cualquier momento. Si dejamos de ofrecer el servicio, te avisaremos y te permitiremos descargar tus datos."] },
       { "h": "8. Limitación de responsabilidad", "p": ["Areto, sus fundadores y colaboradores no son responsables de ningún daño directo o indirecto derivado del uso del servicio, incluidos los cambios en tu estado físico o de salud basados en las recomendaciones de la app."] },
       { "h": "9. Terminación", "p": ["Puedes eliminar tu cuenta en cualquier momento desde Ajustes. Podemos suspender las cuentas que infrinjan estos términos."] },
-      { "h": "10. Clasificación y apodos", "p": ["Para unirte a la clasificación debes aceptar sus reglas. El apodo es contenido que tú creas y que los demás participantes ven."], "list": [
+      { "h": "10. Clasificación, ligas y apodos", "p": ["Para unirte a la clasificación o a una liga privada debes aceptar las reglas. El apodo es contenido que tú creas y que los demás participantes ven."], "list": [
+        "Compartir el código o el enlace de una liga permite unirse a cualquiera que lo reciba.",
+        "Una liga lleva el nombre del apodo de su miembro más antiguo. Puedes estar en un máximo de 5 ligas, y cada liga admite hasta 50 miembros.",
         "Puedes denunciar u ocultar un apodo con los tres puntos que hay junto a su fila.",
         "Un apodo que incumpla las reglas se retira. Un apodo denunciado por tres participantes se retira automáticamente y no se puede volver a elegir.",
         "Podemos retirar un apodo y cerrar una cuenta que incumpla las reglas. También puedes escribirnos a bodysync11@gmail.com."
       ] },
       { "h": "11. Quitar anuncios: invitaciones y suscripción", "p": ["En la app de Android puedes quitar los anuncios invitando amigos o con una suscripción mensual."], "list": [
-        "Por cada persona nueva que se registre con tu código de invitación tienes 30 días sin anuncios. Los días se acumulan y cada persona cuenta una sola vez.",
+        "Por cada persona nueva que instale la aplicación a través de tu enlace de invitación y se registre tienes 30 días sin anuncios. Los días se acumulan y cada persona cuenta una sola vez.",
         "No puedes invitarte a ti mismo ni abrir cuentas falsas, y podemos anular los días conseguidos así. Estos días no tienen valor en dinero y no se pueden transferir.",
         "La suscripción se compra a través de Google Play. El precio se muestra antes de comprar y se renueva automáticamente cada mes hasta que la canceles.",
         "Primero se usan los días obtenidos con amigos y después el tiempo pagado. Puedes suscribirte aunque todavía te queden días: el primer pago se cobra al comprar y el siguiente se aplaza tantos días como te queden. Lo mismo ocurre si un amigo se une mientras tienes una suscripción activa. Si la cancelaste, los días empiezan cuando termine el período que pagaste.",
@@ -128,13 +132,13 @@
         "Todos los entrenamientos y su historial.",
         "Registros de sueño y medidas corporales.",
         "Datos de progresión, puntos de experiencia (XP) y logros.",
-        "Tu apodo de la clasificación, los XP semanales y las denuncias sobre apodos.",
+        "Tu apodo en la clasificación y en las ligas, las ligas a las que perteneces, los XP semanales y las denuncias sobre apodos.",
         "Tu código de invitación, los días sin anuncios que ganaste y los datos de tu suscripción en la app."
       ] },
       { "h": "Periodo de conservación", "p": [
         "La eliminación desde la app es inmediata: después no se conserva ninguna copia de tus datos. Las solicitudes por correo se tramitan en un plazo de 30 días. La acción es irreversible.",
         "Sin embargo, un registro técnico de seguridad (tipo de acción, identificador interno y dirección IP abreviada, sin el contenido de tus datos) se conserva durante un tiempo limitado tras la eliminación para evitar abusos.",
-        "Si te registraste con un código de invitación, se conserva un código cifrado (hash) derivado de tu correo electrónico (no la dirección) para que no se te cuente dos veces. Eliminar la cuenta no cancela una suscripción de Google Play: cancélala allí."
+        "Si te registraste a través de un enlace de invitación, se conserva un código cifrado (hash) derivado de tu correo electrónico (no la dirección) para que no se te cuente dos veces. Eliminar la cuenta no cancela una suscripción de Google Play: cancélala allí."
       ] }
     ]
   }

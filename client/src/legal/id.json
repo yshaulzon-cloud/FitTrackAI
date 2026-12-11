@@ -25,7 +25,7 @@
         "Tujuan: tujuan latihan dan jumlah latihan per minggu.",
         "Catatan aktivitas: makanan yang Anda catat, latihan, catatan tidur, ukuran tubuh, dan penimbangan bertanggal (disimpan saat Anda memperbarui berat badan ke nilai baru).",
         "Metadata penggunaan dasar: waktu masuk dan tindakan di dalam aplikasi.",
-        "Poin XP per minggu dan, bagi yang bergabung dengan peringkat mingguan, nama panggilan, baris yang disembunyikan, serta laporan (bagian 9).",
+        "Poin XP per minggu dan, bagi yang bergabung dengan peringkat mingguan atau liga pribadi, nama panggilan, liga yang diikuti, baris yang disembunyikan, serta laporan (bagian 9).",
         "Penghapusan iklan: kode undanganmu, jumlah teman yang mendaftar dengan kode itu, sampai kapan kamu tidak melihat iklan, dan jika kamu membeli langganan, ID pembelian Google Play serta tanggal berakhirnya."
       ] },
       { "h": "2. Cara kami menggunakannya", "p": ["Data Anda hanya digunakan untuk:"], "list": [
@@ -38,7 +38,7 @@
       { "h": "4. Penyimpanan dan keamanan", "p": [
         "Data disimpan di MongoDB Atlas melalui koneksi terenkripsi. Kata sandi tidak pernah disimpan sebagai teks biasa, hanya dalam bentuk hash. Akses ke server dikendalikan dengan JWT.",
         "Demi keamanan dan untuk mencegah penyalahgunaan, log teknis tindakan akun seperti masuk, ganti kata sandi, ekspor data, dan penghapusan akun disimpan untuk waktu terbatas di penyedia hosting kami (Render). Log ini berisi ID pengguna internal, alamat IP yang dipersingkat, dan label berkode sebagai pengganti alamat email Anda, tanpa kata sandi dan tanpa data latihan, nutrisi, atau tubuh Anda. Entri log yang sudah ada tetap tersimpan sampai masa tersebut berakhir, bahkan setelah akun dihapus.",
-        "Saat seseorang mendaftar dengan kode undangan, kami menyimpan kode hash dari alamat emailnya, bukan alamatnya, agar ia tidak dihitung dua kali. Kode itu tetap disimpan meskipun akunnya dihapus. Orang yang mengundang hanya melihat berapa teman yang bergabung, bukan siapa mereka."
+        "Saat seseorang mendaftar lewat tautan undangan, kami menyimpan kode hash dari alamat emailnya, bukan alamatnya, agar ia tidak dihitung dua kali. Kode itu tetap disimpan meskipun akunnya dihapus. Orang yang mengundang hanya melihat berapa teman yang bergabung, bukan siapa mereka."
       ] },
       { "h": "5. Layanan pihak ketiga", "p": ["Kami tidak menjual data Anda, dan aplikasi ini tidak memiliki analitik atau pelaporan kerusakan pihak ketiga. Aplikasi Android dapat menampilkan iklan dari Google. Layanan luar yang berinteraksi dengan kami adalah:"], "list": [
         "MongoDB Atlas — penyimpanan data Anda di cloud.",
@@ -57,12 +57,14 @@
       ] },
       { "h": "7. Cookie dan penyimpanan lokal", "p": ["Kami menggunakan localStorage peramban untuk menyimpan token autentikasi dan preferensi Anda (bahasa, tema, notifikasi). Tidak ada cookie pelacak."] },
       { "h": "8. Usia minimum", "p": ["Layanan ini ditujukan bagi pengguna berusia 13 tahun ke atas. Kami tidak dengan sengaja mengumpulkan data dari pengguna di bawah 13 tahun."] },
-      { "h": "9. Peringkat mingguan", "p": ["Keikutsertaan bersifat opsional, dan baru dimulai setelah Anda menyetujui aturan dan memilih nama panggilan."], "list": [
-        "Peserta lain hanya melihat nama panggilan Anda, XP minggu itu, dan peringkat Anda. Mereka tidak melihat nama, alamat email, atau data lain milik Anda.",
-        "XP mingguan disimpan untuk setiap akun paling lama 90 hari, dan hanya ditampilkan kepada orang lain jika Anda bergabung.",
-        "Untuk peserta, kami juga menyimpan nama panggilan, waktu aturan disetujui, baris yang Anda sembunyikan, dan nama panggilan yang dihapus setelah dilaporkan.",
+      { "h": "9. Peringkat dan liga pribadi", "p": ["Keikutsertaan dalam peringkat dan liga bersifat opsional, dan baru dimulai setelah Anda menyetujui aturan dan memilih nama panggilan."], "list": [
+        "Orang lain hanya melihat nama panggilan Anda, XP minggu itu, dan peringkat Anda. Mereka tidak melihat nama, alamat email, atau data lain milik Anda.",
+        "Liga pribadi hanya dapat dilihat oleh anggotanya. Siapa pun yang memiliki kode atau tautannya dapat bergabung, dan sebelum bergabung dapat melihat nama panggilan yang menjadi nama liga serta jumlah anggotanya.",
+        "Bergabung dengan liga pribadi tidak memasukkan Anda ke peringkat publik.",
+        "XP mingguan disimpan untuk setiap akun paling lama 90 hari, dan hanya ditampilkan kepada orang lain jika Anda bergabung dengan peringkat atau liga.",
+        "Untuk peserta, kami juga menyimpan nama panggilan, waktu aturan disetujui, liga yang Anda ikuti, baris yang Anda sembunyikan, dan nama panggilan yang dihapus setelah dilaporkan.",
         "Laporan tentang suatu nama panggilan disimpan bersama nama itu paling lama 180 hari.",
-        "Anda dapat keluar kapan saja dan nama panggilan Anda dihapus dari peringkat. Menghapus akun juga menghapus data peringkat Anda."
+        "Anda dapat keluar dari peringkat atau liga kapan saja. Liga tanpa anggota akan dihapus, dan menghapus akun juga menghapus semua data ini."
       ] },
       { "h": "10. Perubahan kebijakan ini", "p": ["Kami akan memperbarui dokumen ini jika ada perubahan penting. Tanggal “terakhir diperbarui” ditampilkan di bagian atas."] },
       { "h": "11. Kontak", "p": ["Ada pertanyaan tentang privasi? Kirim email ke bodysync11@gmail.com."] }
@@ -92,13 +94,15 @@
       { "h": "7. Perubahan dan penghentian", "p": ["Kami dapat memperbarui atau mengubah fitur kapan saja. Jika kami menghentikan layanan, kami akan memberi tahu Anda dan memungkinkan Anda mengunduh data Anda."] },
       { "h": "8. Batasan tanggung jawab", "p": ["Areto, para pendirinya, dan para kontributornya tidak bertanggung jawab atas kerugian langsung maupun tidak langsung yang timbul dari penggunaan layanan, termasuk perubahan kondisi fisik atau kesehatan Anda berdasarkan rekomendasi di dalam aplikasi."] },
       { "h": "9. Penghentian akun", "p": ["Anda dapat menghapus akun kapan saja melalui Pengaturan. Kami dapat menangguhkan akun yang melanggar ketentuan ini."] },
-      { "h": "10. Peringkat dan nama panggilan", "p": ["Untuk bergabung dengan peringkat Anda harus menyetujui aturannya. Nama panggilan adalah konten yang Anda buat, dan peserta lain melihatnya."], "list": [
+      { "h": "10. Peringkat, liga, dan nama panggilan", "p": ["Untuk bergabung dengan peringkat atau liga pribadi Anda harus menyetujui aturannya. Nama panggilan adalah konten yang Anda buat, dan peserta lain melihatnya."], "list": [
+        "Membagikan kode atau tautan liga memungkinkan siapa pun yang menerimanya untuk bergabung.",
+        "Liga dinamai sesuai nama panggilan anggota terlamanya. Anda dapat mengikuti paling banyak 5 liga, dan setiap liga menampung hingga 50 anggota.",
         "Anda dapat melaporkan atau menyembunyikan nama panggilan lewat tiga titik di samping barisnya.",
         "Nama panggilan yang melanggar aturan akan dihapus. Nama yang dilaporkan oleh tiga peserta dihapus otomatis dan tidak dapat dipilih lagi.",
         "Kami dapat menghapus nama panggilan dan menutup akun yang melanggar aturan. Anda juga dapat menghubungi kami di bodysync11@gmail.com."
       ] },
       { "h": "11. Menghapus iklan: undangan dan langganan", "p": ["Di aplikasi Android kamu bisa menghapus iklan dengan mengundang teman atau dengan langganan bulanan."], "list": [
-        "Untuk setiap orang baru yang mendaftar dengan kode undanganmu, kamu mendapat 30 hari tanpa iklan. Harinya terus bertambah, dan setiap orang dihitung satu kali.",
+        "Untuk setiap orang baru yang memasang aplikasi lewat tautan undanganmu lalu mendaftar, kamu mendapat 30 hari tanpa iklan. Harinya terus bertambah, dan setiap orang dihitung satu kali.",
         "Kamu tidak boleh mengundang diri sendiri atau membuat akun palsu, dan kami boleh membatalkan hari yang didapat dengan cara itu. Hari-hari ini tidak bernilai uang dan tidak bisa dipindahkan.",
         "Langganan dibeli lewat Google Play. Harga ditampilkan sebelum membeli, dan langganan diperpanjang otomatis setiap bulan sampai kamu membatalkannya.",
         "Hari dari ajakan teman dipakai dulu, baru waktu yang dibayar. Kamu bisa berlangganan walau hari itu masih ada: pembayaran pertama ditagih saat membeli, dan pembayaran berikutnya diundur sebanyak hari yang tersisa. Hal yang sama terjadi kalau ada teman bergabung saat langgananmu aktif. Kalau sudah kamu batalkan, hari itu mulai saat masa yang sudah dibayar berakhir.",
@@ -128,13 +132,13 @@
         "Semua latihan beserta riwayatnya.",
         "Catatan tidur dan ukuran tubuh.",
         "Data progres, poin XP, dan pencapaian.",
-        "Nama panggilan Anda di peringkat, XP mingguan, dan laporan tentang nama panggilan.",
+        "Nama panggilan Anda di peringkat dan liga, keanggotaan liga, XP mingguan, dan laporan tentang nama panggilan.",
         "Kode undanganmu, hari tanpa iklan yang kamu kumpulkan, dan data langgananmu di aplikasi."
       ] },
       { "h": "Masa penyimpanan", "p": [
         "Penghapusan di dalam aplikasi berlangsung seketika — tidak ada salinan data Anda yang disimpan setelahnya. Permintaan lewat email diproses dalam 30 hari. Tindakan ini tidak dapat dibatalkan.",
         "Namun, log keamanan teknis (jenis tindakan, ID internal, dan alamat IP yang dipersingkat, tanpa isi data Anda) disimpan untuk waktu terbatas setelah penghapusan, untuk mencegah penyalahgunaan.",
-        "Jika kamu mendaftar dengan kode undangan, kode hash dari alamat emailmu (bukan alamatnya) disimpan agar kamu tidak dihitung dua kali. Menghapus akun tidak membatalkan langganan Google Play: batalkan di sana."
+        "Jika kamu mendaftar lewat tautan undangan, kode hash dari alamat emailmu (bukan alamatnya) disimpan agar kamu tidak dihitung dua kali. Menghapus akun tidak membatalkan langganan Google Play: batalkan di sana."
       ] }
     ]
   }

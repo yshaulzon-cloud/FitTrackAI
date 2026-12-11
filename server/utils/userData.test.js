@@ -38,6 +38,11 @@ function stubAll({ failOn = null } = {}) {
     };
     M.deleteOne = async (filter) => { calls.push(`${M.modelName}.deleteOne`); assert.ok(filter && filter._id); return { deletedCount: 1 }; };
   }
+  // the leagues this person is in are looked up first (here: none)
+  const LeagueMember = USER_DATA_MODELS.find((m) => m.modelName === 'LeagueMember');
+  const distinct = LeagueMember.distinct;
+  LeagueMember.distinct = () => ({ session: async () => [] });
+  restore.push(() => { LeagueMember.distinct = distinct; });
   const la = LoginAttempt.deleteMany;
   LoginAttempt.deleteMany = async () => { calls.push('LoginAttempt.deleteMany'); return { deletedCount: 1 }; };
   restore.push(() => { LoginAttempt.deleteMany = la; });

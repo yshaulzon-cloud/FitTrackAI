@@ -1,11 +1,12 @@
 import { useState, useEffect, Component } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { useLang } from './context/LanguageContext';
 import Login from './pages/Login';
 import OnboardingFlow from './pages/OnboardingFlow';
 import Dashboard from './pages/Dashboard';
 import { handleBack } from './lib/backStack.mjs';
+import { codeFromLink, codeFromPath, holdLeagueCode } from './lib/leagueLink.mjs';
 
 const INTRO_FLAG = 'areto:intro-seen';
 
@@ -202,6 +203,14 @@ function OnboardingRoute({ children }) {
   return children;
 }
 
+// A league link opened in the browser. The code waits in storage (through sign-in or sign-up, if
+// needed) until the dashboard asks about it.
+function LeagueLinkRoute() {
+  const code = codeFromPath(useLocation().pathname);
+  if (code) holdLeagueCode(localStorage, code);
+  return <Navigate to="/dashboard" replace state={{ badLeagueLink: !code }} />;
+}
+
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
 
@@ -210,6 +219,7 @@ export default function App() {
   // hardware back button to React Router instead of immediately exiting.
   useEffect(() => {
     let backHandler;
+    let linkHandler;
     (async () => {
       try {
         const { Capacitor } = await import('@capacitor/core');
@@ -231,11 +241,20 @@ export default function App() {
           if (canGoBack) window.history.back();
           else NativeApp.exitApp();
         });
+
+        // A league link tapped on the phone (the intent filter in AndroidManifest.xml): while the app
+        // is running, or the one that started it. Only a valid code is kept; the dashboard asks.
+        const openLink = (url) => {
+          const code = codeFromLink(url);
+          if (code) holdLeagueCode(localStorage, code);
+        };
+        linkHandler = await NativeApp.addListener('appUrlOpen', ({ url }) => openLink(url));
+        openLink((await NativeApp.getLaunchUrl())?.url);
       } catch {
         // Plugins missing or web mode — ignore
       }
     })();
-    return () => { if (backHandler && backHandler.remove) backHandler.remove(); };
+    return () => { backHandler?.remove?.(); linkHandler?.remove?.(); };
   }, []);
 
   if (showSplash) {
@@ -272,6 +291,7 @@ export default function App() {
       {/* Signup and the old welcome page are now the first/last steps of the
           single onboarding flow — keep these as redirects so old links and
           bookmarks still land somewhere sensible. */}
+      <Route path="/league/*" element={<LeagueLinkRoute />} />
       <Route path="/welcome" element={<Navigate to="/onboarding" />} />
       <Route path="/register" element={<Navigate to="/onboarding" />} />
       <Route path="*" element={<Navigate to="/dashboard" />} />

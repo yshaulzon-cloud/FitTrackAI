@@ -21,6 +21,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A private league link (https://app.digtal-c.co.il/league/CODE) opens the app. Android
+                 checks https://app.digtal-c.co.il/.well-known/assetlinks.json for autoVerify; without
+                 that file the link opens in the browser. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="app.digtal-c.co.il" android:pathPrefix="/league/" />
+            </intent-filter>
         </activity>
 
         <!-- AdMob. The app crashes at start without this entry. -->

@@ -47,6 +47,10 @@ import RatePromptSheet from '../components/RatePromptSheet';
 import { useAds } from '../lib/useAds';
 import AdFreeOffer from '../components/AdFreeOffer';
 import RemoveAdsScreen from '../components/RemoveAdsScreen';
+import RemoveAdsOfferSheet from '../components/RemoveAdsOfferSheet';
+import { useRemoveAdsOffer } from '../lib/useRemoveAdsOffer';
+import LeagueJoinSheet from '../components/LeagueJoinSheet';
+import { heldLeagueCode, holdLeagueCode, onLeagueLink } from '../lib/leagueLink.mjs';
 import { adsSupported, getAdSettings, getEntitledUntil } from '../lib/ads';
 import LanguagePicker from '../components/LanguagePicker';
 import UnitsSettings from '../components/UnitsSettings';
@@ -158,11 +162,34 @@ export default function Dashboard() {
     isCalm: () => !loading && !reward && backRegistry.size <= 1,
   });
 
+  // Once in 10 days, for someone who sees ads: "Remove the ads?". The same calm moment as above, and
+  // not while the keyboard is up (rules in lib/removeAdsOffer.mjs).
+  const adOffer = useRemoveAdsOffer({
+    isCalm: () => !loading && !reward && !rate.open && backRegistry.size <= 1
+      && !document.documentElement.classList.contains('kb-open'),
+  });
+  const openRemoveAds = () => { adOffer.close(); setSettingsFocus('adfree'); setActiveTab('settings'); };
+
+  // A league link that was opened (App.jsx keeps its code until now): ask "join?" once the screen is
+  // ready. `openLeague` is the league the board should show.
+  const [leagueCode, setLeagueCode] = useState(() => heldLeagueCode(localStorage));
+  const [badLeagueLink, setBadLeagueLink] = useState(() => !!location.state?.badLeagueLink);
+  const [openLeague, setOpenLeague] = useState(null); // { code, at }
+  useEffect(() => onLeagueLink(() => setLeagueCode(heldLeagueCode(localStorage))), []);
+  const askLeague = !loading && !reward && !rate.open && !adOffer.open && (!!leagueCode || badLeagueLink);
+  const closeLeagueAsk = () => { holdLeagueCode(localStorage, ''); setLeagueCode(''); setBadLeagueLink(false); };
+  const showLeague = (code) => {
+    closeLeagueAsk();
+    setOpenLeague({ code, at: Date.now() });
+    setJourneyView('board');
+    setActiveTab('progress');
+  };
+
   // Ads (Android app only; what is shown and how often is set on the admin screen).
   useAds({
     api,
     tab: activeTab,
-    covered: loading || !!reward || rate.open,
+    covered: loading || !!reward || rate.open || adOffer.open || askLeague,
     mealCount: todayNutrition?.meals?.length,
   });
 
@@ -301,6 +328,8 @@ export default function Dashboard() {
     <div className="app-layout">
       {reward && <RewardCard events={reward.events} streak={reward.streak} onDone={() => setReward(null)} />}
       {rate.open && <RatePromptSheet onAnswer={rate.answer} />}
+      {adOffer.open && <RemoveAdsOfferSheet onOpen={openRemoveAds} onClose={adOffer.close} />}
+      {askLeague && <LeagueJoinSheet api={api} code={leagueCode} onJoined={showLeague} onClose={closeLeagueAsk} />}
       <aside className="sidebar">
         <div className="sidebar-logo">
           <h2>{t.appName}</h2>
@@ -427,7 +456,8 @@ export default function Dashboard() {
 
             {(journeyView === 'prog' || journeyView === 'badges') && <ProgressionPanel api={api} view={journeyView} />}
             {journeyView === 'board' && (
-              <Leaderboard api={api} onManage={() => { setSettingsFocus('privacy'); setActiveTab('settings'); }} />
+              <Leaderboard key={openLeague?.at || 0} api={api} openLeague={openLeague?.code}
+                onManage={() => { setSettingsFocus('privacy'); setActiveTab('settings'); }} />
             )}
             {journeyView === 'goals' && (
               <>
@@ -1032,8 +1062,15 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   // ── Navigation ───────────────────────────────────────────
   const [screen, setScreen] = useState(() => {
     if (focus === 'privacy') return 'privacy'; // from Journey → Leaders: nickname / leave
+    if (focus === 'adfree') return 'adfree'; // from the "Remove the ads?" window
     return focus === 'workoutsPerWeek' || focus === 'body' ? 'body' : 'home';
   });
+  // That window can also appear while Settings is already on screen.
+  useEffect(() => {
+    if (focus !== 'adfree') return;
+    setScreen('adfree');
+    if (onFocusDone) onFocusDone();
+  }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
   // Each Settings sub-screen opens at its top (the page scroll would otherwise carry over from
   // the previous sub-screen). Declared before the "goal reached" effect below on purpose: that
   // one scrolls a field into view afterwards and must win.

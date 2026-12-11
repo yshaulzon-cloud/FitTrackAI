@@ -1,6 +1,8 @@
 // The weekly XP table. Opt-in only: a person appears in it after accepting the nickname rules and
 // choosing a nickname, and what leaves the server about them is that nickname, the week's XP, the rank
 // and a random row handle (to report or hide it) — never the account id, e-mail or name.
+// Private leagues (utils/leagues.js) use the same nickname, rules and moderation, without putting the
+// person in this public table.
 //
 // Moderation: any participant can report or hide a row. Three different reporters take a nickname out
 // by themselves; an admin can remove or dismiss it sooner (routes/admin.js). A removed nickname cannot
@@ -15,6 +17,7 @@ const WeeklyXP = require('../models/WeeklyXP');
 const BoardWeek = require('../models/BoardWeek');
 const BoardReport = require('../models/BoardReport');
 const Progression = require('../models/Progression');
+const LeagueMember = require('../models/LeagueMember');
 const { startOfUserDay, startOfUserDayOffset } = require('./dates');
 const { withUserLock } = require('./userLock');
 const { logError } = require('./securityLog');
@@ -115,7 +118,14 @@ async function boardFor(userId, now = new Date()) {
   const mine = await Progression.findOne({ userId }).select('board').lean();
   const start = weekStart(now);
   const week = { start: weekKey(now), endsAt: startOfUserDayOffset(BOARD_TZ, 7, start).toISOString() };
-  if (!mine?.board?.joined) return { joined: false, week, ...(mine?.board?.wasRemoved && { removed: true }) };
+  if (!mine?.board?.joined) {
+    // a nickname without `joined` belongs to somebody who is only in private leagues
+    return {
+      joined: false, week,
+      ...(mine?.board?.nickname && { nickname: mine.board.nickname }),
+      ...(mine?.board?.wasRemoved && { removed: true }),
+    };
+  }
 
   const rows = await participantsOf(week.start);
   // ranks are the real ones, counted before this user's hidden rows are left out
@@ -164,9 +174,40 @@ async function join(userId, nickname, acceptRules, now = new Date()) {
   });
 }
 
-// Leaving removes the nickname; the choices about what to hide stay for a return.
+// The nickname and the rules without joining the public table (for private leagues). With no
+// nickname given, what the person already has must be enough. The Progression document must exist.
+async function setIdentity(userId, nickname, acceptRules, now = new Date()) {
+  return withUserLock(userId, async () => {
+    const mine = (await Progression.findOne({ userId }).select('board').lean())?.board || {};
+    if (nickname === undefined) return mine.nickname && mine.rulesAcceptedAt ? { ok: true } : { code: 'NICKNAME_REQUIRED' };
+    if (!mine.rulesAcceptedAt && acceptRules !== true) return { code: 'RULES_REQUIRED' };
+    if ((mine.removed || []).includes(nickname.toLowerCase())) return { code: 'NICKNAME_REMOVED' };
+    await Progression.updateOne({ userId }, { $set: boardFields({
+      nickname,
+      publicId: mine.publicId || crypto.randomBytes(12).toString('hex'),
+      rulesAcceptedAt: mine.rulesAcceptedAt || now,
+      wasRemoved: false,
+    }) });
+    return { ok: true };
+  });
+}
+
+// Leaving removes the nickname, unless a private league still shows it; the choices about what to
+// hide stay for a return.
 async function leave(userId) {
-  await withUserLock(userId, () => Progression.updateOne({ userId }, { $set: boardFields(NOT_IN) }));
+  await withUserLock(userId, async () => {
+    const inLeague = await LeagueMember.exists({ userId });
+    const out = inLeague ? { joined: false, joinedAt: null } : NOT_IN;
+    await Progression.updateOne({ userId }, { $set: boardFields(out) });
+  });
+}
+
+// After leaving a league: a nickname that nothing shows any more is not kept.
+async function forgetUnusedNickname(userId) {
+  await withUserLock(userId, async () => {
+    if (await LeagueMember.exists({ userId })) return;
+    await Progression.updateOne({ userId, 'board.joined': { $ne: true } }, { $set: { 'board.nickname': '' } });
+  });
 }
 
 async function hideRow(userId, publicId) {
@@ -180,10 +221,11 @@ async function showHidden(userId) {
   await withUserLock(userId, () => Progression.updateOne({ userId }, { $set: { 'board.hidden': [] } }));
 }
 
-// Take a nickname out of the table (reports or an admin). → true when it was still the one in use.
+// Take a nickname out of the table and of every league (reports or an admin). → true when it was
+// still the one in use.
 async function removeNickname(targetId, nickname) {
   const result = await withUserLock(targetId, () => Progression.updateOne(
-    { userId: targetId, 'board.joined': true, 'board.nickname': nickname },
+    { userId: targetId, 'board.nickname': nickname },
     { $set: { ...boardFields(NOT_IN), 'board.wasRemoved': true }, $addToSet: { 'board.removed': nickname.toLowerCase() } },
   ));
   await BoardReport.updateMany({ targetId, nickname }, { $set: { open: false } });
@@ -194,9 +236,15 @@ async function removeNickname(targetId, nickname) {
 // enough different people reported the same nickname. → { ok } or { code }.
 async function reportRow(userId, publicId) {
   const mine = await Progression.findOne({ userId }).select('board').lean();
-  if (!mine?.board?.joined) return { code: 'NOT_JOINED' };
-  const target = await Progression.findOne({ 'board.publicId': publicId, 'board.joined': true }).select('userId board').lean();
+  const joined = !!mine?.board?.joined;
+  const myLeagues = await LeagueMember.distinct('leagueId', { userId });
+  if (!joined && !myLeagues.length) return { code: 'NOT_JOINED' };
+  const target = await Progression.findOne({ 'board.publicId': publicId, 'board.nickname': { $ne: '' } }).select('userId board').lean();
   if (!target || String(target.userId) === String(userId)) return { code: 'ROW_NOT_FOUND' };
+  // only a row the reporter can see: both in the public table, or both in the same league
+  const visible = (joined && target.board.joined)
+    || (myLeagues.length > 0 && !!(await LeagueMember.exists({ userId: target.userId, leagueId: { $in: myLeagues } })));
+  if (!visible) return { code: 'ROW_NOT_FOUND' };
   const { nickname } = target.board;
   await BoardReport.updateOne(
     { userId, targetId: target.userId, nickname },
@@ -259,7 +307,9 @@ module.exports = {
   NICKNAME_MAX,
   REPORTS_TO_REMOVE,
   join,
+  setIdentity,
   leave,
+  forgetUnusedNickname,
   hideRow,
   showHidden,
   reportRow,
