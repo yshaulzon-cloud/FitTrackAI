@@ -23,11 +23,12 @@ const WeeklyXP = require('../models/WeeklyXP');
 const BoardReport = require('../models/BoardReport');
 const League = require('../models/League');
 const LeagueMember = require('../models/LeagueMember');
+const PhotoQuota = require('../models/PhotoQuota');
 const { withUserLock, closeUser } = require('./userLock');
 const { deleteAllFor } = require('./loginGuard');
 
 // Order: the big logs first; Progression / TrainingProgram last (they are recreated lazily from them).
-const USER_DATA_MODELS = [Nutrition, Workout, Sleep, Measurement, WeighIn, WeeklyXP, BoardReport, LeagueMember, TrainingProgram, Progression];
+const USER_DATA_MODELS = [Nutrition, Workout, Sleep, Measurement, WeighIn, WeeklyXP, BoardReport, LeagueMember, PhotoQuota, TrainingProgram, Progression];
 
 function supportsTransactions() {
   if (process.env.DB_TRANSACTIONS === 'off') return false;

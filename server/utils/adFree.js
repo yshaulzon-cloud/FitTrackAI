@@ -11,6 +11,7 @@ const ReferralClaim = require('../models/ReferralClaim');
 const { emailTag, logError } = require('./securityLog');
 const { withUserLock } = require('./userLock');
 const play = require('./playBilling');
+const premium = require('./premium'); // Premium includes "no ads"; premium.js never requires this file
 
 const DAY_MS = 86_400_000;
 const FRIEND_DAYS = 30;
@@ -95,7 +96,11 @@ function shiftEarnedDays(adFreeUntil, { previousEnd, newEnd, renewal, now }) {
 
 // Until when the account has no ads, or null.
 function activeUntil(user, now = new Date()) {
-  const end = Math.max(user?.adFreeUntil?.getTime() || 0, user?.subscription?.expiresAt?.getTime() || 0);
+  const end = Math.max(
+    user?.adFreeUntil?.getTime() || 0,
+    user?.subscription?.expiresAt?.getTime() || 0,
+    premium.entitledUntil(user, now)?.getTime() || 0 // Premium includes "no ads", under Premium's own rules
+  );
   return end > now.getTime() ? new Date(end) : null;
 }
 
@@ -182,6 +187,8 @@ async function refreshIfEnded(userId, user, now) {
 
 // The answer of GET /user/ad-free.
 async function adFreeStatus(userId, { now = new Date() } = {}) {
+  // Premium removes the ads too: ask Google about it first, so a refunded Premium shows ads again.
+  await premium.refreshFor(userId, now).catch((err) => logError('Premium refresh error:', err));
   let user = await loadForBilling(userId);
   if (!user) return null;
   user = await refreshIfEnded(userId, user, now);

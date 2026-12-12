@@ -288,6 +288,7 @@ export function AuthProvider({ children }) {
       const err = new Error(pickMsg(data));
       err.code = data.code;
       err.status = res.status;
+      err.data = data; // the rest of the answer (e.g. { premium, used, limit } of SCAN_LIMIT)
       throw err;
     }
     return data;

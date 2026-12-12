@@ -77,6 +77,15 @@ const userSchema = new mongoose.Schema(
       autoRenewing: { type: Boolean },
       checkedAt: { type: Date },
     },
+    // The Premium subscription (photo scans + no ads): a separate Google Play product, kept apart from
+    // `subscription` so the older "remove ads" subscription and its friend-days logic are untouched.
+    premium: {
+      purchaseToken: { type: String, select: false },
+      plan: { type: String },          // base plan id: 'monthly' | 'yearly'
+      expiresAt: { type: Date },
+      autoRenewing: { type: Boolean },
+      checkedAt: { type: Date },
+    },
     // Password-reset state. Stored as a sha256 hash of the 6-digit code (the
     // plaintext code exists only in the email). select:false keeps these out
     // of every routine user query — only the reset endpoint opts in.
@@ -89,6 +98,7 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ referralCode: 1 }, { unique: true, sparse: true });
 userSchema.index({ 'subscription.purchaseToken': 1 }, { unique: true, sparse: true });
+userSchema.index({ 'premium.purchaseToken': 1 }, { unique: true, sparse: true });
 
 // Hash password before saving; stamp passwordChangedAt so old tokens are rejected
 userSchema.pre('save', async function (next) {

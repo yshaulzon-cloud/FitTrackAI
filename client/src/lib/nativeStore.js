@@ -35,11 +35,11 @@ export async function readInstallInvite() {
 
 // → the price as Google Play writes it in the person's currency ("₪7.90"), or null when the
 // subscription cannot be bought here.
-export async function subscriptionPrice(productId) {
+export async function subscriptionPrice(productId, basePlanId) {
   if (!onAndroid()) return null;
   try {
     const { it } = await plugin('AretoBilling');
-    return (await it.getSubscription({ productId })).price || null;
+    return (await it.getSubscription({ productId, basePlanId })).price || null;
   } catch (err) {
     console.warn('Subscription price:', err?.message || err);
     return null;
@@ -48,9 +48,9 @@ export async function subscriptionPrice(productId) {
 
 // Opens Google Play's purchase window. → the purchase token. Rejects with code 'CANCELED' when the
 // person closed it, 'PENDING' when the payment is still waiting.
-export async function buySubscription(productId) {
+export async function buySubscription(productId, basePlanId, accountId) {
   const { it } = await plugin('AretoBilling');
-  return (await it.purchase({ productId })).purchaseToken;
+  return (await it.purchase({ productId, basePlanId, accountId })).purchaseToken;
 }
 
 // → the token of a subscription this Google account already has, or null.

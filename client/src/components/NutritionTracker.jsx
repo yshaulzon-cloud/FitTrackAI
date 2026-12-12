@@ -10,6 +10,7 @@ import { menuStaleReason, sumMeals, menuVsTarget, nextSeen } from '../lib/menuFr
 import { isNetworkError, networkMessage } from '../lib/netError.mjs';
 import { hasTargets } from '../lib/dayTarget.mjs';
 import ManualMealForm from './ManualMealForm';
+import PhotoScanSheet from './PhotoScanSheet';
 import { describeLogResult, remainingLine, restoreValuesOf } from '../lib/logFeedback.mjs';
 import { defaultGrams, parseGrams, portionNumbers, shareOfTarget, pickPayload, capSuggestions, unitChoices, gramsForUnit, stepCount, countText } from '../lib/foodPick.mjs';
 import useSleepAdvice from '../lib/useSleepAdvice';
@@ -297,7 +298,7 @@ function LoggedMealRow({ meal, t, onDelete }) {
   );
 }
 
-export default function NutritionTracker({ targets, todayData, api, onUpdate, showXP, dayType, active = true }) {
+export default function NutritionTracker({ targets, todayData, api, onUpdate, showXP, dayType, active = true, onOpenPremium, canBuyPremium = false }) {
   const { t, lang, isRtl, tr } = useLang();
   const u = useUnits();
   const fmtE = (n) => u.energy(n, { brackets: false });
@@ -327,6 +328,7 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
   // either pick a result from the list or save their own numbers.
   const [notFound, setNotFound] = useState(null);
   const [manualBusy, setManualBusy] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false); // the Premium photo scan sheet
   const [manualError, setManualError] = useState('');
   // A food chosen from the search list, waiting for the user to set the amount:
   // { food, gramsText }. Nothing is logged until they confirm.
@@ -1392,6 +1394,26 @@ ${content}
             </button>
           </div>
         </form>
+
+        {/* Premium: a photo of the plate instead of typing. The first scans each month are free. */}
+        <button type="button" className="btn ps-scan-button" onClick={() => setScanOpen(true)} disabled={loading}>
+          <AppIcon name="camera" size={20} />
+          {tr('photoScan.button')}
+        </button>
+        {scanOpen && (
+          <PhotoScanSheet
+            api={api}
+            canBuy={canBuyPremium}
+            onClose={() => setScanOpen(false)}
+            onUpgrade={() => { setScanOpen(false); if (onOpenPremium) onOpenPremium(); }}
+            onSaved={(result) => {
+              setScanOpen(false);
+              if (showXP && result?.xp) showXP(result.xp);
+              showLogged(result);
+              onUpdate();
+            }}
+          />
+        )}
 
         {/* The typed food is not in the database. Nothing was logged and no numbers
             were guessed: the user rewords it, picks from the list below, or types

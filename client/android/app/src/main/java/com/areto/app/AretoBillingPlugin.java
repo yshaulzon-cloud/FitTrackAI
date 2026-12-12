@@ -54,7 +54,7 @@ public class AretoBillingPlugin extends Plugin implements PurchasesUpdatedListen
             call.reject("productId is required");
             return;
         }
-        whenReady(call, () -> findOffer(call, productId, (product, offer) -> {
+        whenReady(call, () -> findOffer(call, productId, call.getString("basePlanId"), (product, offer) -> {
             List<ProductDetails.PricingPhase> phases = offer.getPricingPhases().getPricingPhaseList();
             JSObject out = new JSObject();
             // The last phase is the one that repeats (an earlier one would be a free trial or a discount).
@@ -71,20 +71,26 @@ public class AretoBillingPlugin extends Plugin implements PurchasesUpdatedListen
             call.reject("productId is required");
             return;
         }
-        whenReady(call, () -> findOffer(call, productId, (product, offer) -> getActivity().runOnUiThread(() -> {
+        whenReady(call, () -> findOffer(call, productId, call.getString("basePlanId"), (product, offer) -> getActivity().runOnUiThread(() -> {
             if (buying != null) {
                 call.reject("A purchase is already open", "FAILED");
                 return;
             }
             buying = call;
             buyingProduct = productId;
-            BillingFlowParams params = BillingFlowParams.newBuilder()
+            BillingFlowParams.Builder flow = BillingFlowParams.newBuilder()
                 .setProductDetailsParamsList(Collections.singletonList(
                     BillingFlowParams.ProductDetailsParams.newBuilder()
                         .setProductDetails(product)
                         .setOfferToken(offer.getOfferToken())
-                        .build()))
-                .build();
+                        .build()));
+            // Premium: Google keeps this id on the purchase; the server accepts the purchase only for
+            // the Areto account whose id it is, so a purchase cannot be handed to another account.
+            String accountId = call.getString("accountId");
+            if (accountId != null && !accountId.isEmpty()) {
+                flow.setObfuscatedAccountId(accountId);
+            }
+            BillingFlowParams params = flow.build();
             BillingResult opened = client.launchBillingFlow(getActivity(), params);
             if (opened.getResponseCode() != BillingClient.BillingResponseCode.OK) {
                 finishPurchase(opened, null);
@@ -161,8 +167,10 @@ public class AretoBillingPlugin extends Plugin implements PurchasesUpdatedListen
         });
     }
 
-    // The subscription's ordinary offer (its base plan, without a special discount).
-    private void findOffer(PluginCall call, String productId, OfferFound found) {
+    // The subscription's ordinary offer (its base plan, without a special discount). A product with
+    // several base plans (Premium: monthly, yearly) is asked for one by basePlanId; the older
+    // "remove ads" product has one and passes null.
+    private void findOffer(PluginCall call, String productId, String basePlanId, OfferFound found) {
         QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
             .setProductList(Collections.singletonList(
                 QueryProductDetailsParams.Product.newBuilder()
@@ -178,12 +186,17 @@ public class AretoBillingPlugin extends Plugin implements PurchasesUpdatedListen
             for (ProductDetails product : details.getProductDetailsList()) {
                 List<ProductDetails.SubscriptionOfferDetails> offers = product.getSubscriptionOfferDetails();
                 if (offers == null || offers.isEmpty()) continue;
-                ProductDetails.SubscriptionOfferDetails chosen = offers.get(0);
+                ProductDetails.SubscriptionOfferDetails chosen = basePlanId == null ? offers.get(0) : null;
                 for (ProductDetails.SubscriptionOfferDetails offer : offers) {
-                    if (offer.getOfferId() == null) {
+                    boolean planMatches = basePlanId == null || basePlanId.equals(offer.getBasePlanId());
+                    if (planMatches && offer.getOfferId() == null) {
                         chosen = offer;
                         break;
                     }
+                }
+                if (chosen == null) {
+                    call.reject("That plan is not set up in Google Play", "NOT_FOUND");
+                    return;
                 }
                 found.run(product, chosen);
                 return;

@@ -154,6 +154,11 @@ const ICONS = {
     <circle cx="10.200" cy="10.2" r="8" fill={g('blue')} />
     <circle cx="10.200" cy="10.2" r="5.200" fill="#E8F4FF" />
   </>),
+  camera: (g) => (<>
+    <path d="M8.200 4.400h7.600l1.400 2.200h2.600a2 2 0 0 1 2 2v9.200a2 2 0 0 1-2 2H4.200a2 2 0 0 1-2-2V8.600a2 2 0 0 1 2-2h2.600z" fill={g('slate')} />
+    <circle cx="12" cy="13" r="4.800" fill={g('blue')} />
+    <circle cx="12" cy="13" r="2.600" fill="#E8F4FF" />
+  </>),
   download: (g) => (<>
     <rect x="3" y="15.600" width="18" height="6" rx="2.400" fill={g('slate')} />
     <path d="M9.400 2.400h5.2v7.800h3.600L12 17.4l-6.2-7.2h3.6z" fill={g('teal')} />

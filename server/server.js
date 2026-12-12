@@ -16,6 +16,7 @@ const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/user');
 const workoutRoutes = require('./routes/workout');
 const nutritionRoutes = require('./routes/nutrition');
+const photoScanRoutes = require('./routes/photoScan');
 const adminRoutes = require('./routes/admin');
 const progressionRoutes = require('./routes/progression');
 const sleepRoutes = require('./routes/sleep');
@@ -48,6 +49,7 @@ app.use(mongoSanitize());
 app.use('/auth', authRoutes);
 app.use('/user', userRoutes);
 app.use('/workout', workoutRoutes);
+app.use('/nutrition', photoScanRoutes); // POST /nutrition/photo (Premium)
 app.use('/nutrition', nutritionRoutes);
 app.use('/admin', adminRoutes);
 app.use('/progression', progressionRoutes);

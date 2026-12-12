@@ -47,6 +47,7 @@ import RatePromptSheet from '../components/RatePromptSheet';
 import { useAds } from '../lib/useAds';
 import AdFreeOffer from '../components/AdFreeOffer';
 import RemoveAdsScreen from '../components/RemoveAdsScreen';
+import PremiumScreen from '../components/PremiumScreen';
 import RemoveAdsOfferSheet from '../components/RemoveAdsOfferSheet';
 import { useRemoveAdsOffer } from '../lib/useRemoveAdsOffer';
 import LeagueJoinSheet from '../components/LeagueJoinSheet';
@@ -169,6 +170,8 @@ export default function Dashboard() {
       && !document.documentElement.classList.contains('kb-open'),
   });
   const openRemoveAds = () => { adOffer.close(); setSettingsFocus('adfree'); setActiveTab('settings'); };
+  // From the photo scan's "you used the free scans" sheet.
+  const openPremium = () => { setSettingsFocus('premium'); setActiveTab('settings'); };
 
   // A league link that was opened (App.jsx keeps its code until now): ask "join?" once the screen is
   // ready. `openLeague` is the league the board should show.
@@ -409,6 +412,8 @@ export default function Dashboard() {
             showXP={showXP}
             dayType={dayType}
             active={activeTab === 'nutrition'}
+            onOpenPremium={openPremium}
+            canBuyPremium={adsSupported()}
           />
         </div>
 
@@ -1063,12 +1068,13 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   const [screen, setScreen] = useState(() => {
     if (focus === 'privacy') return 'privacy'; // from Journey → Leaders: nickname / leave
     if (focus === 'adfree') return 'adfree'; // from the "Remove the ads?" window
+    if (focus === 'premium') return 'premium'; // from the photo scan's limit sheet
     return focus === 'workoutsPerWeek' || focus === 'body' ? 'body' : 'home';
   });
   // That window can also appear while Settings is already on screen.
   useEffect(() => {
-    if (focus !== 'adfree') return;
-    setScreen('adfree');
+    if (focus !== 'adfree' && focus !== 'premium') return;
+    setScreen(focus);
     if (onFocusDone) onFocusDone();
   }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
   // Each Settings sub-screen opens at its top (the page scroll would otherwise carry over from
@@ -1444,6 +1450,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     security: tr('dashboard.security'),
     privacy:  tr('dashboard.privacyData'),
     adfree:   tr('removeAds.title'),
+    premium:  tr('premium.title'),
   };
 
   // Only where there are ads to remove: the Android app, with ads switched on (or an account that
@@ -1474,6 +1481,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     { screen: 'privacy',  label: tr('dashboard.foodDataSources') },
     { screen: 'privacy',  label: tr('leaderboard.title') },
     ...(showRemoveAds ? [{ screen: 'adfree', label: tr('removeAds.inviteTitle') }] : []),
+    { screen: 'premium', label: tr('premium.title'), body: tr('premium.sub') },
   ];
 
   const goalLabels = {
@@ -1486,6 +1494,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
     : 0;
 
   const sections = [
+    { id: 'premium', icon: 'crown', label: tr('premium.title'), sub: tr('premium.sub') },
     ...(showRemoveAds ? [{ id: 'adfree', icon: 'shield', label: tr('removeAds.title'), sub: tr('removeAds.sub') }] : []),
     { id: 'body',     icon: 'user',    label: tr('dashboard.bodyData'),      sub: tr('dashboard.weightHeightGender'),
       value: weight && height ? `${u.bodyWeight(parseFloat(weight))} · ${u.height(parseFloat(height))}` : null },
@@ -1508,7 +1517,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
   // The prototype groups the eight sections under three headers.
   const navGroups = [
     { label: tr('dashboard.profile'),            ids: ['body', 'goal', 'equipment', 'account'] },
-    { label: tr('dashboard.preferences'),        ids: [...(showRemoveAds ? ['adfree'] : []), 'notif', 'display', 'language', 'access'] },
+    { label: tr('dashboard.preferences'),        ids: ['premium', ...(showRemoveAds ? ['adfree'] : []), 'notif', 'display', 'language', 'access'] },
     { label: tr('dashboard.privacySecurity'), ids: ['security', 'privacy'] },
   ];
 
@@ -1715,6 +1724,7 @@ function SettingsTab({ profile, nutrition, api, onUpdate, logout, userName, leve
       )}
 
       {screen === 'adfree' && <RemoveAdsScreen api={api} />}
+      {screen === 'premium' && <PremiumScreen api={api} />}
 
       {/* ── Body data ─────────────────────────────────────────── */}
       {screen === 'body' && (

@@ -18,6 +18,7 @@ const AdSettings = require('../models/AdSettings');
 const { toSettings: toAdSettings } = require('../utils/adSettings');
 const { adFreeStatus, applyPurchase, ensureReferralCode, activeUntil } = require('../utils/adFree');
 const { billingReady } = require('../utils/playBilling');
+const premium = require('../utils/premium');
 const { shouldRecordWeighIn, recordWeighIn } = require('../utils/weighIns');
 const { withUserLock } = require('../utils/userLock');
 const { requireRecentAuth } = require('../middleware/recentAuth');
@@ -415,6 +416,42 @@ router.post(
       res.json(await adFreeStatus(req.userId));
     } catch (error) {
       logError('Subscription error:', error);
+      refuse(502, 'BILLING_CHECK_FAILED', 'לא הצלחנו לאמת את הרכישה, ננסה שוב בפתיחה הבאה', 'Could not check the purchase, we will try again next time');
+    }
+  }
+);
+
+// ── Premium (utils/premium.js): photo scans + no ads, a separate Google Play product ──────────────
+router.get('/premium', auth, async (req, res) => {
+  try {
+    const status = await premium.premiumStatus(req.userId);
+    if (!status) return res.status(404).json({ message: 'משתמש לא נמצא', messageHe: 'משתמש לא נמצא', messageEn: 'User not found' });
+    res.json(status);
+  } catch (error) {
+    logError('Premium status error:', error);
+    res.status(500).json({ message: 'שגיאה בטעינת Premium', messageHe: 'שגיאה בטעינת Premium', messageEn: 'Failed to load Premium' });
+  }
+});
+
+// The phone reports a Premium purchase (or a restored one); Google is asked whether it is real.
+router.post(
+  '/premium',
+  auth,
+  purchaseLimiter,
+  strictBody(['purchaseToken']),
+  [body('purchaseToken').isString().isLength({ min: 10, max: 2000 })],
+  async (req, res) => {
+    const refuse = (status, code, he, en) => res.status(status).json({ code, message: he, messageHe: he, messageEn: en });
+    try {
+      if (fail(req, res)) return;
+      if (!billingReady()) return refuse(503, 'BILLING_OFF', 'התשלום עוד לא זמין', 'Payment is not available yet');
+      const result = await premium.applyPremiumPurchase(req.userId, req.body.purchaseToken);
+      securityEvent(req, `premium.${result}`);
+      if (result === 'unknown') return refuse(400, 'PURCHASE_UNKNOWN', 'גוגל לא זיהתה את הרכישה', 'Google did not recognise this purchase');
+      if (result === 'taken') return refuse(409, 'PURCHASE_TAKEN', 'המנוי הזה כבר מחובר לחשבון אחר', 'This subscription belongs to another account');
+      res.json(await premium.premiumStatus(req.userId));
+    } catch (error) {
+      logError('Premium purchase error:', error);
       refuse(502, 'BILLING_CHECK_FAILED', 'לא הצלחנו לאמת את הרכישה, ננסה שוב בפתיחה הבאה', 'Could not check the purchase, we will try again next time');
     }
   }

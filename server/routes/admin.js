@@ -10,6 +10,8 @@ const ads = require('../utils/adSettings');
 const board = require('../utils/leaderboard');
 const { securityEvent, logError } = require('../utils/securityLog');
 const { fail, strictBody } = require('../utils/validate');
+const { refreshAllPremium } = require('../utils/premium');
+const { monthReport } = require('../utils/aiReport');
 
 const router = express.Router();
 
@@ -52,6 +54,20 @@ router.get('/stats', async (req, res) => {
   } catch (error) {
     logError('Admin stats error:', error);
     res.status(500).json({ message: 'שגיאה בטעינת נתונים', messageHe: 'שגיאה בטעינת נתונים', messageEn: 'Failed to load the stats' });
+  }
+});
+
+// GET /admin/premium-report?month=YYYY-MM - what the AI photo scans cost and what Premium brought in
+// (utils/aiReport.js). Asks Google about subscribers whose period ended, so renewals are not missed.
+router.get('/premium-report', [query('month').optional().matches(/^\d{4}-(0[1-9]|1[0-2])$/)], async (req, res) => {
+  try {
+    if (fail(req, res)) return;
+    const month = req.query.month || new Date().toISOString().slice(0, 7);
+    await refreshAllPremium();
+    res.json(await monthReport(month));
+  } catch (error) {
+    logError('Admin premium report error:', error);
+    res.status(500).json({ message: 'שגיאה בטעינת הדוח', messageHe: 'שגיאה בטעינת הדוח', messageEn: 'Failed to load the report' });
   }
 });
 
