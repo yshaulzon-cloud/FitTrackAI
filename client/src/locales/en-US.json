@@ -1,5 +1,8 @@
 {
   "attribution.licence": "License",
   "attribution.note": "Records were selected, rounded to one decimal place, and names were translated. These organizations are not affiliated with and do not endorse this app.",
-  "authContext.cancelled": "Canceled"
+  "authContext.cancelled": "Canceled",
+  "premium.cancelDelay": "After canceling in Google Play, it can take about 15 minutes to show here.",
+  "premium.cancelKeeps": "After canceling, Premium stays until {date}. Deleting the app does not cancel the subscription.",
+  "premium.endsOn": "Canceled, it will not renew. Premium is active until {date}."
 }

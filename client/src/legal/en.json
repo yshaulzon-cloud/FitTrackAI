@@ -36,7 +36,7 @@
           "Your data is used only to:"
         ],
         "list": [
-          "Calculate calorie targets, macros, and weight forecasts personalized to you.",
+          "Calculate calorie, protein, carb and fat targets and weight forecasts personalized to you.",
           "Generate a workout plan and a recommended daily menu.",
           "Show your progress over time, including your weight change in each training-block summary.",
           "Authenticate you and keep your data secure."
@@ -158,7 +158,7 @@
       {
         "h": "4. Your account",
         "p": [
-          "You are responsible for the accuracy of the data you enter (height, weight, age, goals, etc.). The calorie and macro calculations depend on this data — inaccurate inputs produce inaccurate targets. You are responsible for keeping your password secure."
+          "You are responsible for the accuracy of the data you enter (height, weight, age, goals, etc.). The calorie and nutrition calculations depend on this data — inaccurate inputs produce inaccurate targets. You are responsible for keeping your password secure."
         ]
       },
       {

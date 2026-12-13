@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLang } from '../context/LanguageContext';
 import AppIcon from './AppIcon';
+import LineIcon from './LineIcon';
 import { useUnits } from '../context/UnitsContext';
 import { fmtDate, fmtNumber } from '../lib/format.mjs';
 import { mealTimes, chronologicalOrder, nextMealIndex } from '../lib/mealTimes.mjs';
@@ -329,6 +330,17 @@ export default function NutritionTracker({ targets, todayData, api, onUpdate, sh
   const [notFound, setNotFound] = useState(null);
   const [manualBusy, setManualBusy] = useState(false);
   const [scanOpen, setScanOpen] = useState(false); // the Premium photo scan sheet
+  // Photo scans left this month, written on the button: { left, premium }, or null while unknown.
+  const [scanQuota, setScanQuota] = useState(null);
+  // Asked again each time the tab is opened: Premium may have been bought in Settings meanwhile.
+  useEffect(() => {
+    if (!active) return undefined;
+    let cancelled = false;
+    api('/user/premium')
+      .then((s) => { if (!cancelled && typeof s?.scansLeft === 'number') setScanQuota({ left: s.scansLeft, premium: !!s.active }); })
+      .catch(() => { /* the button just shows no number */ });
+    return () => { cancelled = true; };
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
   const [manualError, setManualError] = useState('');
   // A food chosen from the search list, waiting for the user to set the amount:
   // { food, gramsText }. Nothing is logged until they confirm.
@@ -1177,7 +1189,7 @@ ${content}
 
       {sleepNote && (
         <div role="note" style={{ marginTop: 14, display: 'flex', alignItems: 'flex-start', gap: 8, fontSize: 12.5, lineHeight: 1.55, color: 'var(--text-3)' }}>
-          <AppIcon name="moon" size={16} />
+          <span className="line-accent"><LineIcon name="moon" size={16} /></span>
           <span>{sleepNote}</span>
         </div>
       )}
@@ -1398,12 +1410,20 @@ ${content}
         {/* Premium: a photo of the plate instead of typing. The first scans each month are free. */}
         <button type="button" className="btn ps-scan-button" onClick={() => setScanOpen(true)} disabled={loading}>
           <AppIcon name="camera" size={20} />
-          {tr('photoScan.button')}
+          <span className="ps-scan-button__text">
+            <span>{tr('photoScan.button')}</span>
+            {scanQuota && (
+              <span className="ps-scan-button__left">
+                {tr(scanQuota.premium ? 'photoScan.leftPremium' : 'photoScan.leftFree', { count: scanQuota.left })}
+              </span>
+            )}
+          </span>
         </button>
         {scanOpen && (
           <PhotoScanSheet
             api={api}
             canBuy={canBuyPremium}
+            onScans={(left) => setScanQuota((q) => (q ? { ...q, left } : q))}
             onClose={() => setScanOpen(false)}
             onUpgrade={() => { setScanOpen(false); if (onOpenPremium) onOpenPremium(); }}
             onSaved={(result) => {

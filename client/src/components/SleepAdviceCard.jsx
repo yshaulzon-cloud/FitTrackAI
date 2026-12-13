@@ -1,5 +1,5 @@
 import { useLang } from '../context/LanguageContext';
-import AppIcon from './AppIcon';
+import LineIcon from './LineIcon';
 import { adviceText } from '../lib/sleepAdvice.mjs';
 
 const btn = (primary) => ({
@@ -26,7 +26,7 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
   if (advice.level === 'note') {
     return (
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginTop: compact ? 0 : 14, fontSize: 12.5, lineHeight: 1.5, color: 'var(--text-3)' }}>
-        <span style={{ flex: 'none', marginTop: 2 }}><AppIcon name="moon" size={15} /></span>
+        <span className="line-accent" style={{ marginTop: 2 }}><LineIcon name="moon" size={15} /></span>
         <span>{text}</span>
       </div>
     );
@@ -45,7 +45,7 @@ export default function SleepAdviceCard({ advice, choice, onChoose, adaptOff = f
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <AppIcon name="moon" size={18} />
+        <span className="line-accent"><LineIcon name="moon" size={18} /></span>
         <span style={{ fontSize: 13, fontWeight: 800, color: '#8F8AF7' }}>
           {tr('sleepAdviceCard.basedOnYourSleep')}
         </span>

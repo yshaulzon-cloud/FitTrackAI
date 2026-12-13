@@ -999,8 +999,8 @@ function OverviewTab({ profile, nutrition, todayNutrition, workoutHistory, userN
       {showNextStep && (
         <div style={{ marginBottom: 14, background: 'rgba(143,138,247,.07)', border: '1px solid rgba(143,138,247,.16)', borderRadius: 18, padding: '16px 18px', display: 'flex', gap: 13, alignItems: 'flex-start', cursor: 'pointer' }}
           onClick={nextAction} role="button" tabIndex={0} onKeyDown={e => e.key === 'Enter' && nextAction()}>
-          <div style={{ width: 34, height: 34, borderRadius: 11, background: 'rgba(143,138,247,.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <AppIcon name="bolt" size={22} />
+          <div style={{ width: 34, height: 34, borderRadius: 11, background: 'var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <span className="line-accent"><LineIcon name="bolt" size={22} /></span>
           </div>
           <div>
             <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-1)' }}>{nextTitle}</div>

@@ -41,6 +41,19 @@ export default function PremiumScreen({ api }) {
     }
   }
   useEffect(() => { load(); }, []);
+  // Coming back from Google Play (a cancel, for instance): ask again, without a spinner. The server asks
+  // Google at most every 15 minutes, so the change can take that long to show (premium.cancelDelay).
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState !== 'visible') return;
+      // only over an answer already on screen: the first load also fetches the prices
+      api('/user/premium')
+        .then((next) => { setStatus((prev) => (prev ? next : prev)); return api('/user/ad-free').then(applyAdFreeStatus); })
+        .catch(() => { /* what is on screen stays */ });
+    };
+    document.addEventListener('visibilitychange', onReturn);
+    return () => document.removeEventListener('visibilitychange', onReturn);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const report = async (purchaseToken) => show(await api('/user/premium', {
     method: 'POST', body: JSON.stringify({ purchaseToken }),
@@ -89,6 +102,8 @@ export default function PremiumScreen({ api }) {
 
   const day = (value) => fmtDate(new Date(value), { day: 'numeric', month: 'long', year: 'numeric' });
   const canBuy = status.billingReady && !!(prices.monthly || prices.yearly);
+  // Google Play's own page of this subscription: where it is cancelled (the app cannot do it itself).
+  const playLink = `https://play.google.com/store/account/subscriptions?sku=${status.productId}&package=${PACKAGE}`;
 
   return (
     <div className="st2-screen">
@@ -113,14 +128,9 @@ export default function PremiumScreen({ api }) {
             <p className="ra-text">
               {status.autoRenewing ? tr('premium.renewsOn', { date: day(status.premiumUntil) }) : tr('premium.endsOn', { date: day(status.premiumUntil) })}
             </p>
-            <a
-              className="ra-button"
-              href={`https://play.google.com/store/account/subscriptions?sku=${status.productId}&package=${PACKAGE}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {tr('premium.manage')}
-            </a>
+            {!status.autoRenewing && (
+              <a className="ra-button" href={playLink} target="_blank" rel="noopener noreferrer">{tr('premium.manage')}</a>
+            )}
           </>
         ) : canBuy ? (
           <>
@@ -148,6 +158,22 @@ export default function PremiumScreen({ api }) {
           <p className="ra-text">{tr('premium.androidOnly')}</p>
         )}
       </div>
+
+      {status.active && status.autoRenewing && (
+        <div className="card ra-card">
+          <h3 className="ra-title">{tr('premium.howCancel')}</h3>
+          <ol className="ps-steps">
+            <li>{tr('premium.cancelStep1')}</li>
+            <li>{tr('premium.cancelStep2')}</li>
+            <li>{tr('premium.cancelStep3')}</li>
+          </ol>
+          <a className="ra-button ra-button--main" href={playLink} target="_blank" rel="noopener noreferrer">
+            {tr('premium.cancelButton')}
+          </a>
+          <p className="ra-fine">{tr('premium.cancelKeeps', { date: day(status.premiumUntil) })}</p>
+          <p className="ra-fine">{tr('premium.cancelDelay')}</p>
+        </div>
+      )}
 
       {note && <p className="ra-note" role="status">{note}</p>}
     </div>

@@ -3,6 +3,8 @@
 //
 // The server's own limits for a typed meal (server/utils/mealEstimate.js parseNutritionOverride): above these
 // the numbers are refused, so the app says so before the person taps Save.
+import { portionNumbers } from './foodPick.mjs';
+
 export const MAX_SIDE = 1024; // the photo is shrunk to this before it is sent: fewer tokens, less data
 export const LOG_LIMITS = { calories: 3000, protein: 400, carbs: 600, fat: 300 };
 
@@ -30,6 +32,19 @@ export function scaleItem(base, grams) {
     carbs: round1(base.carbs * k),
     fat: round1(base.fat * k),
   };
+}
+
+// The person says the scan named the wrong food and picks another from the app's food search (values per
+// 100 g): the row keeps its grams, the numbers come from the database. `food` stays on the item so a later
+// change of amount is worked out from the same per-100 g values as the search itself.
+export function replaceItem(food, grams, name) {
+  const n = portionNumbers(food, grams);
+  return { name, grams: n.grams, calories: n.calories, protein: n.protein, carbs: n.carbs, fat: n.fat, food };
+}
+
+// One row at a new amount, whether it came from the scan or was replaced by hand.
+export function itemAt(base, grams) {
+  return base?.food ? replaceItem(base.food, grams, base.name) : scaleItem(base, grams);
 }
 
 export function totalsOf(items) {

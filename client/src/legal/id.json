@@ -31,7 +31,7 @@
         "Premium: jika Anda berlangganan, ID pembelian Google Play, paket, tanggal berakhir, dan apakah diperpanjang otomatis."
       ] },
       { "h": "2. Cara kami menggunakannya", "p": ["Data Anda hanya digunakan untuk:"], "list": [
-        "Menghitung target kalori, makro, dan perkiraan berat badan yang dipersonalisasi untuk Anda.",
+        "Menghitung target kalori, protein, karbohidrat, lemak, dan perkiraan berat badan yang dipersonalisasi untuk Anda.",
         "Membuat rencana latihan dan menu harian yang direkomendasikan.",
         "Menampilkan kemajuan Anda dari waktu ke waktu, termasuk perubahan berat badan dalam ringkasan setiap blok latihan.",
         "Mengautentikasi Anda dan menjaga keamanan data Anda."
@@ -86,7 +86,7 @@
       { "h": "1. Persetujuan", "p": ["Dengan menggunakan Areto, Anda menyetujui ketentuan ini. Jika Anda tidak setuju, jangan gunakan layanan ini."] },
       { "h": "2. Layanan", "p": ["Areto adalah aplikasi pelacak kebugaran pribadi yang menghitung target nutrisi dan latihan berdasarkan data yang Anda berikan. Layanan ini disediakan “apa adanya”."] },
       { "h": "3. Bukan nasihat medis", "p": ["Rencana, rekomendasi, dan perhitungan di dalam aplikasi hanya bersifat ilustrasi dan panduan pribadi. Semua itu bukan nasihat medis, gizi, atau kedokteran olahraga. Konsultasikan dengan dokter, ahli gizi, atau pelatih yang berkualifikasi sebelum mengubah latihan atau pola makan Anda secara signifikan."] },
-      { "h": "4. Akun Anda", "p": ["Anda bertanggung jawab atas keakuratan data yang Anda masukkan (tinggi badan, berat badan, usia, tujuan, dan lain-lain). Perhitungan kalori dan makro bergantung pada data ini — data yang tidak akurat menghasilkan target yang tidak akurat. Anda bertanggung jawab menjaga keamanan kata sandi Anda."] },
+      { "h": "4. Akun Anda", "p": ["Anda bertanggung jawab atas keakuratan data yang Anda masukkan (tinggi badan, berat badan, usia, tujuan, dan lain-lain). Perhitungan kalori dan gizi bergantung pada data ini — data yang tidak akurat menghasilkan target yang tidak akurat. Anda bertanggung jawab menjaga keamanan kata sandi Anda."] },
       { "h": "5. Penggunaan yang diperbolehkan", "p": ["Areto untuk penggunaan pribadi. Anda tidak boleh:"], "list": [
         "Mencoba menghindari, menyerang, atau menerobos server kami.",
         "Membuat akun palsu secara massal.",

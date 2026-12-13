@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitSize, scaleItem, totalsOf, fitsOneMeal, logPayload, parseAmount, MAX_SIDE } from './photoScan.mjs';
+import { fitSize, scaleItem, replaceItem, itemAt, totalsOf, fitsOneMeal, logPayload, parseAmount, MAX_SIDE } from './photoScan.mjs';
+import { portionNumbers } from './foodPick.mjs';
 
 test('the photo is shrunk to 1024 on its long side, never enlarged, shape kept', () => {
   assert.deepEqual(fitSize(4000, 3000), { width: 1024, height: 768 });
@@ -22,6 +23,20 @@ test('a new amount scales every number in proportion to the scanned item, so edi
   assert.deepEqual(scaleItem(rice, -5), rice);
   assert.deepEqual(scaleItem(rice, NaN), rice);
   assert.deepEqual(scaleItem({ name: 'x', grams: 0, calories: 10 }, 50), { name: 'x', grams: 0, calories: 10 });
+});
+
+test('a replaced food takes the database numbers for the same grams, and keeps them when the amount changes', () => {
+  const quinoa = { cal: 120, p: 4.4, c: 21.3, f: 1.9, fb: 2.8 }; // per 100 g, as the food search returns it
+  const item = replaceItem(quinoa, 150, 'Quinoa');
+  const search = portionNumbers(quinoa, 150); // what the normal food search would log
+  for (const k of ['grams', 'calories', 'protein', 'carbs', 'fat']) assert.equal(item[k], search[k], k);
+  assert.equal(item.name, 'Quinoa');
+  assert.equal(itemAt(item, 300).calories, portionNumbers(quinoa, 300).calories);
+  assert.equal(itemAt(item, 300).name, 'Quinoa');
+  // a row that was not replaced is still scaled from what the scan said
+  assert.deepEqual(itemAt(rice, 100), scaleItem(rice, 100));
+  // the new name is what goes into the log
+  assert.match(logPayload([item], { unit: 'g' }).description, /Quinoa \(150 g\)/);
 });
 
 test('totals and the one-meal limits of the server', () => {

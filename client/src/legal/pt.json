@@ -31,7 +31,7 @@
         "Premium: se você assinar, o identificador de compra do Google Play, o plano, a data de término e se ele se renova."
       ] },
       { "h": "2. Como usamos esses dados", "p": ["Seus dados são usados somente para:"], "list": [
-        "Calcular metas de calorias, macros e previsões de peso personalizadas para você.",
+        "Calcular metas de calorias, proteínas, carboidratos e gorduras e previsões de peso personalizadas para você.",
         "Gerar um plano de treino e um cardápio diário recomendado.",
         "Mostrar seu progresso ao longo do tempo, incluindo a variação de peso no resumo de cada bloco de treino.",
         "Autenticar você e manter seus dados seguros."
@@ -86,7 +86,7 @@
       { "h": "1. Aceitação", "p": ["Ao usar o Areto, você concorda com estes termos. Se não concordar, não use o serviço."] },
       { "h": "2. O serviço", "p": ["O Areto é um app pessoal de acompanhamento fitness que calcula metas de nutrição e de treino com base nos dados que você fornece. O serviço é oferecido «no estado em que se encontra»."] },
       { "h": "3. Não é aconselhamento médico", "p": ["Os planos, recomendações e cálculos do app têm caráter apenas ilustrativo e de orientação pessoal. Não constituem aconselhamento médico, nutricional ou de medicina esportiva. Consulte um médico, nutricionista ou treinador qualificado antes de fazer mudanças importantes no seu treino ou na sua dieta."] },
-      { "h": "4. Sua conta", "p": ["Você é responsável pela exatidão dos dados que informa (altura, peso, idade, metas etc.). Os cálculos de calorias e macros dependem desses dados: dados incorretos geram metas incorretas. Você é responsável por manter sua senha em segurança."] },
+      { "h": "4. Sua conta", "p": ["Você é responsável pela exatidão dos dados que informa (altura, peso, idade, metas etc.). Os cálculos de calorias e nutrientes dependem desses dados: dados incorretos geram metas incorretas. Você é responsável por manter sua senha em segurança."] },
       { "h": "5. Uso aceitável", "p": ["O Areto é de uso pessoal. Você não pode:"], "list": [
         "Tentar contornar, atacar ou invadir nossos servidores.",
         "Criar contas falsas em massa.",

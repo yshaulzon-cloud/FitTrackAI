@@ -5637,6 +5637,8 @@ svg { overflow: hidden; }
    dumbbell is drawn larger and spills 2px each side, as it does in the bottom bar. */
 .st2-nav-icon { display: flex; flex: none; justify-content: center; width: 24px; color: var(--accent-text, var(--accent)); }
 .st2-nav-text { flex: 1; min-width: 0; }
+/* A line icon outside Settings, in the same color as there (next step, sleep). */
+.line-accent { display: inline-flex; flex: none; color: var(--accent-text, var(--accent)); }
 .st2-nav-label { font-size: 15px; color: var(--text-1); display: block; }
 .st2-nav-value {
   font-size: 12.5px; color: var(--text-4); flex: none;
@@ -5938,7 +5940,9 @@ svg { overflow: hidden; }
   background: var(--surface-elev);
   border-radius: 28px 28px 0 0;
   border-top: 1px solid var(--border-subtle);
-  padding: 12px 24px 30px;
+  /* The Android app draws under the system's navigation bar, so the bottom room grows with it
+     (30px where there is none, as before). --safe-area-inset-bottom is set by Capacitor. */
+  padding: 12px 24px max(30px, calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 16px));
   z-index: 201;
   display: flex;
   flex-direction: column;
@@ -6250,13 +6254,36 @@ svg { overflow: hidden; }
 .ad-set__row input[type="number"] { flex: none; width: 76px; text-align: center; }
 
 /* Premium: the photo scan sheet and the plan picker */
-.ps-scan-button { width: 100%; margin-top: 10px; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.ps-sheet { max-height: 90vh; overflow-y: auto; }
+.ps-scan-button { width: 100%; margin: 10px 0 14px; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--bg-input); color: var(--text-1); border: 1px solid var(--accent); }
+.ps-scan-button__text { display: flex; flex-direction: column; align-items: center; line-height: 1.3; }
+.ps-scan-button__left { font-size: 12px; font-weight: 500; color: var(--text-3); }
+/* The middle (.ps-body) scrolls; the title above and the buttons below (.ps-foot) stay on screen. */
+.ps-sheet { max-height: 92vh; max-height: 92dvh; overflow: hidden; }
+.ps-sheet .st2-sheet-handle { margin-bottom: 8px; }
+.ps-sheet .st2-sheet-title { flex: none; margin-top: 6px; }
+.ps-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ps-body > .st2-sheet-icon { margin-top: 10px; }
+.ps-foot { flex: none; }
+.ps-foot .st2-sheet-confirm-btn { margin-top: 12px; }
+/* With the keyboard up there is little room: the amount being typed matters, the extras give way. */
+.kb-open .ps-photo, .kb-open .ps-foot .st2-sheet-cancel-btn:not(:only-child) { display: none; }
+.ps-search {
+  flex: none; width: 100%; min-height: 46px; box-sizing: border-box; margin: 12px 0 8px; padding: 8px 14px; border-radius: 12px;
+  border: 1px solid var(--border); background: var(--bg-input); color: var(--text-1); font-family: inherit; font-size: 16px;
+}
+.ps-searching { display: flex; justify-content: center; padding: 14px 0; }
+.ps-searching .spinner { margin: 0; }
 .ps-busy { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 28px 0; }
-.ps-photo { display: block; width: 100%; max-height: 150px; object-fit: cover; border-radius: 14px; margin-top: 12px; }
+.ps-photo { display: block; width: 100%; max-height: 110px; object-fit: cover; border-radius: 14px; margin-top: 12px; }
 .ps-list { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ps-row { display: grid; grid-template-columns: minmax(0, 1fr) 60px auto auto 36px; align-items: center; gap: 8px; }
-.ps-name { min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--text-1); }
+.ps-name {
+  min-width: 0; min-height: 40px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  overflow-wrap: anywhere; text-align: start; font-family: inherit; font-size: 14px; color: var(--text-1);
+  background: none; border: none; padding: 0; cursor: pointer;
+}
+.ps-swap { font-size: 11.5px; font-weight: 600; color: var(--accent-text, var(--accent)); }
 .ps-amount {
   width: 100%; min-height: 40px; box-sizing: border-box; padding: 4px 6px; border-radius: 10px; text-align: center;
   border: 1px solid var(--border); background: var(--bg-input); color: var(--text-1); font-family: inherit; font-size: 16px;
@@ -6275,6 +6302,9 @@ svg { overflow: hidden; }
 .ps-macros { font-size: 12.5px; color: var(--text-3); margin-inline-start: auto; }
 .ps-benefits { list-style: none; margin: 0 0 12px; padding: 0; text-align: start; font-size: 14px; line-height: 1.7; color: var(--text-1); }
 .ps-benefits li::before { content: "✓"; margin-inline-end: 8px; color: #2FE3C2; font-weight: 700; }
+.ps-steps { margin: 0 0 14px; padding-inline-start: 20px; text-align: start; font-size: 14px; line-height: 1.7; color: var(--text-1); }
+a.ra-button { text-decoration: none; }
+a.ra-button--main:hover { color: #04241B; }
 .ps-plans { display: flex; gap: 10px; margin-bottom: 12px; }
 .ps-plan {
   flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px;

@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What the app's FileProvider may hand to another app (security round 3, task 14).
-     Only the app's own cache folder, where a file to share is written first (the
-     @capacitor/share plugin shares file:// URLs from there). The template's
-     external-path "." (all of shared storage) was removed: nothing in the app shares
+     Two folders, both the app's own: the cache folder, where a file to share is written
+     first (the @capacitor/share plugin shares file:// URLs from there), and the app's
+     Pictures folder, where Capacitor creates the file the camera writes a meal photo into.
+     Without the second one the camera button fell back to the gallery. The template's
+     external-path "." (all of shared storage) stays removed: nothing in the app shares
      from it. -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <cache-path name="shared_cache" path="." />
+    <external-files-path name="meal_photos" path="Pictures/" />
 </paths>

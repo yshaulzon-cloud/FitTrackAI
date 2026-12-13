@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useLang } from '../context/LanguageContext';
 import AppIcon from './AppIcon';
+import LineIcon from './LineIcon';
 import { updateReminderState } from '../lib/notifications';
 import { notifySleepChanged, SLEEP_CHANGED_EVENT } from '../lib/useSleepAdvice';
 import { sleepWeek } from '../lib/sleepWeek.mjs';
@@ -150,8 +151,8 @@ export default function SleepTracker({ api, showXP, onSaved }) {
           cursor: 'pointer', fontFamily: 'inherit', textAlign: isRtl ? 'right' : 'left',
         }}
       >
-        <span style={{ width: 34, height: 34, borderRadius: 11, background: 'rgba(143,138,247,.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <AppIcon name="moon" size={20} />
+        <span style={{ width: 34, height: 34, borderRadius: 11, background: 'var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+          <span className="line-accent"><LineIcon name="moon" size={20} /></span>
         </span>
         <span style={{ flex: 1 }}>
           <span style={{ fontSize: 14.5, fontWeight: 500, color: 'var(--text-1)' }}>{tr('sleepTracker.sleep')}</span>
@@ -229,8 +230,8 @@ export default function SleepTracker({ api, showXP, onSaved }) {
             <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(255,255,255,.15)', margin: '0 auto 20px' }} />
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <div style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(143,138,247,.12)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <AppIcon name="moon" size={22} />
+              <div style={{ width: 38, height: 38, borderRadius: 12, background: 'var(--accent-glow)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span className="line-accent"><LineIcon name="moon" size={22} /></span>
               </div>
               <div>
                 <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--text-1)' }}>

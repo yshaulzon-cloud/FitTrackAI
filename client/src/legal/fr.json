@@ -31,7 +31,7 @@
         "Premium : si vous vous abonnez, l’identifiant d’achat Google Play, la formule, la date de fin et son renouvellement."
       ] },
       { "h": "2. Comment nous les utilisons", "p": ["Vos données servent uniquement à :"], "list": [
-        "Calculer des objectifs de calories, de macronutriments et des prévisions de poids personnalisés.",
+        "Calculer des objectifs de calories, de protéines, de glucides, de lipides et des prévisions de poids personnalisés.",
         "Générer un programme d’entraînement et un menu quotidien recommandé.",
         "Afficher votre progression dans le temps, y compris l’évolution de votre poids dans le bilan de chaque bloc d’entraînement.",
         "Vous authentifier et protéger vos données."
@@ -86,7 +86,7 @@
       { "h": "1. Acceptation", "p": ["En utilisant Areto, vous acceptez ces conditions. Si vous n’êtes pas d’accord, n’utilisez pas le service."] },
       { "h": "2. Le service", "p": ["Areto est une application personnelle de suivi de remise en forme qui calcule des objectifs de nutrition et d’entraînement à partir des données que vous fournissez. Le service est fourni « en l’état »."] },
       { "h": "3. Pas un avis médical", "p": ["Les programmes, recommandations et calculs de l’application ont une valeur purement indicative et servent d’orientation personnelle. Ils ne constituent pas un avis médical, nutritionnel ou de médecine du sport. Consultez un médecin, un diététicien ou un coach qualifié avant de modifier sensiblement votre entraînement ou votre alimentation."] },
-      { "h": "4. Votre compte", "p": ["Vous êtes responsable de l’exactitude des données que vous saisissez (taille, poids, âge, objectifs, etc.). Les calculs de calories et de macronutriments en dépendent : des données inexactes donnent des objectifs inexacts. Vous êtes responsable de la sécurité de votre mot de passe."] },
+      { "h": "4. Votre compte", "p": ["Vous êtes responsable de l’exactitude des données que vous saisissez (taille, poids, âge, objectifs, etc.). Les calculs de calories et de valeurs nutritionnelles en dépendent : des données inexactes donnent des objectifs inexacts. Vous êtes responsable de la sécurité de votre mot de passe."] },
       { "h": "5. Utilisation acceptable", "p": ["Areto est destiné à un usage personnel. Vous n’avez pas le droit de :"], "list": [
         "Tenter de contourner, d’attaquer ou de pirater nos serveurs.",
         "Créer de faux comptes en masse.",
