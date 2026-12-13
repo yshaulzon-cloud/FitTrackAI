@@ -40,11 +40,15 @@ function supportsTransactions() {
   }
 }
 
-async function deleteData(userId, session) {
+// The month's photo-scan counter is not something the person logged: erasing it on "reset my data"
+// would hand out the free scans (which cost money) again and again. It goes only with the account.
+const KEPT_ON_RESET = [PhotoQuota];
+
+async function deleteData(userId, session, keep = []) {
   const options = session ? { session } : {};
   const leagueIds = await LeagueMember.distinct('leagueId', { userId }).session(session);
   const counts = {};
-  for (const Model of USER_DATA_MODELS) {
+  for (const Model of USER_DATA_MODELS.filter((m) => !keep.includes(m))) {
     const r = await Model.deleteMany({ userId }, options);
     counts[Model.modelName] = r.deletedCount || 0;
   }
@@ -62,7 +66,7 @@ async function inTransaction(fn) {
 
 // "Reset my data": every logged document goes, the account stays. → counts per model name.
 function resetUserData(userId) {
-  return withUserLock(userId, () => inTransaction((session) => deleteData(userId, session)));
+  return withUserLock(userId, () => inTransaction((session) => deleteData(userId, session, KEPT_ON_RESET)));
 }
 
 // "Delete my account". → { counts, transaction }

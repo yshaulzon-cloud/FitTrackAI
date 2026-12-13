@@ -1322,7 +1322,7 @@
   "removeAds.friendsFirst": "先使用好友带来的时间（到 {date} 为止），之后才开始使用你付费的那个月。",
   "photoScan.button": "扫描餐食照片",
   "photoScan.title": "餐食扫描",
-  "photoScan.sub": "拍下你的餐盘，我们会估算热量和宏量营养素。保存前可以修改。",
+  "photoScan.sub": "拍下你的餐盘，人工智能会估算热量和营养素。照片会为此发送给 Anthropic，我们不保存。保存前可以修改。",
   "photoScan.camera": "拍照",
   "photoScan.gallery": "从相册选择",
   "photoScan.analyzing": "正在分析照片…",

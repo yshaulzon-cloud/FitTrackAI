@@ -87,11 +87,12 @@ test('after deletion, a write queued behind it for the same user is refused (no 
   } finally { s.restore(); }
 });
 
-test('resetUserData: every data model, never the User', async () => {
+test('resetUserData: every logged data model, never the User or the photo-scan counter', async () => {
   const s = stubAll();
   try {
     const counts = await resetUserData('65f0000000000000000000a5');
-    assert.strictEqual(Object.keys(counts).length, USER_DATA_MODELS.length);
+    assert.strictEqual(Object.keys(counts).length, USER_DATA_MODELS.length - 1);
+    assert.ok(!s.calls.includes('PhotoQuota.deleteMany'), 'a reset must not hand out the free scans again');
     assert.ok(!s.calls.includes('User.deleteOne'));
   } finally { s.restore(); }
 });

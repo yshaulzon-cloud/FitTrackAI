@@ -1,7 +1,7 @@
 {
   "lang": "fr",
   "status": "draft",
-  "translation": { "kind": "translated", "by": "Claude (Anthropic) at development time, no translation service in the app", "date": "2026-12-06", "reviewed": false, "legalReview": false, "from": "the English texts of LegalModal.jsx, privacy.html and delete-account.html (December 2026)" },
+  "translation": { "kind": "translated", "by": "Claude (Anthropic) at development time, no translation service in the app", "date": "2026-12-13", "reviewed": false, "legalReview": false, "from": "the English texts of LegalModal.jsx, privacy.html and delete-account.html (December 2026)" },
   "ui": {
     "banner": "Brouillon de traduction, en attente d’une relecture juridique et humaine. Le texte faisant foi est l’anglais.",
     "notice": "Le texte faisant foi de ce document est la version anglaise. Il n’existe pas encore de traduction approuvée.",
@@ -15,7 +15,7 @@
     "updated": "Dernière mise à jour : décembre 2026",
     "tldr": [
       "Nous collectons des données de profil et d’activité (nutrition, entraînements, sommeil)",
-      "Nous ne vendons pas vos données et n’utilisons aucune IA. L’application Android peut afficher des publicités Google ; vos données de santé ne sont jamais transmises aux annonceurs",
+      "Nous ne vendons pas vos données. La photo d’un repas n’est envoyée à un service d’IA (Anthropic) que lorsque vous choisissez de la scanner. L’application Android peut afficher des publicités Google ; vos données de santé ne sont jamais communiquées aux annonceurs",
       "Vous pouvez supprimer votre compte à tout moment : toutes les données sont effacées de notre serveur"
     ],
     "sections": [
@@ -26,7 +26,9 @@
         "Journaux d’activité : repas que vous enregistrez, entraînements, données de sommeil, mensurations et pesées datées (enregistrées lorsque vous mettez votre poids à jour avec une nouvelle valeur).",
         "Métadonnées d’utilisation de base : dates de connexion et actions effectuées dans l’application.",
         "Les points d’expérience (XP) par semaine et, pour les personnes qui rejoignent le classement hebdomadaire ou une ligue privée, le pseudo, leurs ligues, les lignes masquées et les signalements (section 9).",
-        "Suppression des publicités : ton code d'invitation, le nombre d'amis inscrits avec ce code, la date jusqu'à laquelle tu n'as pas de publicité et, si tu as acheté un abonnement, son identifiant d'achat Google Play et sa date de fin."
+        "Suppression des publicités : ton code d'invitation, le nombre d'amis inscrits avec ce code, la date jusqu'à laquelle tu n'as pas de publicité et, si tu as acheté un abonnement, son identifiant d'achat Google Play et sa date de fin.",
+        "Scan de photo : le nombre de scans effectués chaque mois.",
+        "Premium : si vous vous abonnez, l’identifiant d’achat Google Play, la formule, la date de fin et son renouvellement."
       ] },
       { "h": "2. Comment nous les utilisons", "p": ["Vos données servent uniquement à :"], "list": [
         "Calculer des objectifs de calories, de macronutriments et des prévisions de poids personnalisés.",
@@ -34,11 +36,12 @@
         "Afficher votre progression dans le temps, y compris l’évolution de votre poids dans le bilan de chaque bloc d’entraînement.",
         "Vous authentifier et protéger vos données."
       ] },
-      { "h": "3. Estimation des repas", "p": ["L’enregistrement des repas s’effectue à partir d’une base de données alimentaire locale hébergée sur le serveur. Chaque repas saisi est identifié et calculé à partir des valeurs de cette base. Aucune requête n’est envoyée à un service d’IA externe pour estimer la nutrition."] },
+      { "h": "3. Estimation des repas", "p": ["Les repas que vous saisissez sont recherchés dans une base d’aliments locale hébergée sur le serveur : chaque aliment est calculé à partir de ses valeurs, et le texte n’est envoyé à aucun service d’IA externe.", "Scan de photo (seulement si vous choisissez de l’utiliser) : lorsque vous photographiez un repas ou choisissez une photo, l’application la réduit, sans les informations de localisation et d’appareil contenues dans le fichier, et l’envoie via notre serveur à Anthropic, dont l’IA (Claude) renvoie une estimation. Nous n’envoyons à Anthropic que la photo et la langue des noms d’aliments, ni votre nom, ni votre e-mail, ni votre identifiant de compte. Nous ne conservons pas la photo sur notre serveur. L’estimation est un brouillon : elle n’est enregistrée dans vos repas qu’après votre confirmation.", "Anthropic traite la photo sur ses serveurs, qui peuvent se trouver hors de votre pays, notamment aux États-Unis. Selon ses conditions standard pour ce service, elle ne l’utilise pas pour entraîner ses modèles et la supprime sous 30 jours, sauf obligation légale ou si la photo est signalée comme contraire à sa politique d’utilisation, auquel cas elle peut être conservée jusqu’à 2 ans. Photographiez uniquement la nourriture, pas des personnes ni des documents."] },
       { "h": "4. Stockage et sécurité", "p": [
         "Les données sont stockées dans MongoDB Atlas via des connexions chiffrées. Les mots de passe ne sont jamais conservés en clair, uniquement sous forme hachée. L’accès au serveur est contrôlé par JWT.",
         "Pour des raisons de sécurité et pour prévenir les abus, un journal technique des actions du compte, telles que la connexion, le changement de mot de passe, l’export des données et la suppression du compte, est conservé pendant une durée limitée chez notre hébergeur (Render). Il contient un identifiant utilisateur interne, une adresse IP raccourcie et une étiquette codée à la place de votre adresse e-mail, sans mot de passe et sans aucune donnée sur vos entraînements, votre alimentation ou votre corps. Les entrées existantes restent jusqu’à la fin de cette durée, même après la suppression du compte.",
-        "Quand quelqu'un s'inscrit via un lien d'invitation, nous conservons un code haché dérivé de son adresse e-mail, et non l'adresse elle-même, pour qu'il ne soit pas compté deux fois. Il reste même après la suppression du compte. La personne qui a invité voit seulement combien d'amis se sont inscrits, pas qui ils sont."
+        "Quand quelqu'un s'inscrit via un lien d'invitation, nous conservons un code haché dérivé de son adresse e-mail, et non l'adresse elle-même, pour qu'il ne soit pas compté deux fois. Il reste même après la suppression du compte. La personne qui a invité voit seulement combien d'amis se sont inscrits, pas qui ils sont.",
+        "Pour la comptabilité, nous conservons une trace de chaque paiement Premium (numéro de commande Google, formule, date et prix) sans votre nom ni identifiant de compte, et elle subsiste après la suppression du compte. « Réinitialiser toutes les données » ne remet pas à zéro le compteur mensuel de scans."
       ] },
       { "h": "5. Services tiers", "p": ["Nous ne vendons pas vos données, et l’application ne contient ni outil d’analyse ni rapport de plantage tiers. L’application Android peut afficher des publicités de Google. Les services externes avec lesquels nous interagissons sont :"], "list": [
         "MongoDB Atlas : stockage de vos données dans le cloud.",
@@ -48,7 +51,8 @@
         "Google Sign-In : uniquement si vous choisissez de vous connecter avec Google (nous recevons votre adresse e-mail et votre nom).",
         "Google Fonts : chargement des polices (Google reçoit l’adresse IP de l’appareil).",
         "Google AdMob — affiche des publicités dans l’application Android. Lorsque des publicités s’affichent, la bibliothèque publicitaire de Google recueille sur l’appareil l’identifiant publicitaire, l’adresse IP (et, à partir de celle-ci, une position approximative), des informations sur l’appareil, les interactions avec les publicités et des données de diagnostic, afin d’afficher et de mesurer les publicités et de prévenir la fraude. Nous ne lui donnons ni votre nom, ni votre adresse e-mail, ni vos données d’alimentation, d’entraînement, de sommeil ou corporelles. Vous pouvez réinitialiser ou supprimer l’identifiant publicitaire dans les réglages de l’appareil.",
-        "Google Play — si tu achètes un abonnement, tu paies Google. Nous ne recevons jamais tes données de paiement, seulement un identifiant d'achat que nous vérifions auprès de Google. Si tu as installé l'appli depuis un lien d'invitation, Google Play transmet le code à l'appli."
+        "Google Play — si tu achètes un abonnement, tu paies Google. Nous ne recevons jamais tes données de paiement, seulement un identifiant d'achat que nous vérifions auprès de Google. Si tu as installé l'appli depuis un lien d'invitation, Google Play transmet le code à l'appli. Avec Premium, nous transmettons aussi à Google un identifiant de compte interne, afin que l’achat soit lié à votre compte.",
+        "Anthropic : estime un repas à partir d’une photo, uniquement lorsque vous la scannez (section 3)."
       ] },
       { "h": "6. Vos droits", "p": ["À tout moment, vous pouvez :"], "list": [
         "Modifier votre profil dans les Paramètres.",
@@ -90,7 +94,7 @@
         "Faire du scraping commercial du contenu.",
         "Choisir un pseudo injurieux, menaçant, sexuel, raciste ou trompeur, qui usurpe l’identité d’une personne ou d’une organisation, ou qui contient des données personnelles ou de la publicité."
       ] },
-      { "h": "6. Estimations nutritionnelles", "p": ["Les valeurs nutritionnelles des repas sont calculées à partir d’une base de données alimentaire locale. Ce sont des estimations et non des mesures exactes : considérez-les comme des approximations, pas comme des mesures de laboratoire."] },
+      { "h": "6. Estimations nutritionnelles", "p": ["Les valeurs nutritionnelles des repas sont calculées à partir d’une base de données alimentaire locale. Ce sont des estimations et non des mesures exactes : considérez-les comme des approximations, pas comme des mesures de laboratoire.", "Un scan de photo est estimé par une intelligence artificielle et peut se tromper, parfois de beaucoup (quantité, huile, sauce, ingrédients invisibles). Vérifiez et corrigez avant d’enregistrer, et ne vous y fiez pas pour des allergies, des problèmes de santé ou des doses de médicaments."] },
       { "h": "7. Modifications et arrêt du service", "p": ["Nous pouvons mettre à jour ou modifier les fonctionnalités à tout moment. Si nous arrêtons le service, nous vous en informerons et vous permettrons de télécharger vos données."] },
       { "h": "8. Limitation de responsabilité", "p": ["Areto, ses fondateurs et ses contributeurs ne sont pas responsables des dommages directs ou indirects résultant de votre utilisation du service, y compris des changements de votre condition physique ou de votre santé fondés sur les recommandations de l’application."] },
       { "h": "9. Résiliation", "p": ["Vous pouvez supprimer votre compte à tout moment depuis les Paramètres. Nous pouvons suspendre les comptes qui enfreignent ces conditions."] },
@@ -101,7 +105,7 @@
         "Un pseudo qui enfreint les règles est retiré. Un pseudo signalé par trois participants est retiré automatiquement et ne peut plus être choisi.",
         "Nous pouvons retirer un pseudo et fermer un compte qui enfreint les règles. Vous pouvez aussi nous écrire à bodysync11@gmail.com."
       ] },
-      { "h": "11. Supprimer les publicités : invitations et abonnement", "p": ["Dans l'appli Android, tu peux supprimer les publicités en invitant des amis ou avec un abonnement mensuel."], "list": [
+      { "h": "11. Supprimer les publicités : invitations et abonnement", "p": ["Dans l'appli Android, tu peux supprimer les publicités en invitant des amis ou avec un abonnement mensuel.", "L’abonnement Premium supprime également les publicités (section 12)."], "list": [
         "Pour chaque nouvelle personne qui installe l'application via ton lien d'invitation et s'inscrit, tu obtiens 30 jours sans publicité. Les jours se cumulent et chaque personne compte une seule fois.",
         "Tu ne peux pas t'inviter toi-même ni créer de faux comptes, et nous pouvons annuler les jours obtenus ainsi. Ces jours n'ont aucune valeur monétaire et ne sont pas transférables.",
         "L'abonnement s'achète via Google Play. Le prix est affiché avant l'achat et l'abonnement se renouvelle automatiquement chaque mois jusqu'à ce que tu l'annules.",
@@ -109,7 +113,17 @@
         "Tu peux annuler sur Google Play à tout moment ; tu n'as alors pas de publicité jusqu'à la fin de la période payée. Les remboursements suivent la politique de Google Play.",
         "Supprimer ton compte n'annule pas l'abonnement. Tu dois l'annuler sur Google Play."
       ] },
-      { "h": "12. Droit applicable", "p": ["Ces conditions sont régies par le droit de l’État d’Israël. Les tribunaux compétents de Tel-Aviv ont compétence exclusive."] }
+      { "h": "12. Premium et scan de photos", "p": ["Premium est un abonnement mensuel ou annuel acheté dans l’application Android."], "list": [
+        "Sans Premium, chaque compte dispose de 3 scans de photo par mois civil. Avec Premium : jusqu’à 300 scans par mois avec la formule mensuelle et jusqu’à 150 par mois avec la formule annuelle. Les scans non utilisés ne sont pas reportés. Les mois sont comptés en heure UTC.",
+        "Premium supprime aussi les publicités.",
+        "Le prix est affiché avant l’achat. L’abonnement se renouvelle automatiquement chaque mois ou chaque année jusqu’à sa résiliation. Vous pouvez résilier à tout moment dans Google Play et gardez Premium jusqu’à la fin de la période payée. Les remboursements suivent la politique de Google Play.",
+        "Si le paiement d’un renouvellement échoue, Premium s’arrête jusqu’à ce que le paiement aboutisse.",
+        "Premium appartient au compte qui l’a acheté et ne peut pas être transféré à un autre compte.",
+        "Il est distinct de l’abonnement de suppression des publicités. Acheter Premium ne résilie pas celui-ci : résiliez-le dans Google Play si vous n’en avez plus besoin.",
+        "Le scan est aussi limité par minute et peut être indisponible un moment, par exemple lorsque le service est saturé.",
+        "La suppression du compte ne résilie pas l’abonnement. Vous devez le résilier dans Google Play."
+      ] },
+      { "h": "13. Droit applicable", "p": ["Ces conditions sont régies par le droit de l’État d’Israël. Les tribunaux compétents de Tel-Aviv ont compétence exclusive."] }
     ]
   },
   "deleteAccount": {
@@ -125,7 +139,7 @@
         "Votre compte et toutes vos données sont immédiatement effacés du serveur et vous êtes déconnecté."
       ] },
       { "h": "Supprimer par e-mail", "p": ["Si vous ne pouvez pas accéder à l’application, envoyez une demande de suppression à bodysync11@gmail.com depuis l’adresse e-mail associée à votre compte. Nous traiterons la demande dans un délai maximal de 30 jours."] },
-      { "h": "Effacer les données sans supprimer le compte", "p": ["Si vous souhaitez seulement effacer votre historique d’activité (nutrition, entraînements, sommeil et mensurations) et conserver votre compte, allez dans <strong>Paramètres</strong> → <strong>Confidentialité et données</strong> → <strong>« Réinitialiser toutes les données »</strong>. Tout l’historique est alors supprimé du serveur, mais votre compte reste actif."] },
+      { "h": "Effacer les données sans supprimer le compte", "p": ["Si vous souhaitez seulement effacer votre historique d’activité (nutrition, entraînements, sommeil et mensurations) et conserver votre compte, allez dans <strong>Paramètres</strong> → <strong>Confidentialité et données</strong> → <strong>« Réinitialiser toutes les données »</strong>. Tout l’historique est alors supprimé du serveur, mais votre compte reste actif.", "Le compteur mensuel de scans de photo n’est pas remis à zéro."] },
       { "h": "Quelles données sont supprimées", "p": ["La suppression de votre compte efface définitivement du serveur tout ce qui suit :"], "list": [
         "Les informations du compte (adresse e-mail, mot de passe haché) et le profil personnel (prénom, âge, sexe, taille, poids).",
         "Tous les journaux de nutrition et de repas.",
@@ -133,12 +147,14 @@
         "Les données de sommeil et les mensurations.",
         "Les données de progression, les points d’expérience (XP) et les succès.",
         "Votre pseudo dans le classement et les ligues, les ligues dont vous faites partie, les XP hebdomadaires et les signalements concernant des pseudos.",
-        "Ton code d'invitation, les jours sans publicité gagnés et les informations de ton abonnement dans l'appli."
+        "Ton code d'invitation, les jours sans publicité gagnés et les informations de ton abonnement dans l'appli.",
+        "Votre compteur de scans de photo."
       ] },
       { "h": "Durée de conservation", "p": [
         "La suppression depuis l’application est immédiate : aucune copie de vos données n’est conservée ensuite. Les demandes par e-mail sont traitées sous 30 jours. L’action est irréversible.",
         "Toutefois, un journal technique de sécurité (type d’action, identifiant interne et adresse IP raccourcie, sans aucun contenu de vos données) est conservé pendant une durée limitée après la suppression afin de prévenir les abus.",
-        "Si tu t'es inscrit via un lien d'invitation, un code haché dérivé de ton adresse e-mail (pas l'adresse) est conservé pour que tu ne sois pas compté deux fois. Supprimer le compte n'annule pas un abonnement Google Play : annule-le là-bas."
+        "Si tu t'es inscrit via un lien d'invitation, un code haché dérivé de ton adresse e-mail (pas l'adresse) est conservé pour que tu ne sois pas compté deux fois. Supprimer le compte n'annule pas un abonnement Google Play : annule-le là-bas.",
+        "La trace des paiements Premium (sans votre nom ni identifiant de compte) est conservée pour la comptabilité."
       ] }
     ]
   }

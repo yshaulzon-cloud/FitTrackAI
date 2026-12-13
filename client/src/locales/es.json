@@ -1340,7 +1340,7 @@
   "removeAds.friendsFirst": "Primero se usa el tiempo que ganaste con tus amigos (hasta el {date}) y después el mes que pagas.",
   "photoScan.button": "Escanear foto de comida",
   "photoScan.title": "Escaneo de comida",
-  "photoScan.sub": "Haz una foto de tu plato y estimaremos las calorías y los macros. Puedes editar antes de guardar.",
+  "photoScan.sub": "Haz una foto de tu plato y la IA estimará las calorías y los macros. La foto se envía a Anthropic para ello y no la guardamos. Puedes corregir antes de guardar.",
   "photoScan.camera": "Hacer una foto",
   "photoScan.gallery": "Elegir de la galería",
   "photoScan.analyzing": "Analizando tu foto…",

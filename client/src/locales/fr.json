@@ -1340,7 +1340,7 @@
   "removeAds.friendsFirst": "Le temps gagné grâce à tes amis est utilisé en premier (jusqu'au {date}), puis le mois que tu paies.",
   "photoScan.button": "Scanner une photo de repas",
   "photoScan.title": "Scan de repas",
-  "photoScan.sub": "Prenez une photo de votre assiette et nous estimerons les calories et les macros. Vous pouvez modifier avant d'enregistrer.",
+  "photoScan.sub": "Photographiez votre assiette et une IA estimera les calories et les macros. La photo est envoyée à Anthropic pour cela et nous ne la conservons pas. Vous pouvez corriger avant d’enregistrer.",
   "photoScan.camera": "Prendre une photo",
   "photoScan.gallery": "Choisir dans la galerie",
   "photoScan.analyzing": "Analyse de votre photo…",

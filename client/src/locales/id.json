@@ -1322,7 +1322,7 @@
   "removeAds.friendsFirst": "Waktu dari temanmu dipakai dulu (sampai {date}), baru kemudian bulan yang kamu bayar.",
   "photoScan.button": "Pindai foto makanan",
   "photoScan.title": "Pindai makanan",
-  "photoScan.sub": "Foto piringmu dan kami akan memperkirakan kalori dan makro. Kamu bisa mengedit sebelum menyimpan.",
+  "photoScan.sub": "Foto piring Anda dan AI akan memperkirakan kalori serta makronya. Foto dikirim ke Anthropic untuk itu dan tidak kami simpan. Anda bisa memperbaikinya sebelum menyimpan.",
   "photoScan.camera": "Ambil foto",
   "photoScan.gallery": "Pilih dari galeri",
   "photoScan.analyzing": "Menganalisis fotomu…",

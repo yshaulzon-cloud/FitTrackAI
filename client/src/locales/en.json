@@ -1337,7 +1337,7 @@
   "removeAds.friendsFirst": "Your time from friends is used first (until {date}), and the month you pay for comes after it.",
   "photoScan.button": "Scan a meal photo",
   "photoScan.title": "Meal scan",
-  "photoScan.sub": "Take a photo of your plate and we'll estimate the calories and macros. You can edit before saving.",
+  "photoScan.sub": "Take a photo of your plate and AI will estimate the calories and macros. The photo is sent to Anthropic for this and we do not keep it. You can edit before saving.",
   "photoScan.camera": "Take a photo",
   "photoScan.gallery": "Choose from gallery",
   "photoScan.analyzing": "Analyzing your photo…",
