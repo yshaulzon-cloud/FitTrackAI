@@ -471,6 +471,7 @@
 "moh:8606":{"name":"גבינה צהובה 28% שומן, עמק, כולל אצבעות, תנובה","version":"2022-10-26","per100g":{"kcal":345,"protein":23,"carbs":0.2,"fiber":0,"sugars":0.2,"fat":28,"satFat":17,"sodium":670,"alcohol":null}},
 "moh:8677":{"name":"גבינה בולגרית למריחה 5% שומן, גד","version":"2022-10-26","per100g":{"kcal":125,"protein":12,"carbs":8,"fiber":0,"sugars":6.3,"fat":5,"satFat":3.3,"sodium":750,"alcohol":null}},
 "moh:8697":{"name":"גבינת שמנת טבעי 30% שומן, כולל טעמים, גד","version":"2022-10-26","per100g":{"kcal":302,"protein":6.3,"carbs":2.5,"fiber":0,"sugars":2.4,"fat":30,"satFat":20,"sodium":370,"alcohol":null}},
+"moh:8803":{"name":"בשר עוף, חזה, ללא עור ללא עצמות, רק בשר, לא מבושל","version":"2022-10-26","per100g":{"kcal":120,"protein":22.5,"carbs":0,"fiber":0,"sugars":0,"fat":2.6,"satFat":0.56,"sodium":250,"alcohol":0}},
 "moh:8852":{"name":"פופקורן טבעי, חמאה","version":"2022-10-26","per100g":{"kcal":524,"protein":9,"carbs":60,"fiber":12.5,"sugars":0.5,"fat":27.5,"satFat":13.5,"sodium":790,"alcohol":null}},
 "moh:9109":{"name":"כבד עוף מטוגן בשמן קנולה","version":"2022-10-26","per100g":{"kcal":176,"protein":18.2,"carbs":3.6,"fiber":0.7,"sugars":1.6,"fat":9.4,"satFat":2.02,"sodium":574.4,"alcohol":0}},
 "moh:9194":{"name":"פריקסה - לחמניה טוניסאית ממולאת טונה, תפו\"א, זיתים וקנולה","version":"2022-10-26","per100g":{"kcal":259,"protein":10.1,"carbs":37.1,"fiber":2,"sugars":3,"fat":7.5,"satFat":1.09,"sodium":276,"alcohol":0}},

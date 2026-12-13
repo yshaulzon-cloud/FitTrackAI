@@ -1,5 +1,6 @@
 {"lang":"bn","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["কাঁচা চিকেন ব্রেস্ট","কাঁচা মুরগির বুকের মাংস"],
   "areto:chicken-breast": ["চিকেন ব্রেস্ট","মুরগির বুকের মাংস"],
   "areto:turkey-breast": ["টার্কি ব্রেস্ট","টার্কি স্টেক"],
   "areto:chicken-thigh": ["মুরগির রান","চিকেন থাই"],

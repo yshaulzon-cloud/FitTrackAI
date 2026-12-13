@@ -1,5 +1,6 @@
 {"lang":"zh","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["生鸡胸肉","生鸡胸"],
   "areto:chicken-breast": ["鸡胸肉","鸡胸"],
   "areto:turkey-breast": ["火鸡胸肉","火鸡排"],
   "areto:chicken-thigh": ["鸡腿","鸡大腿","鸡腿肉"],

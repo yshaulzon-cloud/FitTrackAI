@@ -3,6 +3,34 @@
  "about": "Hand-maintained input of scripts/food-import/build.js (docs/food-sources.md §10). Each food: our names, the official record its values are copied from (primary), the independent records it is checked against (checks), or — for entries that predate the rebuild — its legacy values, marked unverified.",
  "foods": [
   {
+   "id": "areto:raw-chicken-breast",
+   "names": {
+    "he": [
+     "חזה עוף נא",
+     "חזה עוף לא מבושל",
+     "חזה עוף לפני בישול",
+     "חזה עוף לפני הבישול"
+    ],
+    "en": [
+     "raw chicken breast",
+     "uncooked chicken breast",
+     "chicken breast raw",
+     "chicken breast uncooked"
+    ]
+   },
+   "category": "Animal Protein (Table 1)",
+   "subcategory": "Poultry",
+   "state": "raw",
+   "checks": [{"db": "afcd", "recordId": "F002594"}],
+   "decisions": [{"db": "afcd", "recordId": "F002594", "text": "קלוריות 98 מול 120 ושומן 0.8 מול 2.6 ג׳: הרשומה האוסטרלית היא lean flesh, נתח שנוקה יותר משומן; החלבון זהה (22.5 ג׳)."}],
+   "note": null,
+   "primary": {
+    "db": "moh",
+    "recordId": "8803"
+   },
+   "primaryReason": "חזה עוף נא בלי עור ובלי עצם (משרד הבריאות: ללא עור ללא עצמות, רק בשר, לא מבושל). נוסף כדי ש\"לא מבושל\" ו\"נא\" לא ייספרו כמבושל. המשרד מציין שמקור הערכים הוא USDA, ולכן הבדיקה העצמאית היחידה היא מול AFCD."
+  },
+  {
    "id": "areto:chicken-breast",
    "names": {
     "he": [

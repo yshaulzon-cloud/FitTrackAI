@@ -1,5 +1,6 @@
 {"lang":"es","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["pechuga de pollo cruda","pechuga de pollo sin cocinar"],
   "areto:chicken-breast": ["pechuga de pollo"],
   "areto:turkey-breast": ["pechuga de pavo","filete de pavo"],
   "areto:chicken-thigh": ["muslo de pollo","contramuslo de pollo"],

@@ -228,6 +228,9 @@ const isLexicon = (w) => LEX_WORDS.has(w) || SIZE_OF.has(w) || AMOUNT_OF.has(w) 
 // everyday non-food words: never corrected into a food, never reported as "not understood"
 const COMMON = new Set([...(LEX.commonWords || []), ...PL.commonWords].flatMap((w) => nz(w).split(' ')));
 const isCommon = (w) => COMMON.has(w) || lexForms(w).some((s) => COMMON.has(s));
+// words the spelling correction must not touch; unlike the everyday words they are still reported
+const NEVER_CORRECTED = new Set((LEX.neverCorrected || []).map(nz));
+const neverCorrected = (w) => NEVER_CORRECTED.has(w) || lexForms(w).some((s) => NEVER_CORRECTED.has(s));
 const isLexiconWord = (w) => LEX_WORDS.has(w) || SIZE_OF.has(w) || AMOUNT_OF.has(w);
 const sizeOf = (w) => SIZE_OF.get(w) || (glued(w) ? SIZE_OF.get(w.slice(1)) : undefined);
 const amountOf = (w) => AMOUNT_OF.get(w) || (glued(w) ? AMOUNT_OF.get(w.slice(1)) : undefined);
@@ -446,7 +449,7 @@ function createEstimator(db, portions = [], options = {}) {
     if (RE_HAN.test(w)) return null;
     const sc = scriptOf(w);
     const strict = sc === 'arabic' || sc === 'devanagari' || sc === 'bengali'; // folded spellings are exact already: one wrong letter, long words only
-    if (w.length < (strict ? 5 : 4) || numberOf(w) !== null || Object.hasOwn(NUMBER_WORDS, w) || ANDHALF_SECONDS.has(w) || /\d/.test(w) || STOPWORDS.has(w) || unitOf(w) || isLexicon(w) || isCommon(w) || NEGATORS.has(w)) return null;
+    if (w.length < (strict ? 5 : 4) || numberOf(w) !== null || Object.hasOwn(NUMBER_WORDS, w) || ANDHALF_SECONDS.has(w) || /\d/.test(w) || STOPWORDS.has(w) || unitOf(w) || isLexicon(w) || isCommon(w) || neverCorrected(w) || NEGATORS.has(w)) return null;
     const max = !strict && w.length >= 7 ? 2 : 1;
     let bestD = Infinity; let words = [];
     for (const cand of firstWords.get(w[0]) || []) {

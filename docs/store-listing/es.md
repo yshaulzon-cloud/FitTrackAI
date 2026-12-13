@@ -5,7 +5,7 @@
 ### Nombre de la app (máx. 30)
 
 ```
-Areto
+Areto: Fitness y Nutrición
 ```
 
 ### Descripción breve (máx. 80 caracteres)

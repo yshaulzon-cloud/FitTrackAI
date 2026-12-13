@@ -310,6 +310,16 @@
 {"t":"fries","c":"more","f":[["areto:chips",[70,200],"a"]]},
 {"t":"salmon 150g","c":"more","f":[["areto:salmon",150,"n"]]},
 {"t":"tuna sandwich","c":"more","f":[["areto:tuna-sandwich",[100,300],"a"]]},
-{"t":"sushi","c":"more","f":[["areto:sushi",[100,400],"a"]]}
+{"t":"sushi","c":"more","f":[["areto:sushi",[100,400],"a"]]},
+{"t":"ממולאים של סבתא","c":"spelling","f":[],"u":[]},
+{"t":"ירקות ממולאים","c":"spelling","f":[["areto:vegetables",[50,300],"a"]],"u":["ממולאים"]},
+{"t":"ממולאים בבשר","c":"spelling","f":[["areto:meat",[40,200],"a"]],"u":["ממולאים"]},
+{"t":"פלפל ממולא","c":"dish","f":[["areto:stuffed-pepper",[120,300],"a"]],"u":[]},
+{"t":"100 גרם מולים","c":"spelling","f":[["areto:mussels",100,"n"]],"u":[]},
+{"t":"100 גרם חזה עוף נא","c":"state","f":[["areto:raw-chicken-breast",100,"n"]],"u":[]},
+{"t":"100 גרם חזה עוף לא מבושל","c":"state","f":[["areto:raw-chicken-breast",100,"n"]],"u":[]},
+{"t":"200 גרם חזה עוף לפני בישול","c":"state","f":[["areto:raw-chicken-breast",200,"n"]],"u":[]},
+{"t":"100 גרם חזה עוף מבושל","c":"state","f":[["areto:chicken-breast",100,"n"]],"u":[]},
+{"t":"150g raw chicken breast","c":"state","f":[["areto:raw-chicken-breast",150,"n"]],"u":[]}
 ]
 }

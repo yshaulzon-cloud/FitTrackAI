@@ -5,7 +5,7 @@
 ### Nom de l’application (30 caractères max.)
 
 ```
-Areto
+Areto : Fitness et Nutrition
 ```
 
 ### Description courte (80 caractères max.)

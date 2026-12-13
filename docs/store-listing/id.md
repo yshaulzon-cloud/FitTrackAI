@@ -5,7 +5,7 @@
 ### Nama aplikasi (maks. 30)
 
 ```
-Areto
+Areto: Kebugaran & Nutrisi
 ```
 
 ### Deskripsi singkat (maks. 80 karakter)

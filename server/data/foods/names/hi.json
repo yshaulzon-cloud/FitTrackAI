@@ -1,5 +1,6 @@
 {"lang":"hi","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["कच्चा चिकन ब्रेस्ट","कच्ची मुर्गे की छाती"],
   "areto:chicken-breast": ["चिकन ब्रेस्ट","मुर्गे की छाती"],
   "areto:turkey-breast": ["टर्की ब्रेस्ट","टर्की स्टेक"],
   "areto:chicken-thigh": ["चिकन थाई","मुर्गे की जांघ"],

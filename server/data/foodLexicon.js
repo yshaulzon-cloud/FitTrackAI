@@ -55,6 +55,10 @@ module.exports = {
     run walk work sleep slept tired happy sad gym class meeting email phone today tomorrow week month year house room table chair
     car bus train road street city park beach water office friend family dog cat tree flower sun rain cold hot good bad long short`
     .split(/\s+/).filter(Boolean),
+  // Real words the spelling correction must leave alone, because they sit one or two letters from a food
+  // ("ממולאים" is not "מולים"). Unlike commonWords they are still reported as not understood, so a meal that
+  // has them says what was not counted.
+  neverCorrected: ['ממולא', 'ממולאה', 'ממולאת', 'ממולאים', 'ממולאות'],
   // ways of cooking and states that are not a food (a state word chooses the food's version, see foodText.js)
   states: [
     'מטוגן', 'מטוגנת', 'מטוגנים', 'מטוגנות', 'בשמן', 'בשמן עמוק', 'צלוי', 'צלויה', 'אפוי', 'אפויה', 'מבושל', 'מבושלת',

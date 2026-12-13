@@ -2,8 +2,8 @@
 
 נוצר על ידי `server/scripts/food-import/build.js` מתוך `server/data/foods/curated.json` וקובצי המקור (`docs/food-sources.md`). אין לערוך ביד: שינוי נעשה ב-curated.json ובהרצה מחדש.
 
-- מאכלים: **713**, שמות: 1,719.
-- curated.json SHA-256: `7ef74e09c2775b715fbc43e50671993ae7a6ab7bd8527c46d167a6ba8f56dd65`.
+- מאכלים: **714**, שמות: 1,727.
+- curated.json SHA-256: `ff7cbf06a57a3cfa3acac44fc3548ae7feeeabec17f2878516eec83e0d179648`.
 - מקורות שנקראו בבנייה: AFCD R3 (Release 3), BLS 4.0 (4.0), CoFID 2021 (2021), USDA Foundation (2026-10-29), USDA SR Legacy (2018-04), USDA FNDDS (2024-10-31), משרד הבריאות (2022-10-26).
 
 ## רמות אמינות
@@ -11,21 +11,22 @@
 | רמה | פירוש | מאכלים |
 |---|---|---|
 | cross-checked | הועתק מרשומה רשמית, ונבדק מול מקור עצמאי שני בתוך הסף | 89 |
-| single-source | הועתק מרשומה רשמית אחת, בלי מקור שני מתאים | 293 |
+| single-source | הועתק מרשומה רשמית אחת, בלי מקור שני מתאים | 294 |
 | derived | מנה או מתכון כפי שהמקור פרסם (FNDDS, מתכוני משרד הבריאות) | 129 |
 | label | תווית יצרן, עם תאריך | 0 |
 | unverified | אין רשומת מקור (ערך ישן, ראו למטה) | 202 |
 
-**לפי מקור הרשומה הראשית:** (ללא מקור): 202 · BLS 4.0: 7 · CoFID 2021: 5 · USDA Foundation: 28 · USDA SR Legacy: 248 · USDA FNDDS: 74 · משרד הבריאות: 149
+**לפי מקור הרשומה הראשית:** (ללא מקור): 202 · BLS 4.0: 7 · CoFID 2021: 5 · USDA Foundation: 28 · USDA SR Legacy: 248 · USDA FNDDS: 74 · משרד הבריאות: 150
 
 ## הצלבות
 
 כלל ההצלבה: קלוריות בטווח 10% (או 3 קק״ל כשהרשומה 5 קק״ל ומטה), וכל מאקרו בטווח max(2 ג׳, 20%). ערכים: קק״ל / חלבון / פחמימות / שומן / סיבים ל-100 גרם.
 
-176 מאכלים עם בדיקה; 118 עוברים בכל הבדיקות.
+177 מאכלים עם בדיקה; 118 עוברים בכל הבדיקות.
 
 | מאכל | הערך אצלנו | רשומת הבדיקה | ערכי הרשומה | פער קק״ל | עובר |
 |---|---|---|---|---|---|
+| חזה עוף נא | 120/22.5/0/2.6/0 | AFCD R3 F002594 — Chicken, breast, lean flesh, raw | 98.5/22.5/0/0.8/0 | +21.9% | לא (החלטה: קלוריות 98 מול 120 ושומן 0.8 מול 2.6 ג׳: הרשומה האוסטרלית היא lean flesh, נתח שנוקה יותר משומן; החלבון זהה (22.5 ג׳).) |
 | חזה עוף | 166/32.1/0/3.2/— | AFCD R3 F002590 — Chicken, breast, lean flesh, baked, no added fat | 152.2/29/0/3.9/0 | +9% | כן |
 | חזה עוף | 166/32.1/0/3.2/— | משרד הבריאות 825 — בשר עוף, חזה מטוגן ללא שמן | 176/33/0/3.8/0 | -5.7% | כן |
 | חזה הודו | 147/30.1/0/2.1/0 | BLS 4.0 V486172 — Pute Brust, ohne Haut, gegrillt | 139/31.7/0/1.3/0 | +5.8% | כן |
@@ -767,20 +768,20 @@
 
 ## שמות בשפות נוספות
 
-לכל אחד מ-712 המאכלים המנוהלים יש שם בכל אחת מעשר השפות (או הצהרה מפורשת: `same-as-en` = השם האנגלי הוא השם בשפה הזו, מותג או מילה שאולה; `absent` = אין למאכל שם בשפה הזו). השמות נכתבים בקבצי `server/data/foods/names/<שפה>.json` (בזמן הפיתוח, בלי שירות תרגום באפליקציה), נאספים לכאן בבנייה, ו-`nameSources` ברשומה אומר מאיפה כל שפה. כל התרגומים עדיין **לא נבדקו על ידי דובר שפה** (`reviewed: false`). פירוט: `docs/food-i18n.md`.
+לכל אחד מ-713 המאכלים המנוהלים יש שם בכל אחת מעשר השפות (או הצהרה מפורשת: `same-as-en` = השם האנגלי הוא השם בשפה הזו, מותג או מילה שאולה; `absent` = אין למאכל שם בשפה הזו). השמות נכתבים בקבצי `server/data/foods/names/<שפה>.json` (בזמן הפיתוח, בלי שירות תרגום באפליקציה), נאספים לכאן בבנייה, ו-`nameSources` ברשומה אומר מאיפה כל שפה. כל התרגומים עדיין **לא נבדקו על ידי דובר שפה** (`reviewed: false`). פירוט: `docs/food-i18n.md`.
 
 | שפה | מאכלים עם שם מתורגם | same-as-en | absent | שמות בסך הכול | מקור התרגום |
 |---|---|---|---|---|---|
-| zh | 712 | 0 | 0 | 1,493 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| hi | 712 | 0 | 0 | 1,245 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| es | 709 | 3 | 0 | 1,403 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| fr | 709 | 3 | 0 | 1,197 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| ar | 712 | 0 | 0 | 1,557 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| bn | 712 | 0 | 0 | 1,240 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| pt | 709 | 3 | 0 | 1,286 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| ru | 712 | 0 | 0 | 1,169 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| ur | 712 | 0 | 0 | 1,209 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| id | 709 | 3 | 0 | 1,366 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| zh | 713 | 0 | 0 | 1,495 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| hi | 713 | 0 | 0 | 1,247 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| es | 710 | 3 | 0 | 1,405 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| fr | 710 | 3 | 0 | 1,199 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ar | 713 | 0 | 0 | 1,560 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| bn | 713 | 0 | 0 | 1,242 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| pt | 710 | 3 | 0 | 1,287 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ru | 713 | 0 | 0 | 1,172 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ur | 713 | 0 | 0 | 1,211 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| id | 710 | 3 | 0 | 1,367 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
 
 וריאנטים של אנגלית (en-US, en-GB, en-AU, en): 32 מאכלים עם שם תצוגה שונה לפי וריאנט; שמות נוספים (aubergine, courgette, prawns...) נוספו לשמות האנגליים כך שכל וריאנט מוצא כל שם (variant-spellings, 2026-12-06, reviewed: false).
 
@@ -788,19 +789,19 @@
 
 מלבד המאכלים שנבחרו ונבדקו ביד (למעלה), כל רשומה שלמה של כל מקור מאושר נכנסת לקטלוג `server/data/foods/catalog.json.gz` (נטען בעצלתיים, לא נוגע בזמן עלייה או בזיכרון של השרת). כללי הבנייה: `scripts/food-import/catalog.js`. רשומה נכנסת רק כשקלוריות, חלבון, פחמימות ושומן פורסמו כולם; רשומה שכבר נושאת מאכל מנוהל לא חוזרת; אותו מאכל משני מקורות (אותו שם אנגלי רשמי, וערכים שמסכימים בסף ההצלבה) הוא רשומה אחת עם `also`.
 
-- רשומות בקטלוג: **33,788** (מתוך 35,881 רשומות במקורות); 1,060 מהן אוחדו משני מקורות או יותר.
-- שם בעברית: **30,233** (89.5%): 4,461 משם שפורסם במקור (משרד הבריאות), 25,772 מתורגמים בזמן הפיתוח (`nameSource: 'translated'`, מילון בריפו `scripts/food-import/glossary/`, בלי שירות תרגום). 3,555 בלי שם עברי: מילה אחת או יותר בשם האנגלי עדיין לא במילון (הרשומה נשארת ניתנת לחיפוש באנגלית).
+- רשומות בקטלוג: **33,787** (מתוך 35,881 רשומות במקורות); 1,059 מהן אוחדו משני מקורות או יותר.
+- שם בעברית: **30,232** (89.5%): 4,460 משם שפורסם במקור (משרד הבריאות), 25,772 מתורגמים בזמן הפיתוח (`nameSource: 'translated'`, מילון בריפו `scripts/food-import/glossary/`, בלי שירות תרגום). 3,555 בלי שם עברי: מילה אחת או יותר בשם האנגלי עדיין לא במילון (הרשומה נשארת ניתנת לחיפוש באנגלית).
 
 | מקור | רשומות בקטלוג | מהן מנות ומתכונים (`derived`) | נכנסו כבר כמאכל מנוהל | לא שלמות (לא נכנסו) | עם שם עברי |
 |---|---|---|---|---|---|
-| משרד הבריאות | 4,461 | 1,346 | 159 | 4 | 4,461 |
+| משרד הבריאות | 4,460 | 1,346 | 160 | 4 | 4,460 |
 | USDA Foundation | 318 | 0 | 29 | 60 | 267 |
-| USDA SR Legacy | 7,335 | 0 | 284 | 0 | 6,562 |
+| USDA SR Legacy | 7,336 | 0 | 284 | 0 | 6,563 |
 | USDA FNDDS | 5,181 | 5,181 | 74 | 1 | 4,703 |
 | BLS 4.0 | 6,959 | 0 | 59 | 49 | 6,187 |
 | CoFID 2021 | 2,737 | 0 | 67 | 34 | 2,163 |
 | CNF 2026 | 5,291 | 0 | 0 | 0 | 4,657 |
-| AFCD R3 | 1,506 | 0 | 45 | 0 | 1,233 |
+| AFCD R3 | 1,505 | 0 | 46 | 0 | 1,232 |
 
 **מנות ומתכונים (משימה 8):** מתכוני משרד הבריאות (`makor` 4) ומנות FNDDS נכנסים לקטלוג כ-`derived`, בערכים כפי שהמקור פרסם אותם ובלי חישוב מחדש; מנה או רכיבים, אף פעם לא שניהם (המנוע, `utils/foodText.js`: "חביתה מ-3 ביצים" נספרת פעם אחת). מנות ישראליות שנבדקות בטסט: `utils/foodDishes.test.js`.
 
@@ -810,10 +811,10 @@
 
 שדה `portions` של כל מאכל מכיל בדיוק את המידות שמקור הרשומה הראשית שלו מפרסם (טבלת היחידות והמידות של משרד הבריאות, `food_portion` של USDA, מנות FNDDS), עם המקור של כל מידה. מידה שהנחנו ביד מסומנת `basis: 'assumed'` ומוצגת למשתמש כהערכה. `defaultPortion`: המנה כשלא נכתבה כמות, כפי ש-FNDDS מפרסם אותה; בלעדיה המנוע לוקח 100 גרם ומסמן זאת.
 
-- מאכלים עם רשומה ראשית: 511; **491** מהם עם מידה אחת לפחות ממקור (20 בלי: הרשומה לא מפרסמת מידות); 74 עם מנת ברירת מחדל ממקור.
+- מאכלים עם רשומה ראשית: 512; **491** מהם עם מידה אחת לפחות ממקור (21 בלי: הרשומה לא מפרסמת מידות); 74 עם מנת ברירת מחדל ממקור.
 - מידות: 1,376 ממקור, 9 שהונחו.
 
-### 69 שורות `data/portions.js` מול המקורות
+### 72 שורות `data/portions.js` מול המקורות
 
 המנוע משתמש היום בטבלה הזו. כאן כל מידה שלה מושווית למידות שהמקור מפרסם לאותו מאכל (סוג מידה זהה בלבד: כוס, פרוסה, כף, כפית, יחידה). **אושר** = בטווח 10% ממידה ממקור; **שונה** = המקור מפרסם מידה אחרת (הערך אצלנו לא שונה: החלפה משנה מספרים שהמשתמשים רואים, ומחכה להחלטה); **אין במקור** = אין מידה מסוג זה ברשומה, והמידה נשארת כהערכה.
 
@@ -831,6 +832,7 @@
 | בננה | בננה | יחידה | 115 | 115 | אושר |
 | אגס | אגס | יחידה | 178 | 148 / 178 / 230 | אושר |
 | תפוז | תפוז | יחידה | 131 | 184 / 96 / 131 | אושר |
+| אפרסק | אפרסק | יחידה | 147 | 147 / 161 / 173 / 225 | אושר |
 | עגבנייה | עגבנייה | יחידה | 123 | 182 / 123 / 91 | אושר |
 | אבוקדו | אבוקדו | יחידה | 201 | 201 | אושר |
 | שקדים | שקדים | יחידה | 1.2 | — | הונח (מסומן כהערכה) |
@@ -885,6 +887,9 @@
 | חומוס | חומוס | כפית | 5 | 5 | אושר |
 | מיונז | מיונז | כף | 13.8 | 13.8 | אושר |
 | מיונז | מיונז | כפית | 4.6 | 4.6 | אושר |
+| חמאת שקדים | חמאת שקדים | כף | 16 | — | אין במקור |
+| חמאת שקדים | חמאת שקדים | כפית | 5.3 | — | אין במקור |
+| קרקרים | קרקרים | יחידה | 3 | — | אין במקור |
 | סוכר | סוכר | כוס | 200 | 200 | אושר |
 | סוכר | סוכר | כף | 12.6 | 12.6 | אושר |
 | סוכר | סוכר | כפית | 4.2 | 4.2 | אושר |
@@ -917,6 +922,8 @@
 | מיץ גזר | מיץ גזר | כוס | 236 | 236 | אושר |
 | מיץ עגבניות | מיץ עגבניות | כוס | 243 | 243 | אושר |
 | מיץ לימון | מיץ לימון | כוס | 244 | 244 | אושר |
+| מיץ לימון | מיץ לימון | כף | 15 | 15.25 | אושר |
+| מיץ לימון | מיץ לימון | כפית | 5 | 5.08 | אושר |
 | מיץ אננס | מיץ אננס | כוס | 250 | 250 | אושר |
 | רסק עגבניות | רסק עגבניות | כוס | 262 | 262 | אושר |
 | רסק עגבניות | רסק עגבניות | כף | 16 | 16 | אושר |
@@ -927,7 +934,7 @@
 | חומץ | חומץ | כפית | 5 | 5 | אושר |
 | שייק חלבון | שייק חלבון | כוס | 256 | 256 | אושר |
 
-סיכום: אושר 95, שונה 2, הונח ומסומן כהערכה 8, אין במקור 2.
+סיכום: אושר 98, שונה 2, הונח ומסומן כהערכה 8, אין במקור 5.
 
 ## פטורים מבדיקות התקינות (רשומות ישנות בלבד)
 

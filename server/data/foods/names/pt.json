@@ -1,5 +1,6 @@
 {"lang":"pt","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["peito de frango cru"],
   "areto:chicken-breast": ["peito de frango"],
   "areto:turkey-breast": ["peito de peru","bife de peru"],
   "areto:chicken-thigh": ["coxa de frango","sobrecoxa de frango"],

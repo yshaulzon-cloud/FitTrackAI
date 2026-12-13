@@ -1,5 +1,6 @@
 {"lang":"id","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["dada ayam mentah"],
   "areto:chicken-breast": ["dada ayam"],
   "areto:turkey-breast": ["dada kalkun","steik kalkun"],
   "areto:chicken-thigh": ["paha ayam","paha atas ayam"],

@@ -1,5 +1,6 @@
 {"lang":"fr","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["blanc de poulet cru","poitrine de poulet crue"],
   "areto:chicken-breast": ["blanc de poulet","poitrine de poulet"],
   "areto:turkey-breast": ["blanc de dinde","escalope de dinde"],
   "areto:chicken-thigh": ["cuisse de poulet","haut de cuisse de poulet"],

@@ -1,5 +1,6 @@
 {"lang":"ru","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["сырая куриная грудка","сырое куриное филе","куриная грудка сырая"],
   "areto:chicken-breast": ["куриная грудка","куриное филе","грудка курицы"],
   "areto:turkey-breast": ["индюшиная грудка","грудка индейки","стейк из индейки"],
   "areto:chicken-thigh": ["куриное бедро","бедро курицы","куриный окорочок"],

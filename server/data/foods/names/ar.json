@@ -1,5 +1,6 @@
 {"lang":"ar","translation":{"kind":"translated","by":"Claude (Anthropic) at development time, no translation service in the app","date":"2026-12-06","reviewed":false,"from":"the Hebrew and English names of the same record"},
 "names": {
+  "areto:raw-chicken-breast": ["صدر دجاج نيء","صدور دجاج نيئة","فيليه دجاج نيء"],
   "areto:chicken-breast": ["صدر دجاج","صدور دجاج","فيليه دجاج"],
   "areto:turkey-breast": ["صدر ديك رومي","ستيك ديك رومي"],
   "areto:chicken-thigh": ["فخذ دجاج","ورك دجاج"],
