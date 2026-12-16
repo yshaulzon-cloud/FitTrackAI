@@ -195,6 +195,7 @@ const DESCRIPTOR_WORDS = withPack(nzSet([
   'אפוי', 'אפויה', 'אפויים', 'צלוי', 'צלויה', 'צלויים', 'מוקפץ', 'מוקפצים', 'מאודה', 'מאודים', 'חתוך', 'חתוכים', 'הגריל',
   'בקופסה', 'מפורק', 'מלאה', 'מלאים', 'מלא', 'רזה', 'שלמה', 'טריה', 'טרי', 'ירוק', 'ישראלי', 'ביתי', 'בצד', 'שייק',
   'baked', 'grilled', 'roasted', 'steamed', 'boiled', 'fried', 'raw', 'fresh', 'lean', 'whole', 'sliced', 'chopped', 'cooked', 'plain', 'homemade',
+  'scrambled', 'poached', 'toasted', 'shredded', 'diced',
 ]), 'descriptors');
 const FILLER = withPack(nzSet(['של', 'of', 'מ', 'מן', 'ה']), 'of');
 const NEGATORS = withPack(nzSet(['בלי', 'ללא', 'ובלי', 'וללא', 'without', 'no', 'חוץ', 'except', 'excluding', 'minus']), 'negators');
@@ -458,7 +459,7 @@ function createEstimator(db, portions = [], options = {}) {
     if (RE_HAN.test(w)) return null;
     const sc = scriptOf(w);
     const strict = sc === 'arabic' || sc === 'devanagari' || sc === 'bengali'; // folded spellings are exact already: one wrong letter, long words only
-    if (w.length < (strict ? 5 : 4) || numberOf(w) !== null || Object.hasOwn(NUMBER_WORDS, w) || ANDHALF_SECONDS.has(w) || /\d/.test(w) || STOPWORDS.has(w) || unitOf(w) || isLexicon(w) || isCommon(w) || neverCorrected(w) || NEGATORS.has(w)) return null;
+    if (w.length < (strict ? 5 : 4) || numberOf(w) !== null || Object.hasOwn(NUMBER_WORDS, w) || ANDHALF_SECONDS.has(w) || /\d/.test(w) || STOPWORDS.has(w) || unitOf(w) || isLexicon(w) || isCommon(w) || neverCorrected(w) || NEGATORS.has(w) || DESCRIPTOR_WORDS.has(w)) return null; // "plain" is not "pain"
     const max = !strict && w.length >= 7 ? 2 : 1;
     let bestD = Infinity; let words = [];
     for (const cand of firstWords.get(w[0]) || []) {

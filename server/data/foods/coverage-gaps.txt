@@ -279,7 +279,6 @@
 פלפלים ממולאים	variant
 פלפל בתנור	variant
 עגבניות	variant
-עגבניות שרי	variant
 עגבנית שרי	variant
 עגבניות מיובשות	variant
 עגבניות מרוסק	variant

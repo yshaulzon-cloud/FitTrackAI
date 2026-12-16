@@ -3049,7 +3049,8 @@
      "לחם"
     ],
     "en": [
-     "bread"
+     "bread",
+     "toast"
     ]
    },
    "category": "Plant Protein, Legumes & Grains (Table 2)",
@@ -13142,7 +13143,8 @@
      "טוסט"
     ],
     "en": [
-     "toast"
+     "cheese toast",
+     "grilled cheese"
     ]
    },
    "category": "Israeli Everyday Foods (Research DB - 150 items)",
@@ -21921,6 +21923,75 @@
     "recordId": "2706133"
    },
    "primaryReason": "הודו טחון מבושל: Turkey, ground (FNDDS)."
+  },
+  {
+   "id": "areto:salsa",
+   "names": {
+    "he": [
+     "רוטב סלסה"
+    ],
+    "en": [
+     "salsa"
+    ]
+   },
+   "category": "Condiments & Drinks",
+   "subcategory": null,
+   "state": null,
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fndds",
+    "recordId": "2709738"
+   },
+   "primaryReason": "סלסה: Salsa, red (FNDDS)."
+  },
+  {
+   "id": "areto:ground-chicken",
+   "names": {
+    "he": [
+     "עוף טחון"
+    ],
+    "en": [
+     "ground chicken",
+     "minced chicken",
+     "chicken mince"
+    ]
+   },
+   "category": "Animal Protein (Table 1)",
+   "subcategory": "Poultry",
+   "state": "cooked",
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fndds",
+    "recordId": "2706091"
+   },
+   "primaryReason": "עוף טחון מבושל: Chicken, ground (FNDDS)."
+  },
+  {
+   "id": "areto:cherry-tomato",
+   "names": {
+    "he": [
+     "עגבניות שרי",
+     "עגבניית שרי"
+    ],
+    "en": [
+     "cherry tomatoes",
+     "cherry tomato",
+     "grape tomatoes",
+     "grape tomato"
+    ]
+   },
+   "category": "Vegetables (Table 4)",
+   "subcategory": null,
+   "state": "raw",
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fdc-foundation",
+    "recordId": "321360"
+   },
+   "primaryReason": "עגבניות שרי: Tomatoes, grape, raw (USDA Foundation), הרשומה הקרובה ביותר לעגבניית שרי."
   },
   {
    "id": "areto:chicken",

@@ -57,7 +57,7 @@ app.use('/sleep', sleepRoutes);
 
 // Bump on each release so a deployed build is verifiable from the health
 // endpoints (poll GET / or /health after pushing to confirm Render redeployed).
-const API_VERSION = '1.0.20';
+const API_VERSION = '1.0.21';
 
 // Health check
 app.get('/health', (req, res) => {

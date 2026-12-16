@@ -107,6 +107,12 @@ module.exports = [
   { keys: ['רוטב ברביקיו'], serving: 17, tbsp: 17, cup: 279, basis: 'usda', note: 'barbecue sauce, 1 tbsp = 17 g, 1 cup = 279 g (FDC 174523)' },
   { keys: ['חומץ'], serving: 14.9, tbsp: 14.9, tsp: 5, cup: 238, basis: 'usda', note: 'distilled vinegar, 1 tbsp = 14.9 g (FDC 172237)' },
 
+  // ── US measures: cups of raw leaves, small pieces ─────────────────────
+  { keys: ['חסה'], cup: 47, basis: 'usda', note: 'romaine lettuce, 1 cup shredded = 47 g (FDC 169247)' },
+  { keys: ['תרד'], cup: 30, basis: 'usda', note: 'spinach, raw, 1 cup = 30 g (FDC 168462)' },
+  { keys: ['פריכיות'], unit: 9, serving: 9, basis: 'usda', note: 'rice cake, 1 cake = 9 g, a rice cake with no amount written is one (the portion of the same record)' },
+  { keys: ['עגבניות שרי'], unit: 17, cup: 149, basis: 'usda', note: 'FNDDS 2709719 and USDA tomato portions: 1 cherry tomato = 17 g, 1 cup cherry tomatoes = 149 g' },
+
   // ── protein shake: per 100 g since task 5 ─────────────────────────────
   // The old entry (120 kcal / 25 g protein) was ONE shake. It is now FNDDS "Nutritional drink or
   // shake, high protein, ready-to-drink" per 100 g; one cup = 256 g (FNDDS portion), so a cup is ~156 kcal.
