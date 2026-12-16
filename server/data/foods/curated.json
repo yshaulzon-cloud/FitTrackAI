@@ -77,7 +77,8 @@
     ],
     "en": [
      "turkey breast",
-     "turkey steak"
+     "turkey steak",
+     "turkey"
     ]
    },
    "category": "Animal Protein (Table 1)",
@@ -294,7 +295,9 @@
      "פסטרמה"
     ],
     "en": [
-     "turkey pastrami"
+     "turkey pastrami",
+     "deli turkey",
+     "sliced turkey"
     ]
    },
    "category": "Animal Protein (Table 1)",
@@ -580,7 +583,8 @@
     ],
     "en": [
      "hamburger",
-     "burger"
+     "burger",
+     "turkey burger"
     ]
    },
    "category": "Animal Protein (Table 1)",
@@ -640,7 +644,8 @@
      "בייקון"
     ],
     "en": [
-     "bacon"
+     "bacon",
+     "turkey bacon"
     ]
    },
    "category": "Animal Protein (Table 1)",
@@ -6037,7 +6042,6 @@
      "צ'יפס"
     ],
     "en": [
-     "chips",
      "french fries",
      "fries"
     ]
@@ -6452,7 +6456,9 @@
      "עוגיית שוקולד"
     ],
     "en": [
-     "chocolate cookie"
+     "chocolate cookie",
+     "cookie",
+     "chocolate chip cookie"
     ]
    },
    "category": "Sweets & Desserts",
@@ -6755,7 +6761,9 @@
     ],
     "en": [
      "coke zero",
-     "cola zero"
+     "cola zero",
+     "diet coke",
+     "diet soda"
     ]
    },
    "category": "Condiments & Drinks",
@@ -6789,7 +6797,8 @@
     ],
     "en": [
      "cola",
-     "coke"
+     "coke",
+     "soda"
     ]
    },
    "category": "Condiments & Drinks",
@@ -11271,7 +11280,8 @@
      "קציצות"
     ],
     "en": [
-     "meatballs"
+     "meatballs",
+     "turkey meatballs"
     ]
    },
    "category": "Israeli Everyday Foods (Research DB - 150 items)",
@@ -12893,7 +12903,8 @@
     ],
     "en": [
      "jam",
-     "fruit jam"
+     "fruit jam",
+     "jelly"
     ]
    },
    "category": "Israeli Everyday Foods (Research DB - 150 items)",
@@ -13528,7 +13539,8 @@
      "תפוצ'יפס"
     ],
     "en": [
-     "chips snack"
+     "chips snack",
+     "chips"
     ]
    },
    "category": "Israeli Everyday Foods (Research DB - 150 items)",
@@ -15576,7 +15588,8 @@
      "סניקרס"
     ],
     "en": [
-     "snickers"
+     "snickers",
+     "candy bar"
     ]
    },
    "category": "Israeli expanded set v2 (from comprehensive 2026 nutrition research)",
@@ -16662,7 +16675,8 @@
     ],
     "en": [
      "gummy candy",
-     "peach rings"
+     "peach rings",
+     "jelly beans"
     ]
    },
    "category": "Researched Missing Items (2025)",
@@ -21771,6 +21785,142 @@
    },
    "primaryReason": "מופה ידנית ל-USDA SR Legacy בביקורת הקודמת (docs/nutrition-audit.md סעיף 1), לפי השם המדויק של הרשומה. הערך מועתק עכשיו מהרשומה עצמה.",
    "atwaterNote": "הקלוריות כפי ש-USDA פרסם (SR 1008). לרשומה אין מקדמי אטווטר בקובץ וההסבר לאנרגיה לא מתועד במקור; ל-100 גרם חומץ אין חלבון, שומן או פחמימות."
+  },
+  {
+   "id": "areto:mac-and-cheese",
+   "names": {
+    "he": [
+     "מק אנד צ'יז"
+    ],
+    "en": [
+     "mac and cheese",
+     "macaroni and cheese",
+     "mac n cheese"
+    ]
+   },
+   "category": "Plant Protein, Legumes & Grains (Table 2)",
+   "subcategory": null,
+   "state": "cooked",
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fndds",
+    "recordId": "2708811"
+   },
+   "primaryReason": "מק אנד צ'יז: Macaroni or noodles with cheese (FNDDS), המנה המבושלת הכללית."
+  },
+  {
+   "id": "areto:hash-browns",
+   "names": {
+    "he": [
+     "האש בראון"
+    ],
+    "en": [
+     "hash browns",
+     "hash brown"
+    ]
+   },
+   "category": "Israeli Street Food & Snacks (Table 5)",
+   "subcategory": null,
+   "state": "fried",
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fndds",
+    "recordId": "2709477"
+   },
+   "primaryReason": "האש בראון: Potato, hash brown, NFS (FNDDS), כשלא צוינה שיטת ההכנה."
+  },
+  {
+   "id": "areto:ranch-dressing",
+   "names": {
+    "he": [
+     "רוטב ראנץ'"
+    ],
+    "en": [
+     "ranch dressing",
+     "ranch"
+    ]
+   },
+   "category": "Condiments & Drinks",
+   "subcategory": null,
+   "state": null,
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fndds",
+    "recordId": "2710212"
+   },
+   "primaryReason": "רוטב ראנץ' רגיל: Ranch dressing (FNDDS)."
+  },
+  {
+   "id": "areto:fresh-coriander",
+   "names": {
+    "he": [
+     "עלי כוסברה"
+    ],
+    "en": [
+     "cilantro",
+     "fresh coriander",
+     "coriander leaves"
+    ]
+   },
+   "category": "Vegetables (Table 4)",
+   "subcategory": null,
+   "state": "raw",
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fndds",
+    "recordId": "2709782"
+   },
+   "primaryReason": "כוסברה טרייה: Cilantro, raw (FNDDS)."
+  },
+  {
+   "id": "areto:arugula",
+   "names": {
+    "he": [
+     "רוקט",
+     "ארוגולה"
+    ],
+    "en": [
+     "arugula",
+     "rocket"
+    ]
+   },
+   "category": "Vegetables (Table 4)",
+   "subcategory": null,
+   "state": "raw",
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fdc-sr",
+    "recordId": "169387"
+   },
+   "primaryReason": "רוקט טרי: Arugula, raw (USDA SR Legacy)."
+  },
+  {
+   "id": "areto:ground-turkey",
+   "names": {
+    "he": [
+     "הודו טחון"
+    ],
+    "en": [
+     "ground turkey",
+     "minced turkey",
+     "turkey mince"
+    ]
+   },
+   "category": "Animal Protein (Table 1)",
+   "subcategory": "Poultry",
+   "state": "cooked",
+   "checks": [],
+   "note": null,
+   "primary": {
+    "db": "fndds",
+    "recordId": "2706133"
+   },
+   "primaryReason": "הודו טחון מבושל: Turkey, ground (FNDDS)."
   },
   {
    "id": "areto:chicken",

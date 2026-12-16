@@ -103,6 +103,6 @@ module.exports = {
   idioms: [
     'כמו חזיר', 'כמו סוס', 'כמו פיל', 'כמו ציפור', 'היה עוגה', 'זה עוגה', 'את הלב', 'את הראש', 'הכוס תה שלי', 'כוס התה שלי',
     'אכלו לי', 'מלח הארץ', 'piece of cake', 'cup of tea', 'like a pig', 'like a horse',
-    'spill the beans', 'couch potato', 'big cheese',
+    'spill the beans', 'couch potato', 'big cheese', 'baking soda', 'cookies and cream',
   ],
 };

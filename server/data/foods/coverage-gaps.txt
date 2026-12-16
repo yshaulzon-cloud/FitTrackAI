@@ -851,7 +851,6 @@
 מקרוני בגבינה	variant
 מקרוני ברוטב עגבניות	variant
 מקרוני עם קטשופ	composite
-מק אנד צ'יז	variant
 טורטליני	variant
 טורטליני גבינה	variant
 טורטליני בשר	variant

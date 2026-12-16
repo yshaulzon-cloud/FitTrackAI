@@ -32,7 +32,7 @@ const PAREN = '\u0003';
 
 // ── text → words ──────────────────────────────────────────────────────────
 // Latin unit words of the language packs that can be glued to a number ("200gramos", "2tazas", "3cuillères")
-const GLUED_UNITS = [...new Set(['g', 'gr', 'gram', 'grams', 'kg', 'ml', 'l', 'tbsp', 'tsp', 'cup', 'cups',
+const GLUED_UNITS = [...new Set(['g', 'gr', 'gram', 'grams', 'kg', 'ml', 'l', 'tbsp', 'tsp', 'cup', 'cups', 'oz', 'floz', 'lb', 'lbs', 'ounce', 'ounces', 'pound', 'pounds',
   ...Object.values(PACK.units).flat().map((w) => fold(w)).filter((w) => /^[a-z]+$/.test(w))])].sort((a, b) => b.length - a.length);
 const GLUED_UNITS_RE = new RegExp(`(\\d)(?=(?:${GLUED_UNITS.join('|')})(?![a-z]))`, 'g');
 // scripts whose letters are cut from a number written against them ("鸡胸肉200克", "200г", "٢٠٠جم")
@@ -44,6 +44,9 @@ function normalizeText(input) {
   t = t.replace(/(\d)\s*(?:מ["״'׳]ל|מל)(?![א-ת])/g, '$1 ml ');
   t = t.replace(/(\d)\s*(?:ק["״'׳]ג|קג)(?![א-ת])/g, '$1 kg ');
   t = t.replace(/(\d)\s*(?:גר["״'׳]|ג["״'׳]|גר(?![א-ת]))/g, '$1 g ');
+  // "8 fl. oz. milk", "1 lb. beef": the dot of an abbreviation is not the end of a clause; "fl oz" is one unit
+  t = t.replace(/\b(?:fl\.?\s*oz|fluid\s+ounces?)(?![a-z])\.?/g, ' floz ').replace(/(\d\s*(?:oz|lbs?))\./g, '$1 ');
+  t = t.replace(/\bfish\s*(?:and|n|&)\s*chips\b/g, 'fish and french fries');        // British "chips" here is fries
   t = t.replace(/(\d)[.,٫](\d)/g, '$1\u0001$2').replace(/(\d)\s*\/\s*(\d)/g, '$1\u0002$2');
   t = t.replace(/\bw\//g, ' w ');                                            // w/ milk
   t = t.replace(/[,;+:\n\r!?.。、،؛؟۔।]+/g, ` ${BREAK} `);                       // clause breaks
@@ -128,6 +131,9 @@ const UNIT_WORDS = {
   kg: ['kg', 'קילו', 'קילוגרם', 'kilo'],
   ml: ['ml', 'מיליליטר'],
   l: ['ליטר', 'l', 'liter', 'litre', 'liters'],
+  oz: ['oz', 'ounce', 'ounces', 'אונקיה', 'אונקיות'],
+  floz: ['floz'],
+  lb: ['lb', 'lbs', 'pound', 'pounds', 'ליברה', 'ליברות'],
   tbsp: ['כף', 'כפות', 'tbsp', 'tablespoon', 'tablespoons'],
   tsp: ['כפית', 'כפיות', 'tsp', 'teaspoon', 'teaspoons'],
   cup: ['כוס', 'כוסות', 'cup', 'cups', 'glass', 'glasses', 'mug'],
@@ -163,8 +169,11 @@ UNIT_PHRASES.sort((a, b) => b.length - a.length);
 // the conjunction glued to a word: Hebrew ו ("וכוס"), Arabic و ("وكوب")
 const glued = (w) => !!w && (w[0] === 'ו' || (w[0] === 'و' && w.length > 2));
 const unitOf = (w) => UNIT_OF.get(w) || (glued(w) ? UNIT_OF.get(w.slice(1)) : undefined);
-const NEEDS_NUMBER = new Set(['g', 'ml']);
-const WEIGHT_UNITS = new Set(['g', 'kg', 'ml', 'l']);
+// (a lone "pound" is not an amount: "pound cake"; "a pound of" carries its number)
+const NEEDS_NUMBER = new Set(['g', 'ml', 'oz', 'floz', 'lb']);
+// grams in one unit of weight or volume (a millilitre is read as a gram)
+const GRAMS_PER = { g: 1, kg: 1000, ml: 1, l: 1000, oz: 28.3495, floz: 29.5735, lb: 453.592 };
+const WEIGHT_UNITS = new Set(Object.keys(GRAMS_PER));
 
 // A weight or volume in brackets after a food is that food's real amount, and wins over the household measure written
 // in front of it: "כוס אורז (160 גרם)" is 160 g of rice, not one cup. The brackets are dropped by normalizeText, so
@@ -675,7 +684,7 @@ function createEstimator(db, portions = [], options = {}) {
     const measure = (grams, known) => ({ grams, assumed: !known, basis: 'measure' });
     const plain = () => (serving ? { grams: serving, assumed: true, basis: 'serving' } : { grams: 100, assumed: true, basis: 'default' });
     let r;
-    if (qty && qty.paren) return { grams: qty.value * (qty.unit === 'kg' || qty.unit === 'l' ? 1000 : 1), assumed: false, basis: 'written' };
+    if (qty && qty.paren) return { grams: qty.value * GRAMS_PER[qty.unit], assumed: false, basis: 'written' };
     if (!qty) r = plain();
     else if (qty.amount) {
       const base = plain();
@@ -688,10 +697,7 @@ function createEstimator(db, portions = [], options = {}) {
       const tsp = S.tsp || M.tsp || (tbsp ? tbsp / 3 : null);
       const sv = serving || null;
       switch (qty.unit) {
-        case 'g': r = { grams: v, assumed: false, basis: 'written' }; break;
-        case 'kg': r = { grams: v * 1000, assumed: false, basis: 'written' }; break;
-        case 'ml': r = { grams: v, assumed: false, basis: 'written' }; break;
-        case 'l': r = { grams: v * 1000, assumed: false, basis: 'written' }; break;
+        case 'g': case 'kg': case 'ml': case 'l': case 'oz': case 'floz': case 'lb': r = { grams: v * GRAMS_PER[qty.unit], assumed: false, basis: 'written' }; break;
         case 'tbsp': r = tbsp ? measure(v * tbsp, true) : measure(v * 15, false); break;
         case 'tsp': r = tsp ? measure(v * tsp, true) : measure(v * 5, false); break;
         case 'cup': r = cup ? measure(v * cup, true) : measure(v * 240, false); break;

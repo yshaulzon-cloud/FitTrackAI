@@ -320,6 +320,20 @@
 {"t":"100 גרם חזה עוף לא מבושל","c":"state","f":[["areto:raw-chicken-breast",100,"n"]],"u":[]},
 {"t":"200 גרם חזה עוף לפני בישול","c":"state","f":[["areto:raw-chicken-breast",200,"n"]],"u":[]},
 {"t":"100 גרם חזה עוף מבושל","c":"state","f":[["areto:chicken-breast",100,"n"]],"u":[]},
-{"t":"150g raw chicken breast","c":"state","f":[["areto:raw-chicken-breast",150,"n"]],"u":[]}
+{"t":"150g raw chicken breast","c":"state","f":[["areto:raw-chicken-breast",150,"n"]],"u":[]},
+{"t":"1 lb ground beef","c":"units","f":[["areto:ground-beef",453.6,"n"]]},
+{"t":"8oz chicken breast","c":"units","f":[["areto:chicken-breast",226.8,"n"]]},
+{"t":"12 fl. oz. milk","c":"units","f":[["areto:milk",354.9,"n"]]},
+{"t":"half a pound of ground turkey","c":"units","f":[["areto:ground-turkey",226.8,"n"]]},
+{"t":"salmon (6 oz)","c":"units","f":[["areto:salmon",170.1,"n"]]},
+{"t":"candy bar","c":"more","f":[["areto:snickers",[40,70],"a"]]},
+{"t":"a can of soda","c":"more","f":[["areto:cola",330]]},
+{"t":"chips","c":"more","f":[["areto:chips-snack",[25,80],"a"]]},
+{"t":"mac and cheese","c":"more","f":[["areto:mac-and-cheese",[150,300],"a"]]},
+{"t":"2 cookies","c":"more","f":[["areto:chocolate-cookie",[20,80]]]},
+{"t":"a turkey sandwich","c":"dish","f":[["areto:turkey-breast",[60,150],"a"],["areto:bread",60,"a"]]},
+{"t":"salad with ranch","c":"dish","f":[["areto:salad",[30,400],"a"],["areto:ranch-dressing",[10,50],"a"]]},
+{"t":"hash browns","c":"more","f":[["areto:hash-browns",[50,150],"a"]]},
+{"t":"cilantro and arugula","c":"more","f":[["areto:fresh-coriander",[0.5,100],"a"],["areto:arugula",[10,100],"a"]]}
 ]
 }

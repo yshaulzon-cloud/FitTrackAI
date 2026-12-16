@@ -2,8 +2,8 @@
 
 נוצר על ידי `server/scripts/food-import/build.js` מתוך `server/data/foods/curated.json` וקובצי המקור (`docs/food-sources.md`). אין לערוך ביד: שינוי נעשה ב-curated.json ובהרצה מחדש.
 
-- מאכלים: **714**, שמות: 1,727.
-- curated.json SHA-256: `ff7cbf06a57a3cfa3acac44fc3548ae7feeeabec17f2878516eec83e0d179648`.
+- מאכלים: **720**, שמות: 1,763.
+- curated.json SHA-256: `201a867ff7772c378d11deca4e1659102f88da98cdd4178319c66fa131f80eb1`.
 - מקורות שנקראו בבנייה: AFCD R3 (Release 3), BLS 4.0 (4.0), CoFID 2021 (2021), USDA Foundation (2026-10-29), USDA SR Legacy (2018-04), USDA FNDDS (2024-10-31), משרד הבריאות (2022-10-26).
 
 ## רמות אמינות
@@ -11,12 +11,12 @@
 | רמה | פירוש | מאכלים |
 |---|---|---|
 | cross-checked | הועתק מרשומה רשמית, ונבדק מול מקור עצמאי שני בתוך הסף | 89 |
-| single-source | הועתק מרשומה רשמית אחת, בלי מקור שני מתאים | 294 |
-| derived | מנה או מתכון כפי שהמקור פרסם (FNDDS, מתכוני משרד הבריאות) | 129 |
+| single-source | הועתק מרשומה רשמית אחת, בלי מקור שני מתאים | 295 |
+| derived | מנה או מתכון כפי שהמקור פרסם (FNDDS, מתכוני משרד הבריאות) | 134 |
 | label | תווית יצרן, עם תאריך | 0 |
 | unverified | אין רשומת מקור (ערך ישן, ראו למטה) | 202 |
 
-**לפי מקור הרשומה הראשית:** (ללא מקור): 202 · BLS 4.0: 7 · CoFID 2021: 5 · USDA Foundation: 28 · USDA SR Legacy: 248 · USDA FNDDS: 74 · משרד הבריאות: 150
+**לפי מקור הרשומה הראשית:** (ללא מקור): 202 · BLS 4.0: 7 · CoFID 2021: 5 · USDA Foundation: 28 · USDA SR Legacy: 249 · USDA FNDDS: 79 · משרד הבריאות: 150
 
 ## הצלבות
 
@@ -768,39 +768,39 @@
 
 ## שמות בשפות נוספות
 
-לכל אחד מ-713 המאכלים המנוהלים יש שם בכל אחת מעשר השפות (או הצהרה מפורשת: `same-as-en` = השם האנגלי הוא השם בשפה הזו, מותג או מילה שאולה; `absent` = אין למאכל שם בשפה הזו). השמות נכתבים בקבצי `server/data/foods/names/<שפה>.json` (בזמן הפיתוח, בלי שירות תרגום באפליקציה), נאספים לכאן בבנייה, ו-`nameSources` ברשומה אומר מאיפה כל שפה. כל התרגומים עדיין **לא נבדקו על ידי דובר שפה** (`reviewed: false`). פירוט: `docs/food-i18n.md`.
+לכל אחד מ-719 המאכלים המנוהלים יש שם בכל אחת מעשר השפות (או הצהרה מפורשת: `same-as-en` = השם האנגלי הוא השם בשפה הזו, מותג או מילה שאולה; `absent` = אין למאכל שם בשפה הזו). השמות נכתבים בקבצי `server/data/foods/names/<שפה>.json` (בזמן הפיתוח, בלי שירות תרגום באפליקציה), נאספים לכאן בבנייה, ו-`nameSources` ברשומה אומר מאיפה כל שפה. כל התרגומים עדיין **לא נבדקו על ידי דובר שפה** (`reviewed: false`). פירוט: `docs/food-i18n.md`.
 
 | שפה | מאכלים עם שם מתורגם | same-as-en | absent | שמות בסך הכול | מקור התרגום |
 |---|---|---|---|---|---|
-| zh | 713 | 0 | 0 | 1,495 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| hi | 713 | 0 | 0 | 1,247 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| es | 710 | 3 | 0 | 1,405 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| fr | 710 | 3 | 0 | 1,199 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| ar | 713 | 0 | 0 | 1,560 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| bn | 713 | 0 | 0 | 1,242 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| pt | 710 | 3 | 0 | 1,287 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| ru | 713 | 0 | 0 | 1,172 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| ur | 713 | 0 | 0 | 1,211 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
-| id | 710 | 3 | 0 | 1,367 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| zh | 719 | 0 | 0 | 1,502 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| hi | 719 | 0 | 0 | 1,253 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| es | 716 | 3 | 0 | 1,413 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| fr | 716 | 3 | 0 | 1,205 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ar | 719 | 0 | 0 | 1,567 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| bn | 719 | 0 | 0 | 1,248 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| pt | 716 | 3 | 0 | 1,293 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ru | 719 | 0 | 0 | 1,178 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| ur | 719 | 0 | 0 | 1,217 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
+| id | 716 | 3 | 0 | 1,373 | translated, Claude (Anthropic) at development time, no translation service in the app, 2026-12-06, reviewed: false |
 
-וריאנטים של אנגלית (en-US, en-GB, en-AU, en): 32 מאכלים עם שם תצוגה שונה לפי וריאנט; שמות נוספים (aubergine, courgette, prawns...) נוספו לשמות האנגליים כך שכל וריאנט מוצא כל שם (variant-spellings, 2026-12-06, reviewed: false).
+וריאנטים של אנגלית (en-US, en-GB, en-AU, en): 31 מאכלים עם שם תצוגה שונה לפי וריאנט; שמות נוספים (aubergine, courgette, prawns...) נוספו לשמות האנגליים כך שכל וריאנט מוצא כל שם (variant-spellings, 2026-12-06, reviewed: false).
 
 ## הקטלוג (כל שאר הרשומות מהמקורות)
 
 מלבד המאכלים שנבחרו ונבדקו ביד (למעלה), כל רשומה שלמה של כל מקור מאושר נכנסת לקטלוג `server/data/foods/catalog.json.gz` (נטען בעצלתיים, לא נוגע בזמן עלייה או בזיכרון של השרת). כללי הבנייה: `scripts/food-import/catalog.js`. רשומה נכנסת רק כשקלוריות, חלבון, פחמימות ושומן פורסמו כולם; רשומה שכבר נושאת מאכל מנוהל לא חוזרת; אותו מאכל משני מקורות (אותו שם אנגלי רשמי, וערכים שמסכימים בסף ההצלבה) הוא רשומה אחת עם `also`.
 
-- רשומות בקטלוג: **33,787** (מתוך 35,881 רשומות במקורות); 1,059 מהן אוחדו משני מקורות או יותר.
-- שם בעברית: **30,232** (89.5%): 4,460 משם שפורסם במקור (משרד הבריאות), 25,772 מתורגמים בזמן הפיתוח (`nameSource: 'translated'`, מילון בריפו `scripts/food-import/glossary/`, בלי שירות תרגום). 3,555 בלי שם עברי: מילה אחת או יותר בשם האנגלי עדיין לא במילון (הרשומה נשארת ניתנת לחיפוש באנגלית).
+- רשומות בקטלוג: **33,782** (מתוך 35,881 רשומות במקורות); 1,058 מהן אוחדו משני מקורות או יותר.
+- שם בעברית: **30,227** (89.5%): 4,460 משם שפורסם במקור (משרד הבריאות), 25,767 מתורגמים בזמן הפיתוח (`nameSource: 'translated'`, מילון בריפו `scripts/food-import/glossary/`, בלי שירות תרגום). 3,555 בלי שם עברי: מילה אחת או יותר בשם האנגלי עדיין לא במילון (הרשומה נשארת ניתנת לחיפוש באנגלית).
 
 | מקור | רשומות בקטלוג | מהן מנות ומתכונים (`derived`) | נכנסו כבר כמאכל מנוהל | לא שלמות (לא נכנסו) | עם שם עברי |
 |---|---|---|---|---|---|
 | משרד הבריאות | 4,460 | 1,346 | 160 | 4 | 4,460 |
 | USDA Foundation | 318 | 0 | 29 | 60 | 267 |
-| USDA SR Legacy | 7,336 | 0 | 284 | 0 | 6,563 |
-| USDA FNDDS | 5,181 | 5,181 | 74 | 1 | 4,703 |
+| USDA SR Legacy | 7,335 | 0 | 285 | 0 | 6,562 |
+| USDA FNDDS | 5,176 | 5,176 | 79 | 1 | 4,698 |
 | BLS 4.0 | 6,959 | 0 | 59 | 49 | 6,187 |
 | CoFID 2021 | 2,737 | 0 | 67 | 34 | 2,163 |
-| CNF 2026 | 5,291 | 0 | 0 | 0 | 4,657 |
+| CNF 2026 | 5,292 | 0 | 0 | 0 | 4,658 |
 | AFCD R3 | 1,505 | 0 | 46 | 0 | 1,232 |
 
 **מנות ומתכונים (משימה 8):** מתכוני משרד הבריאות (`makor` 4) ומנות FNDDS נכנסים לקטלוג כ-`derived`, בערכים כפי שהמקור פרסם אותם ובלי חישוב מחדש; מנה או רכיבים, אף פעם לא שניהם (המנוע, `utils/foodText.js`: "חביתה מ-3 ביצים" נספרת פעם אחת). מנות ישראליות שנבדקות בטסט: `utils/foodDishes.test.js`.
@@ -811,8 +811,8 @@
 
 שדה `portions` של כל מאכל מכיל בדיוק את המידות שמקור הרשומה הראשית שלו מפרסם (טבלת היחידות והמידות של משרד הבריאות, `food_portion` של USDA, מנות FNDDS), עם המקור של כל מידה. מידה שהנחנו ביד מסומנת `basis: 'assumed'` ומוצגת למשתמש כהערכה. `defaultPortion`: המנה כשלא נכתבה כמות, כפי ש-FNDDS מפרסם אותה; בלעדיה המנוע לוקח 100 גרם ומסמן זאת.
 
-- מאכלים עם רשומה ראשית: 512; **491** מהם עם מידה אחת לפחות ממקור (21 בלי: הרשומה לא מפרסמת מידות); 74 עם מנת ברירת מחדל ממקור.
-- מידות: 1,376 ממקור, 9 שהונחו.
+- מאכלים עם רשומה ראשית: 518; **497** מהם עם מידה אחת לפחות ממקור (21 בלי: הרשומה לא מפרסמת מידות); 79 עם מנת ברירת מחדל ממקור.
+- מידות: 1,393 ממקור, 9 שהונחו.
 
 ### 72 שורות `data/portions.js` מול המקורות
 
